@@ -106,6 +106,7 @@ services:
       # the internal kong:8000 that SUPABASE_URL points at inside this container.
       - BIM_GUARD_PUBLIC_URL=${BIM_GUARD_PUBLIC_URL:-https://bim-guard.xyz}
       - PUBLIC_SUPABASE_URL=${PUBLIC_SUPABASE_URL:-}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
 
     volumes:
       # Persistent cache for downloaded IFC models & artifacts
@@ -119,6 +120,8 @@ services:
       neo4j:
         condition: service_healthy
       docling-serve:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       kong:
         condition: service_started
@@ -210,6 +213,45 @@ services:
       - bim-guard-opencde-data:/data
     restart: unless-stopped
 
+  # ── Default: Redis & ARQ Async Compute Worker ───────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: bim-guard-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - bim-guard-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  worker:
+    image: bim-guard:latest
+    container_name: bim-guard-worker
+    command: ["uv", "run", "arq", "app.workers.arq_worker.WorkerSettings"]
+    environment:
+      - SUPABASE_URL=${SUPABASE_INTERNAL_URL:-${SUPABASE_URL}}
+      - SUPABASE_KEY=${SUPABASE_KEY}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY:-}
+      - SUPABASE_SECRET_KEY=${SUPABASE_SECRET_KEY:-}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - NEO4J_URI=${NEO4J_URI:-bolt://neo4j:7687}
+      - NEO4J_USERNAME=${NEO4J_USERNAME:-neo4j}
+      - NEO4J_PASSWORD=${NEO4J_PASSWORD:-bimguardpassword}
+      - DOCLING_LOCAL_URL=${DOCLING_INTERNAL_URL:-http://docling-serve:5001}
+      - BIM_GUARD_IFC_CACHE_DB=/app/data/cache/ifc_cache.duckdb
+    volumes:
+      - bim-guard-cache:/app/data/cache
+      - bim-guard-logs:/app/data/logs
+    depends_on:
+      redis:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+    restart: unless-stopped
+
   # ── Optional: Cloudflare Tunnel for secure public domain routing ───────────
   # Official cloudflared client container (https://hub.docker.com/r/cloudflare/cloudflared).
   # Establishes an outbound encrypted tunnel to Cloudflare's edge without opening
@@ -243,6 +285,8 @@ volumes:
     name: bim-guard-logs
   bim-guard-neo4j-data:
     name: bim-guard-neo4j-data
+  bim-guard-redis-data:
+    name: bim-guard-redis-data
   bim-guard-opencde-data:
     name: bim-guard-opencde-data
 
