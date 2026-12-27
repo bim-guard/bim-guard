@@ -26,15 +26,20 @@ Usage:
     statements = await ingestor.extract_deontic_statements(nodes)
 """
 
+from __future__ import annotations
+
 import asyncio
 import re
 import uuid
+from typing import TYPE_CHECKING
 
 from app.logging_config import get_logger
 from app.modules.contracts import ClauseMetadata, DeonticStatement, DocumentNodeContract
 from app.modules.document_parsing.document_extractor import extract_document_text
 from app.modules.document_parsing.section_chunker import SectionChunker
-from app.services.clause_grounding_index import ClauseGroundingIndex, get_clause_grounding_index
+
+if TYPE_CHECKING:
+    from app.services.clause_grounding_index import ClauseGroundingIndex
 
 logger = get_logger(__name__)
 
@@ -58,7 +63,11 @@ class LlamaIndexIngestor:
     ) -> None:
         """Initialize with an injectable section chunker (Dependency Inversion)."""
         self._chunker = chunker or SectionChunker()
-        self._clause_grounding = clause_grounding or get_clause_grounding_index()
+        if clause_grounding is None:
+            from app.services.clause_grounding_index import get_clause_grounding_index
+
+            clause_grounding = get_clause_grounding_index()
+        self._clause_grounding = clause_grounding
 
     def ingest(
         self, filename: str, content: bytes, *, source_document_id: int, parser: str = "auto"

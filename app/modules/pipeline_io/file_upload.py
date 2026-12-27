@@ -30,11 +30,12 @@ import hashlib
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from app.logging_config import get_logger
-from app.services.object_storage import ObjectStorage
-from app.services.persistence import PersistenceService
+
+if TYPE_CHECKING:
+    from app.services.object_storage import ObjectStorage
 
 logger = get_logger(__name__)
 
@@ -183,7 +184,11 @@ class FileUploadService:
     """
 
     def __init__(self, storage: ObjectStorage | None = None, table=None) -> None:
-        self._storage = storage or ObjectStorage()
+        if storage is None:
+            from app.services.object_storage import ObjectStorage as _ObjectStorage
+
+            storage = _ObjectStorage()
+        self._storage = storage
         self._table = table if table is not None else self._default_table()
 
     @staticmethod
@@ -195,6 +200,8 @@ class FileUploadService:
         same reason ``ProjectsService`` can declare ``standards_by_project``
         ahead of its migration.
         """
+        from app.services.persistence import PersistenceService
+
         return PersistenceService.get_table(
             "uploaded_files",
             {

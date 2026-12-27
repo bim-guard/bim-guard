@@ -19,8 +19,11 @@ Keeping prompts as Python (not external text files) preserves format-string
 escaping semantics and lets the schema/prompt contract be reviewed together.
 """
 
+from __future__ import annotations
+
 import hashlib
 from collections import OrderedDict
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -39,7 +42,8 @@ from app.modules.rule_builder._extraction_prompts import (
     format_check_category_context,
     format_kg_context,
 )
-from app.services.clause_grounding_index import ClauseGroundingIndex, get_clause_grounding_index
+if TYPE_CHECKING:
+    from app.services.clause_grounding_index import ClauseGroundingIndex
 
 logger = get_logger(__name__)
 
@@ -291,7 +295,10 @@ class LlamaIndexRuleGenerator:
         from llama_index.core.program import LLMTextCompletionProgram
         from llama_index.core.prompts import ChatPromptTemplate
 
-        clause_grounding = clause_grounding or get_clause_grounding_index()
+        if clause_grounding is None:
+            from app.services.clause_grounding_index import get_clause_grounding_index
+
+            clause_grounding = get_clause_grounding_index()
         clause_id = node.metadata.clause_id if node.metadata else None
         class_candidates = clause_grounding.class_candidates_for(clause_id)
         kg_context = format_kg_context(
