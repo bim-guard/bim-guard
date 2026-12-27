@@ -8,3 +8,13 @@ This product is dual-licensed:
 2. Commercial: Organizations wishing to use BIM-Guard in proprietary, closed-source, or
    internal commercial workflows without AGPL-3.0 obligations may obtain a commercial license
    via https://bim-guard.xyz or https://github.com/bim-guard/bim-guard.
+
+Third-Party OpenBIM & Geometry Notices:
+- IfcOpenShell (https://ifcopenshell.org/): Licensed under LGPL-3.0-or-later.
+- Open CASCADE Technology (OCCT): Licensed under LGPL-2.1-only with OCCT-exception-1.0.
+  This work uses Open CASCADE Technology for exact B-Rep geometry operations when enabled.
+- Manifold (https://github.com/elalish/manifold): Licensed under Apache-2.0.
+- Note for commercial / on-premises redistributors: Pre-built PyPI ifcopenshell wheels
+  may statically link GPL-3.0 CGAL packages (Arrangement_2, Nef_polyhedra). Commercial
+  redistributions must compile IfcOpenShell with WITH_CGAL=off (using manifold/passthrough
+  and opencascade) or hold a commercial CGAL license.

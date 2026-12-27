@@ -1,0 +1,27 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.bim-guard/bim-guard",
+  "title": "BIM-Guard",
+  "description": "ISO 19650-compliant OpenBIM compliance analysis, IFC graph querying, and BCF export.",
+  "version": "0.1.0",
+  "websiteUrl": "https://bim-guard.xyz",
+  "repository": {
+    "url": "https://github.com/bim-guard/bim-guard",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://bim-guard.xyz/mcp"
+    }
+  ],
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "domain": "AECO / OpenBIM",
+      "standards": ["IFC2X3", "IFC4", "IFC4.3", "IDS-1.0", "BCF-2.1", "BCF-3.0", "bSDD", "ISO-19650", "openCDE"],
+      "serverCard": "https://bim-guard.xyz/.well-known/mcp/server-card.json",
+      "oauthProtectedResource": "https://bim-guard.xyz/.well-known/oauth-protected-resource",
+      "stateModel": "stateless_http_with_explicit_project_id"
+    }
+  }
+}

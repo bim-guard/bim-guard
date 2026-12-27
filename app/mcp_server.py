@@ -66,6 +66,21 @@ _INSTRUCTIONS = (
 _METADATA_PATH = "/.well-known/oauth-protected-resource"
 SERVER_CARD_PATH = "/.well-known/mcp/server-card.json"
 
+# Explicit MCP 2026-07-28 ToolAnnotations: omitted destructiveHint/openWorldHint
+# default conservatively to True, so every tool declares all four hints.
+_READ_ONLY_ANNOTATIONS: dict[str, bool] = {
+    "readOnlyHint": True,
+    "destructiveHint": False,
+    "idempotentHint": True,
+    "openWorldHint": False,
+}
+_MUTATING_IDEMPOTENT_ANNOTATIONS: dict[str, bool] = {
+    "readOnlyHint": False,
+    "destructiveHint": False,
+    "idempotentHint": True,
+    "openWorldHint": False,
+}
+
 
 def _public_origin(request: Request) -> str:
     """Return the externally visible origin of this app.
@@ -205,7 +220,7 @@ def create_mcp_server(api: FastAPI) -> MCPServer:
             raise McpApiError(f"{method} {path} failed ({response.status_code}): {detail}")
         return response.text if text else response.json()
 
-    @mcp.tool(annotations={"readOnlyHint": True})
+    @mcp.tool(annotations=_READ_ONLY_ANNOTATIONS)
     async def list_projects(ctx: Context, organization_id: int | None = None) -> str:
         """List projects the caller can access (id, name, project_code).
 
@@ -214,7 +229,7 @@ def create_mcp_server(api: FastAPI) -> MCPServer:
         body = await call(ctx, "GET", "/projects", organization_id=organization_id)
         return json.dumps(_compact(body.get("projects", []), ("id", "name", "project_code")))
 
-    @mcp.tool(annotations={"readOnlyHint": True})
+    @mcp.tool(annotations=_READ_ONLY_ANNOTATIONS)
     async def list_rulesets(ctx: Context, organization_id: int | None = None) -> str:
         """List available rulesets. Pass a returned ruleset_id to run_architecture_analysis."""
         folders = await call(ctx, "GET", "/rules/folders", organization_id=organization_id)
@@ -230,7 +245,7 @@ def create_mcp_server(api: FastAPI) -> MCPServer:
             ]
         )
 
-    @mcp.tool(annotations={"readOnlyHint": True})
+    @mcp.tool(annotations=_READ_ONLY_ANNOTATIONS)
     async def list_rules(
         ctx: Context,
         ruleset_id: str | None = None,
@@ -258,7 +273,7 @@ def create_mcp_server(api: FastAPI) -> MCPServer:
             }
         )
 
-    @mcp.tool(annotations={"readOnlyHint": False, "idempotentHint": True})
+    @mcp.tool(annotations=_MUTATING_IDEMPOTENT_ANNOTATIONS)
     async def run_architecture_analysis(
         ctx: Context, project_id: int, rule_folders: list[str] | None = None
     ) -> str:
@@ -289,12 +304,12 @@ def create_mcp_server(api: FastAPI) -> MCPServer:
             }
         )
 
-    @mcp.tool(annotations={"readOnlyHint": True})
+    @mcp.tool(annotations=_READ_ONLY_ANNOTATIONS)
     async def get_analysis_status(ctx: Context, project_id: int) -> str:
         """Get the pipeline status of a project's latest compliance analysis run."""
         return json.dumps(await call(ctx, "GET", f"/analyze/status/{project_id}"))
 
-    @mcp.tool(annotations={"readOnlyHint": True})
+    @mcp.tool(annotations=_READ_ONLY_ANNOTATIONS)
     async def get_analysis_results(
         ctx: Context,
         project_id: int,
@@ -317,7 +332,7 @@ def create_mcp_server(api: FastAPI) -> MCPServer:
             await call(ctx, "GET", f"/analyze/results/{project_id}/architecture", params=params)
         )
 
-    @mcp.tool(annotations={"readOnlyHint": True})
+    @mcp.tool(annotations=_READ_ONLY_ANNOTATIONS)
     async def list_models(ctx: Context, project_id: int) -> str:
         """List the IFC models attached to a project (primary first)."""
         body = await call(ctx, "GET", "/models", params={"project_id": project_id})
@@ -338,7 +353,7 @@ def create_mcp_server(api: FastAPI) -> MCPServer:
             )
         )
 
-    @mcp.tool(annotations={"readOnlyHint": True})
+    @mcp.tool(annotations=_READ_ONLY_ANNOTATIONS)
     async def list_documents(ctx: Context, project_id: int) -> str:
         """List the specification documents bound to a project.
 
@@ -354,7 +369,7 @@ def create_mcp_server(api: FastAPI) -> MCPServer:
             )
         )
 
-    @mcp.tool(annotations={"readOnlyHint": False, "idempotentHint": True})
+    @mcp.tool(annotations=_MUTATING_IDEMPOTENT_ANNOTATIONS)
     async def ingest_project_graph(ctx: Context, project_id: int, background: bool = False) -> str:
         """Load a project's primary IFC model into the knowledge graph.
 
@@ -368,7 +383,7 @@ def create_mcp_server(api: FastAPI) -> MCPServer:
         )
         return json.dumps(body)
 
-    @mcp.tool(annotations={"readOnlyHint": True})
+    @mcp.tool(annotations=_READ_ONLY_ANNOTATIONS)
     async def get_graph_status(ctx: Context, project_id: int) -> str:
         """Report a project's graph size (nodes, edges) and spatial-boundary quality.
 
@@ -376,7 +391,7 @@ def create_mcp_server(api: FastAPI) -> MCPServer:
         """
         return json.dumps(await call(ctx, "GET", f"/graph/{project_id}/status"))
 
-    @mcp.tool(annotations={"readOnlyHint": True})
+    @mcp.tool(annotations=_READ_ONLY_ANNOTATIONS)
     async def find_elements(ctx: Context, project_id: int, ifc_class: str) -> str:
         """Find a project's model elements of one IFC class, e.g. IfcDoor.
 
@@ -391,7 +406,7 @@ def create_mcp_server(api: FastAPI) -> MCPServer:
         )
         return json.dumps(body["rows"])
 
-    @mcp.tool(annotations={"readOnlyHint": True})
+    @mcp.tool(annotations=_READ_ONLY_ANNOTATIONS)
     async def ask_project_knowledge(
         ctx: Context,
         project_id: int,
@@ -423,12 +438,12 @@ def create_mcp_server(api: FastAPI) -> MCPServer:
             }
         )
 
-    @mcp.tool(annotations={"readOnlyHint": True})
+    @mcp.tool(annotations=_READ_ONLY_ANNOTATIONS)
     async def list_cypher_queries(ctx: Context) -> str:
         """List the named Cypher queries run_cypher_query can execute, with their parameters."""
         return json.dumps((await call(ctx, "GET", "/graph/query-presets"))["presets"])
 
-    @mcp.tool(annotations={"readOnlyHint": True})
+    @mcp.tool(annotations=_READ_ONLY_ANNOTATIONS)
     async def run_cypher_query(
         ctx: Context, project_id: int, query: str, params: dict[str, str] | None = None
     ) -> str:
@@ -448,7 +463,7 @@ def create_mcp_server(api: FastAPI) -> MCPServer:
         )
         return json.dumps({"row_count": body["row_count"], "rows": body["rows"][:_MAX_ROWS]})
 
-    @mcp.tool(annotations={"readOnlyHint": True})
+    @mcp.tool(annotations=_READ_ONLY_ANNOTATIONS)
     async def explain_finding(ctx: Context, project_id: int, issue_id: str) -> str:
         """Explain why a finding was flagged.
 
@@ -465,7 +480,7 @@ def create_mcp_server(api: FastAPI) -> MCPServer:
             trace = {"unavailable": str(exc)}
         return json.dumps({"proof": proof, "decision_trace": trace})
 
-    @mcp.tool(annotations={"readOnlyHint": True})
+    @mcp.tool(annotations=_READ_ONLY_ANNOTATIONS)
     async def get_model_health(ctx: Context, project_id: int) -> str:
         """Audit a project's IFC model for data-quality problems before analysis.
 
@@ -474,7 +489,7 @@ def create_mcp_server(api: FastAPI) -> MCPServer:
         """
         return json.dumps(await call(ctx, "GET", f"/graph/{project_id}/model-health"))
 
-    @mcp.tool(annotations={"readOnlyHint": True})
+    @mcp.tool(annotations=_READ_ONLY_ANNOTATIONS)
     async def export_findings(
         ctx: Context,
         project_id: int,
