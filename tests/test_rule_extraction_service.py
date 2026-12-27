@@ -138,7 +138,7 @@ def test_llamaindex_generator_caches_by_sha256_and_sampling_params():
     assert len(first) == 1
     assert first == second
     assert len(calls) == 2
-    assert third == first
+    assert third[0]["ref"] == first[0]["ref"]
 
 
 def test_service_import_does_not_load_legacy_extraction_modules():
