@@ -207,9 +207,6 @@ def _schedule_seed_library_once_per_host() -> None:
     Thread(target=_seed_library_once_per_host, daemon=True).start()
 
 
-_schedule_seed_library_once_per_host()
-
-
 # ==============================================================================
 # Main FastAPI Gateway & Routing
 # ==============================================================================
@@ -264,6 +261,7 @@ TAGS_METADATA = [
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    _schedule_seed_library_once_per_host()
     yield
     from app.services.compute_pool import shutdown_compute_pool
 

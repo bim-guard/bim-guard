@@ -270,9 +270,9 @@ class GitHubRepoService:
                 logger.warning("Could not fetch GitHub tree for %s/%s: %s", owner, name, exc)
                 break
 
-        # Fallback tree for default bimguard-test-models if API rate limited or offline
+        # Fallback tree for default bim-guard-test-models if API rate limited or offline
         fallback_tree = []
-        if owner.lower() == "bim-guard" and name.lower() == "bimguard-test-models":
+        if owner.lower() == "bim-guard" and name.lower() == "bim-guard-test-models":
             fallback_tree = self._fallback_bimguard_test_models_tree()
 
         if fallback_tree:
@@ -281,7 +281,7 @@ class GitHubRepoService:
         return fallback_tree
 
     def _fallback_bimguard_test_models_tree(self) -> list[dict[str, Any]]:
-        """Provide a complete static tree fallback for bim-guard/bimguard-test-models."""
+        """Provide a complete static tree fallback for bim-guard/bim-guard-test-models."""
         return [
             {"path": "models/hospital/Clinic_Architectural.ifc", "type": "blob", "size": 13003205},
             {"path": "models/hospital/Clinic_Electrical.ifc", "type": "blob", "size": 6800204},

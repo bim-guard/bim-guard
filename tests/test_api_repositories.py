@@ -17,9 +17,9 @@ def client() -> TestClient:
 
 def test_parse_github_url() -> None:
     """Test URL parsing for various GitHub repository URL formats."""
-    owner, repo = parse_github_url("https://github.com/bim-guard/bimguard-test-models")
+    owner, repo = parse_github_url("https://github.com/bim-guard/bim-guard-test-models")
     assert owner == "bim-guard"
-    assert repo == "bimguard-test-models"
+    assert repo == "bim-guard-test-models"
 
     owner2, repo2 = parse_github_url("https://github.com/owner/sample-repo.git/")
     assert owner2 == "owner"
@@ -41,10 +41,10 @@ def test_list_repositories(client: TestClient) -> None:
     assert isinstance(data, list)
     assert len(data) >= 1
     # Check default pre-seeded repo is present
-    seeded = next((r for r in data if "bimguard-test-models" in r["name"]), None)
+    seeded = next((r for r in data if "bim-guard-test-models" in r["name"]), None)
     assert seeded is not None
     assert seeded["owner"] == "bim-guard"
-    assert seeded["url"] == "https://github.com/bim-guard/bimguard-test-models"
+    assert seeded["url"] == "https://github.com/bim-guard/bim-guard-test-models"
 
 
 def test_repository_crud_flow(client: TestClient) -> None:
@@ -101,7 +101,7 @@ def test_repository_structure_endpoint(client: TestClient) -> None:
     repos_resp = client.get("/api/repositories")
     assert repos_resp.status_code == 200
     repos = repos_resp.json()
-    seeded = next((r for r in repos if "bimguard-test-models" in r["name"]), repos[0])
+    seeded = next((r for r in repos if "bim-guard-test-models" in r["name"]), repos[0])
     repo_id = seeded["id"]
 
     struct_resp = client.get(f"/api/repositories/{repo_id}/structure")
@@ -109,21 +109,21 @@ def test_repository_structure_endpoint(client: TestClient) -> None:
     data = struct_resp.json()
     assert data["repo_id"] == repo_id
     assert data["owner"] == "bim-guard"
-    assert data["name"] == "bimguard-test-models"
+    assert data["name"] == "bim-guard-test-models"
     assert data["models_count"] > 0
     assert isinstance(data["items"], list)
 
     # Verify items contain IFC models
     ifc_item = next((item for item in data["items"] if item["extension"] == ".ifc"), None)
     assert ifc_item is not None
-    assert "https://raw.githubusercontent.com/bim-guard/bimguard-test-models" in ifc_item["download_url"]
+    assert "https://raw.githubusercontent.com/bim-guard/bim-guard-test-models" in ifc_item["download_url"]
 
 
 def test_attach_repo_models_endpoint(client: TestClient) -> None:
     """POST /api/projects/{id}/models/from-repo attaches model(s) to an existing project."""
     repos_resp = client.get("/api/repositories")
     repos = repos_resp.json()
-    seeded = next((r for r in repos if "bimguard-test-models" in r["name"]), repos[0])
+    seeded = next((r for r in repos if "bim-guard-test-models" in r["name"]), repos[0])
     repo_id = seeded["id"]
 
     create_resp = client.post(

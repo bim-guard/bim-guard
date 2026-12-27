@@ -117,6 +117,6 @@ def test_transient_failure_uses_the_static_fallback_tree(monkeypatch):
         lambda *a, **kw: _RealClient(transport=httpx.MockTransport(handler), timeout=5.0),
     )
 
-    tree = _service()._fetch_git_tree("bim-guard", "bimguard-test-models", "main")
+    tree = _service()._fetch_git_tree("bim-guard", "bim-guard-test-models", "main")
 
     assert len(tree) > 0

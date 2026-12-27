@@ -681,9 +681,9 @@ def build_default_container() -> ApplicationContainer:
             )
             if default_org is not None:
                 github_repo_service.create_repo(
-                    url="https://github.com/bim-guard/bimguard-test-models",
+                    url="https://github.com/bim-guard/bim-guard-test-models",
                     organization_id=default_org["id"],
-                    name="bimguard-test-models",
+                    name="bim-guard-test-models",
                     branch="main",
                     description="Official BIM-Guard test models repository containing architectural, structural, HVAC, electrical, and plumbing IFC models.",
                 )

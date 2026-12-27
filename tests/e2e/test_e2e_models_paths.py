@@ -1,7 +1,7 @@
 """Every path in the e2e manifest must resolve, when the corpus is on this machine.
 
 The corpus is not in git. ``test-models`` is a nested clone of
-bim-guard/bimguard-test-models ignored at ``.gitignore:78``, and
+bim-guard/bim-guard-test-models ignored at ``.gitignore:78``, and
 ``data/test_models/*`` is ignored at ``.gitignore:100`` -- so both exist only
 where someone has fetched them, which in practice is the main working tree and
 not a ``git worktree``. This therefore skips rather than fails when the models

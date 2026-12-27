@@ -188,7 +188,7 @@
             type="url"
             required
             bind:value={newUrl}
-            placeholder="https://github.com/bim-guard/bimguard-test-models"
+            placeholder="https://github.com/bim-guard/bim-guard-test-models"
             class="w-full rounded-xl border border-border-default bg-surface-card px-3 py-2 text-xs text-fg-primary placeholder:text-fg-muted focus:border-blue-500 focus:outline-hidden"
           />
         </div>
@@ -202,7 +202,7 @@
               id="repo-name"
               type="text"
               bind:value={newName}
-              placeholder="bimguard-test-models"
+              placeholder="bim-guard-test-models"
               class="w-full rounded-xl border border-border-default bg-surface-card px-3 py-2 text-xs text-fg-primary placeholder:text-fg-muted focus:border-blue-500 focus:outline-hidden"
             />
           </div>
@@ -288,7 +288,7 @@
                   <GitBranch class="h-3 w-3 text-blue-400" />
                   {repo.branch}
                 </span>
-                {#if repo.url.includes("bim-guard/bimguard-test-models")}
+                {#if repo.url.includes("bim-guard/bim-guard-test-models")}
                   <span
                     class="rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-micro font-semibold text-accent"
                   >

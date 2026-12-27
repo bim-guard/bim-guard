@@ -268,6 +268,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "arq" },
+    { name = "bimguard-core" },
     { name = "cachetools" },
     { name = "defusedxml" },
     { name = "doclang", extra = ["schematron-saxon"] },
@@ -332,6 +333,7 @@ triplestore = [
 [package.metadata]
 requires-dist = [
     { name = "arq", specifier = ">=0.26" },
+    { name = "bimguard-core", git = "https://github.com/bim-guard/bimguard-core.git?rev=b31206c" },
     { name = "cachetools", specifier = ">=5.5.0" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "doclang", extras = ["schematron-saxon"], specifier = ">=0.7.3" },
@@ -390,6 +392,21 @@ ml-pipeline = [
     { name = "spacy", specifier = ">=3.7.0" },
 ]
 triplestore = [{ name = "pyoxigraph", specifier = ">=0.4.0" }]
+
+[[package]]
+name = "bimguard-core"
+version = "0.1.0"
+source = { git = "https://github.com/bim-guard/bimguard-core.git?rev=b31206c#b31206c5c3d862abe7731f9d532360fc323f17f7" }
+dependencies = [
+    { name = "defusedxml" },
+    { name = "doclang" },
+    { name = "ifcopenshell" },
+    { name = "networkx" },
+    { name = "pydantic" },
+    { name = "pyshacl" },
+    { name = "rdflib" },
+    { name = "scipy" },
+]
 
 [[package]]
 name = "blinker"
