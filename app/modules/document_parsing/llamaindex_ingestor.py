@@ -31,15 +31,16 @@ from __future__ import annotations
 import asyncio
 import re
 import uuid
-from typing import TYPE_CHECKING
 
 from app.logging_config import get_logger
-from app.modules.contracts import ClauseMetadata, DeonticStatement, DocumentNodeContract
+from app.modules.contracts import (
+    ClauseGroundingPort,
+    ClauseMetadata,
+    DeonticStatement,
+    DocumentNodeContract,
+)
 from app.modules.document_parsing.document_extractor import extract_document_text
 from app.modules.document_parsing.section_chunker import SectionChunker
-
-if TYPE_CHECKING:
-    from app.services.clause_grounding_index import ClauseGroundingIndex
 
 logger = get_logger(__name__)
 
@@ -59,14 +60,10 @@ class LlamaIndexIngestor:
     """Layout-aware ingestion producing clause-annotated document nodes."""
 
     def __init__(
-        self, *, chunker: SectionChunker | None = None, clause_grounding: ClauseGroundingIndex | None = None
+        self, *, chunker: SectionChunker | None = None, clause_grounding: ClauseGroundingPort | None = None
     ) -> None:
-        """Initialize with an injectable section chunker (Dependency Inversion)."""
+        """Initialize with an injectable section chunker and optional grounding port."""
         self._chunker = chunker or SectionChunker()
-        if clause_grounding is None:
-            from app.services.clause_grounding_index import get_clause_grounding_index
-
-            clause_grounding = get_clause_grounding_index()
         self._clause_grounding = clause_grounding
 
     def ingest(
@@ -250,7 +247,11 @@ class LlamaIndexIngestor:
         statements: list[DeonticStatement] = []
         llm_candidates: list[DocumentNodeContract] = []
         for node in candidates:
-            hint = self._clause_grounding.deontic_hint_for(node.metadata.clause_id)
+            hint = (
+                self._clause_grounding.deontic_hint_for(node.metadata.clause_id)
+                if self._clause_grounding is not None
+                else None
+            )
             if hint is None:
                 llm_candidates.append(node)
                 continue

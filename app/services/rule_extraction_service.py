@@ -246,10 +246,10 @@ class RuleExtractionService:
                 promoted index.
         """
         self._provider = provider or AdkRuleGenerator()
-        self._ingestor = ingestor or LlamaIndexIngestor()
         self._bsdd_client = bsdd_client or DEFAULT_BSDD_CLIENT
         self._ontology = ontology or get_bsdd_ontology_repository()
         self._clause_grounding = clause_grounding or get_clause_grounding_index()
+        self._ingestor = ingestor or LlamaIndexIngestor(clause_grounding=self._clause_grounding)
         self._generator = generator or AdkRuleGenerator()
         self._draft_service = draft_service
         self._pages_service = pages_service or DocumentPagesService()

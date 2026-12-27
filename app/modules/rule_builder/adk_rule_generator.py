@@ -7,7 +7,7 @@ Writer -> Critic -> Refiner workflow.
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from google.adk.agents import LlmAgent, LoopAgent, SequentialAgent
 from google.adk.models.lite_llm import LiteLlm
@@ -18,6 +18,7 @@ from google.genai.types import Content, Part
 from app.logging_config import get_logger
 from app.modules.config import DEFAULT_LLM_MODEL
 from app.modules.contracts import (
+    ClauseGroundingPort,
     DeonticStatement,
     DocumentNodeContract,
     RuleExtractionDraft,
@@ -29,10 +30,6 @@ from app.modules.rule_builder._extraction_prompts import (
     format_check_category_context,
     format_kg_context,
 )
-
-if TYPE_CHECKING:
-    # Type-only: a runtime import cycles back through app.services -> rule_extraction_service.
-    from app.services.clause_grounding_index import ClauseGroundingIndex
 
 logger = get_logger(__name__)
 
@@ -138,7 +135,7 @@ class AdkRuleGenerator:
         deontic: DeonticStatement | None = None,
         model: str | None = None,
         organization_id: int | None = None,
-        clause_grounding: ClauseGroundingIndex | None = None,
+        clause_grounding: ClauseGroundingPort | None = None,
         check_categories: list[dict] | None = None,
     ) -> list[RuleExtractionDraft]:
         from app.modules.rule_builder.llamaindex_rule_generator import (

@@ -1,17 +1,18 @@
-"""Load and seed baseline building-code rules from database static assets."""
+"""Load and seed baseline building-code rules from injected static assets."""
 
 from __future__ import annotations
 
 from app.modules.config import SOURCE_DOC_SEED
+from app.modules.contracts import StaticAssetReader
 from app.modules.rule_builder.rule_generator import RuleGenerator
 from app.modules.rule_builder.rule_store import RuleStore
 
 
-def _load_seed_rules() -> list[dict]:
-    """Read baseline code rules from database static assets."""
-    from app.services.static_data_service import StaticDataService
-
-    payload = StaticDataService().get_asset_json("ruleset:BUILDING-CODE-PART9")
+def load_seed_rules(asset_reader: StaticAssetReader | None = None) -> list[dict]:
+    """Read baseline code rules from ``asset_reader``."""
+    if asset_reader is None:
+        return []
+    payload = asset_reader.get_asset_json("ruleset:BUILDING-CODE-PART9")
     if payload is None:
         return []
     if not isinstance(payload, dict):
@@ -22,10 +23,13 @@ def _load_seed_rules() -> list[dict]:
     return rules
 
 
-BASELINE_CODE_RULES = _load_seed_rules()
-
-
-def seed_rules(store: RuleStore, generator: RuleGenerator) -> int:
+def seed_rules(
+    store: RuleStore,
+    generator: RuleGenerator,
+    *,
+    asset_reader: StaticAssetReader | None = None,
+    rules: list[dict] | None = None,
+) -> int:
     """Seed baseline code rules when the target store is empty."""
     existing_count = store.count()
 
@@ -34,18 +38,8 @@ def seed_rules(store: RuleStore, generator: RuleGenerator) -> int:
         print("  To re-seed, call store.clear_all_rules() first")
         return 0
 
-    print(f"[SeedRules] Seeding {len(BASELINE_CODE_RULES)} baseline code rules...\n")
-    saved_ids = generator.save_batch(BASELINE_CODE_RULES, source_doc=SOURCE_DOC_SEED)
+    seed_payload = rules if rules is not None else load_seed_rules(asset_reader)
+    print(f"[SeedRules] Seeding {len(seed_payload)} baseline code rules...\n")
+    saved_ids = generator.save_batch(seed_payload, source_doc=SOURCE_DOC_SEED)
     print(f"\n[SeedRules] Done - {len(saved_ids)} rules saved to DB")
     return len(saved_ids)
-
-
-if __name__ == "__main__":
-    store = RuleStore()
-    generator = RuleGenerator(store)
-    seed_rules(store, generator)
-
-    print("\nRules in DB by target:")
-    summary = store.summary()
-    for target, count in summary["by_entity"].items():
-        print(f"  {target:<30} {count} rules")

@@ -1,13 +1,15 @@
-"""Load extended building-code rules from database static assets."""
+"""Load extended building-code rules from injected static assets."""
 
 from __future__ import annotations
 
+from app.modules.contracts import StaticAssetReader
 
-def _load_extended_rules() -> list[dict]:
-    """Read extended code rules from database static assets."""
-    from app.services.static_data_service import StaticDataService
 
-    payload = StaticDataService().get_asset_json("ruleset:BUILDING-CODE-PART9-EXT")
+def load_extended_rules(asset_reader: StaticAssetReader | None = None) -> list[dict]:
+    """Read extended code rules from ``asset_reader``."""
+    if asset_reader is None:
+        return []
+    payload = asset_reader.get_asset_json("ruleset:BUILDING-CODE-PART9-EXT")
     if payload is None:
         return []
     if not isinstance(payload, dict):
@@ -16,6 +18,3 @@ def _load_extended_rules() -> list[dict]:
     if not isinstance(rules, list):
         raise ValueError("Invalid extended ruleset: expected a 'rules' array")
     return rules
-
-
-EXTENDED_CODE_RULES = _load_extended_rules()

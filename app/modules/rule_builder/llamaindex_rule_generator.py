@@ -23,12 +23,12 @@ from __future__ import annotations
 
 import hashlib
 from collections import OrderedDict
-from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field, field_validator
 
 from app.logging_config import get_logger
 from app.modules.contracts import (
+    ClauseGroundingPort,
     ClauseMetadata,
     DeonticStatement,
     DocumentNodeContract,
@@ -42,9 +42,6 @@ from app.modules.rule_builder._extraction_prompts import (
     format_check_category_context,
     format_kg_context,
 )
-if TYPE_CHECKING:
-    from app.services.clause_grounding_index import ClauseGroundingIndex
-
 logger = get_logger(__name__)
 
 # Backward-compatibility alias for tests
@@ -264,7 +261,7 @@ class LlamaIndexRuleGenerator:
         deontic: DeonticStatement | None = None,
         model: str | None = None,
         organization_id: int | None = None,
-        clause_grounding: ClauseGroundingIndex | None = None,
+        clause_grounding: ClauseGroundingPort | None = None,
         check_categories: list[dict] | None = None,
         temperature: float | None = None,
         seed: int | None = None,
@@ -295,17 +292,17 @@ class LlamaIndexRuleGenerator:
         from llama_index.core.program import LLMTextCompletionProgram
         from llama_index.core.prompts import ChatPromptTemplate
 
-        if clause_grounding is None:
-            from app.services.clause_grounding_index import get_clause_grounding_index
-
-            clause_grounding = get_clause_grounding_index()
         clause_id = node.metadata.clause_id if node.metadata else None
-        class_candidates = clause_grounding.class_candidates_for(clause_id)
-        kg_context = format_kg_context(
-            class_candidates=class_candidates,
-            property_hints=clause_grounding.property_hints_for(clause_id),
-            dependencies=clause_grounding.dependencies_for(clause_id),
-        )
+        if clause_grounding is not None:
+            class_candidates = clause_grounding.class_candidates_for(clause_id)
+            kg_context = format_kg_context(
+                class_candidates=class_candidates,
+                property_hints=clause_grounding.property_hints_for(clause_id),
+                dependencies=clause_grounding.dependencies_for(clause_id),
+            )
+        else:
+            class_candidates = []
+            kg_context = ""
 
         chat_prompt = ChatPromptTemplate(
             message_templates=[
