@@ -65,11 +65,15 @@ def test_missing_static_asset_is_not_a_server_error(client: TestClient) -> None:
 # Svelte 5 SPA Client Serving & Route Fallback
 # ---------------------------------------------------------------------------
 
-SPA_ROUTES = [
-    "/",
+# The SPA uses hash routing (``/#/rules``), so the server only serves the app
+# shell at the entry points listed in ``app.seo_routing.SPA_PATHS``. Any other
+# path is a real 404 (no soft-404s for crawlers); see ``serve_spa``.
+SPA_ROUTES = ["/", "/viewer", "/oauth/consent"]
+
+#: Former path-routed pages. They are hash routes now, so a direct request must 404.
+HASH_ONLY_ROUTES = [
     "/dashboard",
     "/projects",
-    "/viewer",
     "/documents",
     "/rules",
     "/analyze",
@@ -80,9 +84,15 @@ SPA_ROUTES = [
 
 @pytest.mark.parametrize("path", SPA_ROUTES)
 def test_spa_routes_served_without_error(client: TestClient, path: str) -> None:
-    """Every SPA client route returns 200 without server exceptions."""
+    """Every SPA entry point returns 200 without server exceptions."""
     response = client.get(path)
     assert response.status_code == 200, f"{path} returned {response.status_code}"
+
+
+@pytest.mark.parametrize("path", HASH_ONLY_ROUTES)
+def test_hash_routed_pages_are_not_server_routes(client: TestClient, path: str) -> None:
+    """Hash-routed pages are not server paths: they 404 rather than soft-404."""
+    assert client.get(path).status_code == 404
 
 
 def test_head_is_supported_on_root(client: TestClient) -> None:
