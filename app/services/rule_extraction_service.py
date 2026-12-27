@@ -167,6 +167,8 @@ class RuleExtractionProvider(Protocol):
         total_chunks: int = 1,
         model: str | None = None,
         organization_id: int | None = None,
+        temperature: float | None = None,
+        seed: int | None = None,
     ) -> list[dict]:
         """Extract structured rule dicts from one text chunk."""
         ...
@@ -610,7 +612,13 @@ class RuleExtractionService:
         return draft.model_copy(update={"proposed_rule": rule, "review_notes": " ".join(notes)})
 
     async def extract_rules_from_text(
-        self, text: str, *, model: str | None = None, organization_id: int | None = None
+        self,
+        text: str,
+        *,
+        model: str | None = None,
+        organization_id: int | None = None,
+        temperature: float | None = None,
+        seed: int | None = None,
     ) -> ExtractionResult:
         """Extract compliance rules from pre-extracted document text.
 
@@ -636,12 +644,18 @@ class RuleExtractionService:
             if not chunk_text:
                 continue
             for sub_text in _split_oversized(chunk_text):
+                extra_kwargs: dict[str, Any] = {}
+                if temperature is not None:
+                    extra_kwargs["temperature"] = temperature
+                if seed is not None:
+                    extra_kwargs["seed"] = seed
                 chunk_rules = await self._provider.extract_rules_from_text(
                     sub_text,
                     chunk_index=idx,
                     total_chunks=total,
                     model=model,
                     organization_id=organization_id,
+                    **extra_kwargs,
                 )
                 extracted_rules.extend(chunk_rules)
 

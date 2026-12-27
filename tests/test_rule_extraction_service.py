@@ -70,6 +70,77 @@ def test_empty_text_does_not_call_provider():
     assert result.rules == []
 
 
+def test_extract_rules_from_text_forwards_temperature_and_seed():
+    class ParameterizedFakeProvider:
+        def __init__(self):
+            self.calls = []
+
+        async def extract_rules_from_text(
+            self,
+            text: str,
+            *,
+            chunk_index: int = 1,
+            total_chunks: int = 1,
+            model: str | None = None,
+            organization_id: int | None = None,
+            temperature: float | None = None,
+            seed: int | None = None,
+        ) -> list[dict]:
+            self.calls.append((text, model, temperature, seed))
+            return [{"desc": "Door width >= 810 mm", "target": "IfcDoor", "ref": "R-1"}]
+
+    provider = ParameterizedFakeProvider()
+    result = asyncio.run(
+        RuleExtractionService(provider=provider).extract_rules_from_text(
+            "Doors shall have clear width >= 810 mm.",
+            model="gpt-4o-mini",
+            temperature=0.0,
+            seed=42,
+        )
+    )
+
+    assert len(result.rules) == 1
+    assert provider.calls == [("Doors shall have clear width >= 810 mm.", "gpt-4o-mini", 0.0, 42)]
+
+
+def test_llamaindex_generator_caches_by_sha256_and_sampling_params():
+    from app.modules.contracts import RuleCreateRequest, RuleExtractionDraft
+    from app.modules.rule_builder.llamaindex_rule_generator import LlamaIndexRuleGenerator
+
+    gen = LlamaIndexRuleGenerator()
+    calls = []
+
+    async def fake_generate(node, *, model=None, organization_id=None, temperature=None, seed=None, **kwargs):
+        calls.append((node.text, model, temperature, seed))
+        return [
+            RuleExtractionDraft(
+                draft_id=1,
+                document_id=0,
+                clause_id="c1",
+                confidence=0.95,
+                proposed_rule=RuleCreateRequest(
+                    rule_id="R-1",
+                    description="Door width >= 810 mm",
+                    target_ifc_class="IfcDoor",
+                    operator=">=",
+                    check_value="810",
+                    unit="mm",
+                ),
+            )
+        ]
+
+    gen.generate_drafts_from_node = fake_generate  # type: ignore[method-assign]
+
+    first = asyncio.run(gen.extract_rules_from_text("  Clause A  ", model="m1", temperature=0.0, seed=42))
+    second = asyncio.run(gen.extract_rules_from_text("Clause A", model="m1", temperature=0.0, seed=42))
+    third = asyncio.run(gen.extract_rules_from_text("Clause A", model="m1", temperature=0.0, seed=99))
+
+    assert len(first) == 1
+    assert first == second
+    assert len(calls) == 2
+    assert third == first
+
+
 def test_service_import_does_not_load_legacy_extraction_modules():
     source = """
 import json

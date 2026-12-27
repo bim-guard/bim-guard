@@ -43,7 +43,13 @@ CLAUSE TEXT:
 """
 
 
-def build_llm(model: str | None = None, *, organization_id: int | None = None):
+def build_llm(
+    model: str | None = None,
+    *,
+    organization_id: int | None = None,
+    temperature: float | None = None,
+    seed: int | None = None,
+):
     """Construct the LlamaIndex LiteLLM binding from shared app config.
 
     Args:
@@ -55,6 +61,10 @@ def build_llm(model: str | None = None, *, organization_id: int | None = None):
             ``app.modules.llm_providers.key_resolver``), falling back to the
             provider's env var (e.g. ``OPENROUTER_API_KEY``) when omitted or
             when the org has no matching instance configured.
+        temperature: Optional sampling temperature override. Defaults to
+            ``COMPLIANCE_TEMPERATURE`` when omitted.
+        seed: Optional RNG seed forwarded via ``additional_kwargs`` for
+            reproducible extraction runs.
     """
     from llama_index.llms.litellm import LiteLLM
 
@@ -62,10 +72,14 @@ def build_llm(model: str | None = None, *, organization_id: int | None = None):
     from app.modules.llm_providers.key_resolver import resolve_api_key
 
     resolved_model = model or DEFAULT_LLM_MODEL
+    resolved_temp = COMPLIANCE_TEMPERATURE if temperature is None else temperature
     provider = resolved_model.split("/", 1)[0] if "/" in resolved_model else "openrouter"
     api_key = resolve_api_key(provider, organization_id)
 
-    return LiteLLM(model=resolved_model, temperature=COMPLIANCE_TEMPERATURE, api_key=api_key)
+    kwargs: dict = {"model": resolved_model, "temperature": resolved_temp, "api_key": api_key}
+    if seed is not None:
+        kwargs["additional_kwargs"] = {"seed": seed}
+    return LiteLLM(**kwargs)
 
 
 class _DeonticExtractionResult(BaseModel):

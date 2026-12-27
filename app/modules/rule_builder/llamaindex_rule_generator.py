@@ -19,6 +19,9 @@ Keeping prompts as Python (not external text files) preserves format-string
 escaping semantics and lets the schema/prompt contract be reviewed together.
 """
 
+import hashlib
+from collections import OrderedDict
+
 from pydantic import BaseModel, Field, field_validator
 
 from app.logging_config import get_logger
@@ -259,6 +262,8 @@ class LlamaIndexRuleGenerator:
         organization_id: int | None = None,
         clause_grounding: ClauseGroundingIndex | None = None,
         check_categories: list[dict] | None = None,
+        temperature: float | None = None,
+        seed: int | None = None,
     ) -> list[RuleExtractionDraft]:
         """Run the Pydantic program over one node's text; [] if no rule found.
 
@@ -304,7 +309,7 @@ class LlamaIndexRuleGenerator:
         program = LLMTextCompletionProgram.from_defaults(
             output_cls=_LLMRuleExtractionResult,
             prompt=chat_prompt,
-            llm=build_llm(model, organization_id=organization_id),
+            llm=build_llm(model, organization_id=organization_id, temperature=temperature, seed=seed),
         )
         check_category_context = format_check_category_context(
             categories=check_categories or [],
@@ -330,6 +335,15 @@ class LlamaIndexRuleGenerator:
 
     # ── RuleExtractionProvider conformance ──────────────────────────────────
 
+    _MAX_CACHE_ENTRIES = 512
+
+    def __init__(self) -> None:
+        self._clause_cache: OrderedDict[tuple[str, str | None, float | None, int | None], list[dict]] = OrderedDict()
+
+    def clear_extraction_cache(self) -> None:
+        """Clear the in-memory SHA-256 clause extraction cache."""
+        self._clause_cache.clear()
+
     async def extract_rules_from_text(
         self,
         text: str,
@@ -338,24 +352,49 @@ class LlamaIndexRuleGenerator:
         total_chunks: int = 1,
         model: str | None = None,
         organization_id: int | None = None,
+        temperature: float | None = None,
+        seed: int | None = None,
+        use_cache: bool = True,
     ) -> list[dict]:
         """Drop-in RuleExtractionProvider method for the chunk-text extraction path.
 
         Wraps the raw text as a single ad-hoc node and returns 0+ normalised
         rule dicts, in the same shape the legacy extractor produced, so
         callers that dedupe/merge on ('desc', 'target') keep working
-        unchanged.
+        unchanged. Caches results by SHA-256 of stripped clause text plus
+        sampling parameters when ``use_cache=True``.
         """
-        if not text.strip():
+        stripped = text.strip()
+        if not stripped:
             return []
+
+        cache_key = (
+            hashlib.sha256(stripped.encode("utf-8")).hexdigest(),
+            model,
+            temperature,
+            seed,
+        )
+        if use_cache and cache_key in self._clause_cache:
+            self._clause_cache.move_to_end(cache_key)
+            return [dict(item) for item in self._clause_cache[cache_key]]
 
         node = DocumentNodeContract(
             node_id=f"chunk-{chunk_index}",
             text=text,
             metadata=ClauseMetadata(node_type="paragraph", source_document_id=0),
         )
-        drafts = await self.generate_drafts_from_node(node, model=model, organization_id=organization_id)
+        drafts = await self.generate_drafts_from_node(
+            node,
+            model=model,
+            organization_id=organization_id,
+            temperature=temperature,
+            seed=seed,
+        )
         if not drafts:
+            if use_cache:
+                self._clause_cache[cache_key] = []
+                if len(self._clause_cache) > self._MAX_CACHE_ENTRIES:
+                    self._clause_cache.popitem(last=False)
             return []
 
         results = []
@@ -382,4 +421,8 @@ class LlamaIndexRuleGenerator:
                     "needs_review": bool(rule.needs_review),
                 }
             )
+        if use_cache:
+            self._clause_cache[cache_key] = [dict(item) for item in results]
+            if len(self._clause_cache) > self._MAX_CACHE_ENTRIES:
+                self._clause_cache.popitem(last=False)
         return results
