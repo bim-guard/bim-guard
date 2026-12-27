@@ -123,6 +123,13 @@ class _FakeAdjacency:
         self._space_data = space_data
 
 
+# Entity instances do not keep their ``ifcopenshell.file`` alive. The helper
+# below returns only entities, so without this the file is freed on return and
+# every later attribute access reads freed memory (wrong values on macOS, a
+# segfault on the Linux CI runner). Keep each built model for the test session.
+_KEEP_MODELS_ALIVE: list = []
+
+
 def _build_space_and_window(
     space_name: str,
     operation_type: str | None,
@@ -132,6 +139,7 @@ def _build_space_and_window(
     from ifcopenshell.api import run
 
     model = ifcopenshell.file(schema="IFC4")
+    _KEEP_MODELS_ALIVE.append(model)
     run("root.create_entity", model, ifc_class="IfcProject", name="P")
     run("unit.assign_unit", model, length={"is_metric": True, "raw": "MILLIMETERS"})
     site = run("root.create_entity", model, ifc_class="IfcSite", name="Site")

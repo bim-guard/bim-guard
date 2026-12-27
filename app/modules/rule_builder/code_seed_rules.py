@@ -5,12 +5,15 @@ from __future__ import annotations
 from app.modules.config import SOURCE_DOC_SEED
 from app.modules.rule_builder.rule_generator import RuleGenerator
 from app.modules.rule_builder.rule_store import RuleStore
-from app.services.static_data_service import StaticDataService
 
 
 def _load_seed_rules() -> list[dict]:
     """Read baseline code rules from database static assets."""
+    from app.services.static_data_service import StaticDataService
+
     payload = StaticDataService().get_asset_json("ruleset:BUILDING-CODE-PART9")
+    if payload is None:
+        return []
     if not isinstance(payload, dict):
         raise ValueError("Missing static asset ruleset:BUILDING-CODE-PART9")
     rules = payload.get("rules")

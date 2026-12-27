@@ -182,6 +182,7 @@ class _FakeGraph:
         return [{"guid": "g1", "name": "D1", "type": "IfcDoor"}]
 
 
+@pytest.mark.live_supabase
 def test_preset_tools_unwrap_the_rows_envelope(mcp_client):
     from app.api.dependencies import get_graph_service
 

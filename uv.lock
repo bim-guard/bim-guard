@@ -275,7 +275,6 @@ dependencies = [
     { name = "docling-slim" },
     { name = "duckdb" },
     { name = "fastapi" },
-    { name = "firecrawl-py" },
     { name = "google-adk" },
     { name = "httpx" },
     { name = "ifcopenshell" },
@@ -291,7 +290,6 @@ dependencies = [
     { name = "mcp" },
     { name = "neo4j" },
     { name = "networkx" },
-    { name = "openai" },
     { name = "openpyxl" },
     { name = "pandas" },
     { name = "postgrest" },
@@ -310,6 +308,9 @@ dependencies = [
 ]
 
 [package.dev-dependencies]
+agent = [
+    { name = "firecrawl-py" },
+]
 dev = [
     { name = "pytest" },
     { name = "pytest-json-report" },
@@ -340,11 +341,10 @@ requires-dist = [
     { name = "docling-slim", specifier = ">=2.124.0" },
     { name = "duckdb", specifier = ">=1.5.5" },
     { name = "fastapi", specifier = ">=0.115.0" },
-    { name = "firecrawl-py", specifier = ">=4.40.0" },
     { name = "google-adk", specifier = ">=2.10.0" },
     { name = "httpx", specifier = ">=0.27.0" },
     { name = "ifcopenshell", specifier = ">=0.9.0" },
-    { name = "ifctester", specifier = ">=0.8.5" },
+    { name = "ifctester", specifier = ">=0.9.0" },
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "langchain-core", specifier = ">=0.3.0" },
     { name = "langchain-litellm", specifier = ">=0.2.0" },
@@ -356,7 +356,6 @@ requires-dist = [
     { name = "mcp", specifier = ">=1.12" },
     { name = "neo4j", specifier = ">=5.20.0" },
     { name = "networkx", specifier = ">=3.6.1" },
-    { name = "openai", specifier = ">=1.0.0" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "pandas", specifier = ">=3.0.2" },
     { name = "postgrest", specifier = "<=3.0.0a1" },
@@ -375,6 +374,7 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
+agent = [{ name = "firecrawl-py", specifier = ">=4.40.0" }]
 dev = [
     { name = "pytest", specifier = ">=8.0.0" },
     { name = "pytest-json-report", specifier = ">=1.5.0" },
@@ -1897,20 +1897,22 @@ wheels = [
 
 [[package]]
 name = "ifctester"
-version = "0.8.5"
+version = "0.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bcf-client" },
+    { name = "elementpath" },
     { name = "flask" },
     { name = "ifcopenshell" },
     { name = "numpy" },
     { name = "odfpy" },
     { name = "pystache" },
     { name = "python-dateutil" },
+    { name = "typing-extensions" },
     { name = "xmlschema" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/95/f2/a82eddf6e6139239f657531d92725905608175015bee2d535b234732dfd4/ifctester-0.8.5-py3-none-any.whl", hash = "sha256:8e21f2bd7a025f249a5f185555c2ccb60bd121a5c2eb03a455fa083e558f528b", size = 25381125, upload-time = "2026-04-13T13:38:26.401Z" },
+    { url = "https://files.pythonhosted.org/packages/e2/2e/c731c6a784c28b6f28a03c02d3796667c8617128febac83c6df7266fd742/ifctester-0.9.0-py3-none-any.whl", hash = "sha256:f7e57615d9c07b616510e55d8adf3cb05df872956ce0e0d46a907101a9968004", size = 25383887, upload-time = "2026-09-29T07:40:16.289Z" },
 ]
 
 [[package]]

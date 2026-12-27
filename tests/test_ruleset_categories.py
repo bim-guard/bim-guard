@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from starlette.testclient import TestClient
 
 from app.main import app
@@ -28,6 +29,7 @@ def test_category_inference():
     assert RuleService.infer_category({}) == "Arch"
 
 
+@pytest.mark.live_supabase
 def test_api_list_folders_has_categories():
     """Verify /api/rules/folders returns category for all folders and matches allowed set."""
     response = client.get("/api/rules/folders")
@@ -44,6 +46,7 @@ def test_api_list_folders_has_categories():
     assert found_categories == {"Arch"}
 
 
+@pytest.mark.live_supabase
 def test_api_list_folders_filter_by_category():
     """Verify /api/rules/folders?category=Arch filters properly."""
     response = client.get("/api/rules/folders?category=Arch")
@@ -54,6 +57,7 @@ def test_api_list_folders_filter_by_category():
         assert f["category"] == "Arch"
 
 
+@pytest.mark.live_supabase
 def test_api_list_rules_filter_by_category():
     """Verify /api/rules?category=Arch filters properly."""
     response = client.get("/api/rules?category=Arch")

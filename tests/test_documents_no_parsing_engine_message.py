@@ -170,7 +170,7 @@ def test_extract_drafts_route_reports_a_total_model_failure_as_400():
     async def failing(*args, **kwargs):
         raise RuleGenerationFailedError("The AI model failed on all 2 clauses. Reason: 401")
 
-    with patch("app.api.documents.RuleExtractionService") as extraction:
+    with patch("app.api.documents_extraction.RuleExtractionService") as extraction:
         extraction.return_value.extract_rule_drafts = failing
         with pytest.raises(HTTPException) as exc_info:
             asyncio.run(
@@ -217,8 +217,11 @@ def test_extract_drafts_route_grants_the_requesting_org_its_new_batch_ruleset():
         return [_draft("EXTRACTED-20260921-000000"), _draft("EXTRACTED-20260921-000000")]
 
     with (
-        patch("app.api.documents.RuleExtractionService") as extraction,
-        patch("app.api.documents.RuleExtractionDraftListResponse", side_effect=lambda drafts: drafts),
+        patch("app.api.documents_extraction.RuleExtractionService") as extraction,
+        patch(
+            "app.api.documents_extraction.RuleExtractionDraftListResponse",
+            side_effect=lambda drafts: drafts,
+        ),
     ):
         extraction.return_value.extract_rule_drafts = extracted
         asyncio.run(
@@ -363,8 +366,8 @@ def _stream_extraction(extract_rule_drafts_impl):
     import json
     from unittest.mock import MagicMock, patch
 
-    from app.api import documents
-    from app.api.documents import extract_rule_drafts
+    from app.api import documents_extraction
+    from app.api.documents_extraction import extract_rule_drafts
 
     service = MagicMock()
     service.get_document.return_value = {"id": 500}
@@ -394,8 +397,8 @@ def _stream_extraction(extract_rule_drafts_impl):
         return [chunk async for chunk in response.body_iterator]
 
     with (
-        patch("app.api.documents.RuleExtractionService") as extraction,
-        patch.object(documents, "_EXTRACTION_STREAM_INTERVAL_SECONDS", 0.01),
+        patch("app.api.documents_extraction.RuleExtractionService") as extraction,
+        patch.object(documents_extraction, "_EXTRACTION_STREAM_INTERVAL_SECONDS", 0.01),
     ):
         extraction.return_value.extract_rule_drafts = extract_rule_drafts_impl
         chunks = asyncio.run(run())

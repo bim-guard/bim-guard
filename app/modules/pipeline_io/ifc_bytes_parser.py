@@ -264,6 +264,12 @@ def parse_ifc_bytes(content: bytes, *, source_ref: str = "") -> ParsedIFC:
 
     try:
         model = ifcopenshell.file.from_string(text)
+        # ifcopenshell >= 0.9 no longer raises for text that is not IFC: it
+        # returns an empty file with no schema, and reading ``.schema`` on it
+        # raises ``RuntimeError("No schema loaded")`` later on. Surface that
+        # here so it takes the same "could not be read" path as a parse error.
+        if not model.schema_identifier:
+            raise ValueError("no IFC schema found in the file header")
     except Exception as exc:
         logger.warning(
             "IFC parse failed source_ref=%s sha256=%s error=%s", source_ref, source_sha256, exc

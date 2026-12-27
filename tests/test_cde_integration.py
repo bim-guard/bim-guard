@@ -130,6 +130,7 @@ def test_opencde_documents_sync(cde_test_project):
     assert data["synced_documents_count"] == 2
 
 
+@pytest.mark.live_supabase
 def test_gate1_promote_succeeds_with_no_outstanding_issues(cde_test_project):
     proj_id = cde_test_project("Gate1 Clean Project", "GB", "Arch")
 
@@ -141,12 +142,22 @@ def test_gate1_promote_succeeds_with_no_outstanding_issues(cde_test_project):
     assert data["disposition"] == "ACCEPTED"
 
 
-def test_gate1_promote_blocked_by_persisted_critical_issues(cde_test_project):
+@pytest.mark.live_supabase
+def test_gate1_promote_blocked_by_persisted_critical_issues(cde_test_project, monkeypatch):
     """Gate 1 must reflect real findings, not the previous hardcoded pass.
 
     Regression test for the bug where `promote_gate1` always passed
     `critical_issues_count=0` regardless of actual compliance results.
     """
+    from app.services.object_storage import ObjectStorage
+
+    monkeypatch.setattr(
+        ObjectStorage,
+        "save_upload",
+        lambda self, filename, content, subdir: f"sb://mock-bucket/{subdir}/{filename}",
+    )
+    monkeypatch.setattr(ObjectStorage, "delete", lambda self, reference: None)
+
     proj_id = cde_test_project("Gate1 Blocked Project", "GB", "Arch")
 
     report_service = ReportArtifactService()

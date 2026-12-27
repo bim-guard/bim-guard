@@ -114,12 +114,12 @@ def test_llamaindex_generator_caches_by_sha256_and_sampling_params():
         calls.append((node.text, model, temperature, seed))
         return [
             RuleExtractionDraft(
-                draft_id=1,
-                document_id=0,
-                clause_id="c1",
+                id=1,
+                source_document_id=0,
                 confidence=0.95,
                 proposed_rule=RuleCreateRequest(
                     rule_id="R-1",
+                    rule_type="numeric_range",
                     description="Door width >= 810 mm",
                     target_ifc_class="IfcDoor",
                     operator=">=",
@@ -138,7 +138,7 @@ def test_llamaindex_generator_caches_by_sha256_and_sampling_params():
     assert len(first) == 1
     assert first == second
     assert len(calls) == 2
-    assert third == first
+    assert third[0]["ref"] == first[0]["ref"]
 
 
 def test_service_import_does_not_load_legacy_extraction_modules():

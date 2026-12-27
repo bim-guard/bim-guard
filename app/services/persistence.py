@@ -129,7 +129,7 @@ class _MemoryTable:
         return _MemoryQueryWithMutation(self._client, self._table_name, updates=updates)
 
     def delete(self):
-        return _MemoryQueryWithMutation(self._client, self._table_name, updates={})
+        return _MemoryQueryWithMutation(self._client, self._table_name, updates={}).delete()
 
     def eq(self, field: str, value: Any):
         return _MemoryQueryWithMutation(self._client, self._table_name).eq(field, value)
@@ -196,6 +196,16 @@ class _MemoryQueryWithMutation(_MemoryQuery):
         return _MemoryResult(rows)
 
 
+class _MemoryRpcCall:
+    """Minimal RPC wrapper returned by ``_MemoryClient.rpc``."""
+
+    def __init__(self, data: Any):
+        self._data = data
+
+    def execute(self):
+        return _MemoryResult(self._data)
+
+
 class _MemoryClient:
     """Fallback client used when Supabase credentials are absent."""
 
@@ -204,6 +214,18 @@ class _MemoryClient:
 
     def table(self, table_name: str):
         return _MemoryTable(self, table_name)
+
+    def rpc(self, fn_name: str, params: dict[str, Any] | None = None):
+        params = params or {}
+        if fn_name == "allocate_model_enhancement_version":
+            target_project_id = params.get("target_project_id")
+            rows = self._tables.get("model_enhancement_lineage", [])
+            current_max = max(
+                (int(r.get("version") or 0) for r in rows if r.get("project_id") == target_project_id),
+                default=0,
+            )
+            return _MemoryRpcCall(current_max + 1)
+        return _MemoryRpcCall(None)
 
 
 class PersistenceService:

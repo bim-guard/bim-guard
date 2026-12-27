@@ -32,14 +32,25 @@ def _first_project_with_model() -> int:
     """
     from app.bootstrap import get_container
 
-    rows = get_container().projects_service.list_projects()
+    # Resolved at import time, so an unreachable or unconfigured live database
+    # would otherwise abort collection of the whole suite with a ConnectError.
+    # This module needs live data (it is marked ``slow``), so skip it as a
+    # module instead; ``allow_module_level`` is required for a skip raised
+    # outside a test function.
+    try:
+        rows = get_container().projects_service.list_projects()
+    except Exception as exc:  # noqa: BLE001 - any backend failure means "no live DB"
+        pytest.skip(f"live database unavailable: {exc}", allow_module_level=True)
     candidates = [
         r["id"]
         for r in rows
         if r.get("ifc_file_path") and r.get("organization_id") in (1, None)
     ]
     if not candidates:
-        pytest.skip("no live project with an IFC model in the default organization")
+        pytest.skip(
+            "no live project with an IFC model in the default organization",
+            allow_module_level=True,
+        )
     return min(candidates)
 
 
