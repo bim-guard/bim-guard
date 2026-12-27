@@ -114,9 +114,8 @@ def test_llamaindex_generator_caches_by_sha256_and_sampling_params():
         calls.append((node.text, model, temperature, seed))
         return [
             RuleExtractionDraft(
-                draft_id=1,
-                document_id=0,
-                clause_id="c1",
+                id=1,
+                source_document_id=0,
                 confidence=0.95,
                 proposed_rule=RuleCreateRequest(
                     rule_id="R-1",

@@ -24,7 +24,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 FRONTEND_SRC = REPO_ROOT / "frontend" / "src"
 ANALYSIS_DOMAIN_TS = FRONTEND_SRC / "lib" / "analysisDomain.ts"
 DASHBOARD = FRONTEND_SRC / "routes" / "ProjectDashboardView.svelte"
-APP = FRONTEND_SRC / "App.svelte"
+APP = FRONTEND_SRC / "AppShell.svelte"
 
 
 def _node() -> str:
@@ -104,8 +104,8 @@ def test_app_selects_the_audit_tab_from_the_route():
     assert re.search(
         r'let auditDomain: AnalysisDomainTab = "arch";',
         source,
-    ), "App.svelte no longer fixes the audit tab to the sole Architectural domain"
+    ), "AppShell.svelte no longer fixes the audit tab to the sole Architectural domain"
     assert "auditDomain !== projectAuditDomain" in source, (
-        "App.svelte no longer reconciles a stale route against the project's domain"
+        "AppShell.svelte no longer reconciles a stale route against the project's domain"
     )
     assert "onNavigate={(view) => push(buildTargetUrl(view, targetProjectId!))}" in source
