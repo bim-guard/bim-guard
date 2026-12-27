@@ -101,8 +101,6 @@ services:
       - BIM_GUARD_STORAGE_BACKEND=supabase
       - BIM_GUARD_VERBOSITY=${BIM_GUARD_VERBOSITY:-1}
       - BIM_GUARD_LOG_LEVEL=${BIM_GUARD_LOG_LEVEL:-INFO}
-      - FEATURE_PATH_B_MM=${FEATURE_PATH_B_MM:-0}
-      - FEATURE_PATH_B_XM=${FEATURE_PATH_B_XM:-0}
       - BIM_GUARD_ALLOWED_ORIGINS=${BIM_GUARD_ALLOWED_ORIGINS:-}
       # MCP OAuth discovery (app/mcp_server.py) must advertise public URLs, not
       # the internal kong:8000 that SUPABASE_URL points at inside this container.
@@ -159,9 +157,6 @@ services:
       start_period: 20s
     restart: unless-stopped
 
-  # ── Optional: local self-hosted Docling parsing engine ───────────────────────
-  # Open-source `docling-serve` REST server
-  # (https://github.com/docling-project/docling-serve). Not started by
   # ── Default: local self-hosted Docling parsing engine ───────────────────────
   # Open-source `docling-serve` REST server
   # (https://github.com/docling-project/docling-serve). Starts automatically
