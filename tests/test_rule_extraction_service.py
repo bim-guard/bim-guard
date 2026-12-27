@@ -118,11 +118,12 @@ def test_llamaindex_generator_caches_by_sha256_and_sampling_params():
                 source_document_id=0,
                 confidence=0.95,
                 proposed_rule=RuleCreateRequest(
-                    rule_id="R-1",
+                    reference="R-1",
+                    rule_type="numeric_range",
                     description="Door width >= 810 mm",
                     target_ifc_class="IfcDoor",
                     operator=">=",
-                    check_value="810",
+                    check_value=810,
                     unit="mm",
                 ),
             )
