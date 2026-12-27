@@ -344,7 +344,7 @@ requires-dist = [
     { name = "google-adk", specifier = ">=2.10.0" },
     { name = "httpx", specifier = ">=0.27.0" },
     { name = "ifcopenshell", specifier = ">=0.9.0" },
-    { name = "ifctester", specifier = ">=0.8.5" },
+    { name = "ifctester", specifier = ">=0.9.0" },
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "langchain-core", specifier = ">=0.3.0" },
     { name = "langchain-litellm", specifier = ">=0.2.0" },
@@ -1897,20 +1897,22 @@ wheels = [
 
 [[package]]
 name = "ifctester"
-version = "0.8.5"
+version = "0.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bcf-client" },
+    { name = "elementpath" },
     { name = "flask" },
     { name = "ifcopenshell" },
     { name = "numpy" },
     { name = "odfpy" },
     { name = "pystache" },
     { name = "python-dateutil" },
+    { name = "typing-extensions" },
     { name = "xmlschema" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/95/f2/a82eddf6e6139239f657531d92725905608175015bee2d535b234732dfd4/ifctester-0.8.5-py3-none-any.whl", hash = "sha256:8e21f2bd7a025f249a5f185555c2ccb60bd121a5c2eb03a455fa083e558f528b", size = 25381125, upload-time = "2026-04-13T13:38:26.401Z" },
+    { url = "https://files.pythonhosted.org/packages/e2/2e/c731c6a784c28b6f28a03c02d3796667c8617128febac83c6df7266fd742/ifctester-0.9.0-py3-none-any.whl", hash = "sha256:f7e57615d9c07b616510e55d8adf3cb05df872956ce0e0d46a907101a9968004", size = 25383887, upload-time = "2026-09-29T07:40:16.289Z" },
 ]
 
 [[package]]
