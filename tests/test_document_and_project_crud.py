@@ -22,6 +22,7 @@ def client() -> TestClient:
     return TestClient(app, raise_server_exceptions=False)
 
 
+@pytest.mark.live_supabase
 def test_project_update_endpoint(client: TestClient) -> None:
     """PUT /api/projects/{id} updates metadata fields including country and analysis_type."""
     service = ProjectsService()
@@ -56,6 +57,7 @@ def test_project_update_endpoint(client: TestClient) -> None:
         service.delete_project(project_id)
 
 
+@pytest.mark.live_supabase
 def test_project_enhance_endpoint_requires_no_token(client: TestClient) -> None:
     """POST /api/projects/{id}/enhance allows invocation without an authorization token."""
     service = ProjectsService()
@@ -177,6 +179,7 @@ class _StubParsingEngineDriver:
         return EngineConnectionResult(ok=True, detail="stub")
 
 
+@pytest.mark.live_supabase
 def test_upload_stores_pages_and_serves_original_file(client: TestClient) -> None:
     """Uploading a PDF persists page-tagged text and GET /api/documents/{id}/file streams the original bytes."""
     from app.modules.document_parsing.engines import ParsingEngineRegistry

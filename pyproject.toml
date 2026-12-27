@@ -132,6 +132,7 @@ markers = [
     "rules: rule extraction, catalog, draft workflow, and alignment tests",
     "graph: Neo4j, RDF triplestore, and OpenCDE integrations",
     "export: BCF, IDS, and analysis report export pipelines",
+    "live_supabase: needs a live Supabase database/storage with seeded data; skipped when SUPABASE_URL and a key are not configured",
 ]
 filterwarnings = [
     "ignore::DeprecationWarning:supabase.*:",

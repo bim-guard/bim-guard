@@ -269,6 +269,30 @@ def purge_test_user_audit_rows() -> int:
     return len(ids)
 
 
+def _live_supabase_configured() -> bool:
+    """True when the app would talk to a real Supabase (same test as ``PersistenceService.get_db``)."""
+    key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip() or os.getenv("SUPABASE_KEY", "").strip()
+    return bool(os.getenv("SUPABASE_URL", "").strip() and key)
+
+
+def pytest_collection_modifyitems(config, items):
+    """Skip ``live_supabase`` tests when no Supabase is configured.
+
+    Without credentials the app falls back to an in-memory client that has no
+    seeded projects/rules and no object storage, so these tests cannot pass
+    there. Skipping is only for that unreachable case; with credentials set
+    they run unchanged and their assertions are not weakened.
+    """
+    if _live_supabase_configured():
+        return
+    skip = pytest.mark.skip(
+        reason="needs live Supabase data/storage; SUPABASE_URL and a key are not configured"
+    )
+    for item in items:
+        if "live_supabase" in item.keywords:
+            item.add_marker(skip)
+
+
 def pytest_sessionfinish(session, exitstatus):
     """Purge the test user's audit rows once, on the main process only.
 
