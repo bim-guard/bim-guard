@@ -8,7 +8,6 @@ contract rather than an ad hoc callable assumption.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any, Callable
 
 from bimguard_core.contracts import (  # noqa: F401
