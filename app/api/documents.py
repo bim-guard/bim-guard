@@ -1401,9 +1401,26 @@ def delete_document(
 
 
 from app.api.documents_extraction import (  # noqa: E402
+    extract_rule_drafts,
     flexible_router as _extraction_flexible_router,
+    get_document_draft_source_map,
+    get_rule_extraction_progress,
+    ingest_document,
+    list_rule_drafts,
+    preview_rule_drafts_ids,
     router as _extraction_router,
 )
+
+__all__ = [
+    "router",
+    "flexible_router",
+    "extract_rule_drafts",
+    "ingest_document",
+    "get_rule_extraction_progress",
+    "list_rule_drafts",
+    "get_document_draft_source_map",
+    "preview_rule_drafts_ids",
+]
 
 router.include_router(_extraction_router)
 flexible_router.include_router(_extraction_flexible_router)
