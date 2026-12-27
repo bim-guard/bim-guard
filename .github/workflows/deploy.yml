@@ -1,15 +1,17 @@
 name: Deploy Production (bim-guard.xyz)
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - '*.md'
-      - '.agents/**'
-      - '.claude/**'
-      - '.vscode/**'
-      - '.antigravity/**'
+  # Automatic deployments on push to main are paused until further notice.
+  # Re-enable the `push` block below when ready to resume auto-deploys.
+  # push:
+  #   branches: [main]
+  #   paths-ignore:
+  #     - 'docs/**'
+  #     - '*.md'
+  #     - '.agents/**'
+  #     - '.claude/**'
+  #     - '.vscode/**'
+  #     - '.antigravity/**'
   workflow_dispatch:
     inputs:
       target:
