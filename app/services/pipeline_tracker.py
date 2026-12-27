@@ -63,18 +63,17 @@ STORAGE
 
 from __future__ import annotations
 
-import asyncio
 import itertools
 import threading
 import time
-from collections import OrderedDict, deque
+from collections import OrderedDict
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import Enum, IntEnum
-from typing import Any, Callable, Optional
+from typing import Any, Optional
 
 from app.logging_config import get_logger
 
