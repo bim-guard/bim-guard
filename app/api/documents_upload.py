@@ -16,9 +16,9 @@ from app.api.dependencies import (
     get_permission_service,
     get_profile_service,
 )
+from app.api import documents as _documents_api
 from app.api.documents import (
     DocumentAccessChecker,
-    _row_to_detail_response,
     get_document_access_checker,
 )
 from app.auth import CurrentUser, get_current_user
@@ -206,7 +206,7 @@ def confirm_document_upload(
     if target_org_id is not None:
         document_access.add_org_grant(target_org_id, row["id"])
 
-    return _row_to_detail_response(row, service)
+    return _documents_api._row_to_detail_response(row, service)
 
 
 @router.post(
@@ -249,7 +249,7 @@ async def import_from_google_drive(
                 parser=(payload.parser or "auto").strip().lower(),
                 instance=resolved_instance,
             )
-            results.append(GoogleDriveImportResult(url=url, ok=True, document=_row_to_detail_response(row, service)))
+            results.append(GoogleDriveImportResult(url=url, ok=True, document=_documents_api._row_to_detail_response(row, service)))
         except (GoogleDriveError, ValueError, RuntimeError) as exc:
             logger.warning("Google Drive import failed url=%s error=%s", url, exc)
             results.append(GoogleDriveImportResult(url=url, ok=False, error=str(exc)))
@@ -328,4 +328,4 @@ async def generate_document_doclang(
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
-    return _row_to_detail_response(updated, service)
+    return _documents_api._row_to_detail_response(updated, service)
