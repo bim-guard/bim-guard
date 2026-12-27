@@ -37,7 +37,7 @@ STATIC_DIR = ROOT / "static"
 SITE = "https://bim-guard.xyz"
 OG_IMAGE = f"{SITE}/og-image.png"
 # Published evaluation site (GitHub Pages); where bim-guard-evaluation deploys today.
-EVAL = "https://maicen.github.io/bim-guard-evaluation"
+EVAL = "https://bim-guard.github.io/bim-guard-evaluation"
 
 # Pages that are not generated here but belong in the sitemap.
 EXISTING_PAGES = [
@@ -384,8 +384,8 @@ PAGES = [
                         f"<a href=\"{EVAL}/claims.html\" rel=\"noopener\">Claims ledger</a> - every headline number and its evidence",
                         f"<a href=\"{EVAL}/limitations.html\" rel=\"noopener\">Limitations</a> - methodological gaps, stated plainly",
                         f"<a href=\"{EVAL}/reproduce.html\" rel=\"noopener\">Reproduce</a> - commands to re-run each harness",
-                        "<a href=\"https://github.com/maicen/bim-guard-evaluation\" rel=\"noopener\">bim-guard-evaluation on GitHub</a> - source and citation file",
-                        "<a href=\"https://github.com/maicen/bim-guard\" rel=\"noopener\">bim-guard on GitHub</a> - the platform itself",
+                        "<a href=\"https://github.com/bim-guard/bim-guard-evaluation\" rel=\"noopener\">bim-guard-evaluation on GitHub</a> - source and citation file",
+                        "<a href=\"https://github.com/bim-guard/bim-guard\" rel=\"noopener\">bim-guard on GitHub</a> - the platform itself",
                     ]),
                 ],
             ),
@@ -499,7 +499,7 @@ PAGES = [
                 "Deploy it",
                 [
                     ("ul", [
-                        "Clone the <a href=\"https://github.com/maicen/bim-guard\" "
+                        "Clone the <a href=\"https://github.com/bim-guard/bim-guard\" "
                         "rel=\"noopener\">source repository</a> and copy the example "
                         "environment file to <code>.env</code>.",
                         "Start the stack with <code>docker compose up -d --build</code>.",
@@ -508,9 +508,9 @@ PAGES = [
                         "Sign in with email and password.",
                     ]),
                     "The operator guides are "
-                    "<a href=\"https://github.com/maicen/bim-guard/blob/main/docs/air-gapped-deployment.md\" "
+                    "<a href=\"https://github.com/bim-guard/bim-guard/blob/main/docs/air-gapped-deployment.md\" "
                     "rel=\"noopener\">docs/air-gapped-deployment.md</a> and "
-                    "<a href=\"https://github.com/maicen/bim-guard/blob/main/docs/deployment_orbstack_cloudflare.md\" "
+                    "<a href=\"https://github.com/bim-guard/bim-guard/blob/main/docs/deployment_orbstack_cloudflare.md\" "
                     "rel=\"noopener\">docs/deployment_orbstack_cloudflare.md</a> "
                     "in the repository.",
                 ],
@@ -590,7 +590,7 @@ PAGES = [
                     "<a href=\"/docs/manual/getting-started.md\">getting started</a>, "
                     "<a href=\"/docs/manual/analysis/running-analysis.md\">running an analysis</a>. "
                     "The complete illustrated manual is in the repository at "
-                    "<a href=\"https://github.com/maicen/bim-guard/blob/main/docs/manual/user-manual.md\" "
+                    "<a href=\"https://github.com/bim-guard/bim-guard/blob/main/docs/manual/user-manual.md\" "
                     "rel=\"noopener\">docs/manual/user-manual.md</a>.",
                 ],
             ),
@@ -876,7 +876,7 @@ def render_llms_txt() -> str:
         "",
         f"- [Complete text of all public pages and the manual]({SITE}/llms-full.txt)",
         f"- [Evaluation and validation site]({EVAL}/)",
-        "- [Source code](https://github.com/maicen/bim-guard)",
+        "- [Source code](https://github.com/bim-guard/bim-guard)",
         "",
     ]
     return "\n".join(lines)

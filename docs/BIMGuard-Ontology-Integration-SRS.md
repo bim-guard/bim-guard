@@ -333,7 +333,7 @@ Executing these rules via W3C SHACL and SHACL-SPARQL creates a deterministic, op
 
 #### **Works cited**
 
-> 1. maicen/bim-guard - GitHub, [https://github.com/maicen/bim-guard](https://github.com/maicen/bim-guard)
+> 1. bim-guard/bim-guard - GitHub, [https://github.com/bim-guard/bim-guard](https://github.com/bim-guard/bim-guard)
 > 2. BIM, NLP, and AI for Automated Compliance Checking - NSF PAR, [https://par.nsf.gov/servlets/purl/10347911](https://par.nsf.gov/servlets/purl/10347911)
 > 3. (PDF) Investigation of IFC file format for BIM based automated code, [https://www.researchgate.net/publication/342599057_Investigation_of_IFC_file_format_for_BIM_based_automated_code_compliance_checking](https://www.researchgate.net/publication/342599057_Investigation_of_IFC_file_format_for_BIM_based_automated_code_compliance_checking)
 > 4. mep domain object classification through interdomain rule-based, [https://ec-3.org/wp-content/uploads/2025/10/EC32023_165.pdf](https://ec-3.org/wp-content/uploads/2025/10/EC32023_165.pdf)

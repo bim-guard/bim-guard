@@ -99,7 +99,7 @@ validation_sweep_retry.log
 # Local MCP server config (machine-specific, may hold credentials)
 .mcp.json
 
-# E2E test model dataset (cloned from maicen/bimguard-test-models, ~1.3 GB).
+# E2E test model dataset (cloned from bim-guard/bimguard-test-models, ~1.3 GB).
 # No trailing slash: the dataset is often a symlink to a clone kept outside
 # the working tree, and "test-models/" matches only a real directory.
 test-models
@@ -123,7 +123,7 @@ docs/bcf_exports/*
 !docs/bcf_exports/README.md
 
 # Downloaded IFC test models (scripts/fetch_test_model.py). Large binaries;
-# fetched on demand from maicen/bimguard-test-models. Only the README is tracked.
+# fetched on demand from bim-guard/bimguard-test-models. Only the README is tracked.
 data/test_models/*
 !data/test_models/README.md
 

@@ -38,12 +38,12 @@ Two switches remove the remaining dependencies on public services. Both are off 
 
 ## Deploy it
 
-- Clone the [source repository](https://github.com/maicen/bim-guard) and copy the example environment file to `.env`.
+- Clone the [source repository](https://github.com/bim-guard/bim-guard) and copy the example environment file to `.env`.
 - Start the stack with `docker compose up -d --build`.
 - Install Ollama (or another OpenAI-compatible server), pull a model, and add the provider in the application settings.
 - Sign in with email and password.
 
-The operator guides are [docs/air-gapped-deployment.md](https://github.com/maicen/bim-guard/blob/main/docs/air-gapped-deployment.md) and [docs/deployment_orbstack_cloudflare.md](https://github.com/maicen/bim-guard/blob/main/docs/deployment_orbstack_cloudflare.md) in the repository.
+The operator guides are [docs/air-gapped-deployment.md](https://github.com/bim-guard/bim-guard/blob/main/docs/air-gapped-deployment.md) and [docs/deployment_orbstack_cloudflare.md](https://github.com/bim-guard/bim-guard/blob/main/docs/deployment_orbstack_cloudflare.md) in the repository.
 
 ## What is not claimed
 

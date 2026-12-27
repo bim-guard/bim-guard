@@ -17,8 +17,8 @@ def client() -> TestClient:
 
 def test_parse_github_url() -> None:
     """Test URL parsing for various GitHub repository URL formats."""
-    owner, repo = parse_github_url("https://github.com/maicen/bimguard-test-models")
-    assert owner == "maicen"
+    owner, repo = parse_github_url("https://github.com/bim-guard/bimguard-test-models")
+    assert owner == "bim-guard"
     assert repo == "bimguard-test-models"
 
     owner2, repo2 = parse_github_url("https://github.com/owner/sample-repo.git/")
@@ -43,8 +43,8 @@ def test_list_repositories(client: TestClient) -> None:
     # Check default pre-seeded repo is present
     seeded = next((r for r in data if "bimguard-test-models" in r["name"]), None)
     assert seeded is not None
-    assert seeded["owner"] == "maicen"
-    assert seeded["url"] == "https://github.com/maicen/bimguard-test-models"
+    assert seeded["owner"] == "bim-guard"
+    assert seeded["url"] == "https://github.com/bim-guard/bimguard-test-models"
 
 
 def test_repository_crud_flow(client: TestClient) -> None:
@@ -108,7 +108,7 @@ def test_repository_structure_endpoint(client: TestClient) -> None:
     assert struct_resp.status_code == 200
     data = struct_resp.json()
     assert data["repo_id"] == repo_id
-    assert data["owner"] == "maicen"
+    assert data["owner"] == "bim-guard"
     assert data["name"] == "bimguard-test-models"
     assert data["models_count"] > 0
     assert isinstance(data["items"], list)
@@ -116,7 +116,7 @@ def test_repository_structure_endpoint(client: TestClient) -> None:
     # Verify items contain IFC models
     ifc_item = next((item for item in data["items"] if item["extension"] == ".ifc"), None)
     assert ifc_item is not None
-    assert "https://raw.githubusercontent.com/maicen/bimguard-test-models" in ifc_item["download_url"]
+    assert "https://raw.githubusercontent.com/bim-guard/bimguard-test-models" in ifc_item["download_url"]
 
 
 def test_attach_repo_models_endpoint(client: TestClient) -> None:

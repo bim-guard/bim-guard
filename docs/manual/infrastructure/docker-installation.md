@@ -3,7 +3,7 @@
 BIM-Guard's self-hosted stack (Supabase, Neo4j, Docling, and the app itself) runs
 via **Docker Compose**. This page gets Docker installed and working on your
 machine; once it's done, head back to the
-[Contributor Quickstart](https://github.com/maicen/bim-guard#contributor-quickstart-local-docker-no-external-accounts-needed)
+[Contributor Quickstart](https://github.com/bim-guard/bim-guard#contributor-quickstart-local-docker-no-external-accounts-needed)
 in the repository README.
 
 You only need this if you're using the Docker path. Running the backend and
@@ -82,7 +82,7 @@ frontend directly (`uv run uvicorn` / `npm run dev`, see
 
 ## Verify everything works
 
-From the repository root, after [copying your `.env` files](https://github.com/maicen/bim-guard#contributor-quickstart-local-docker-no-external-accounts-needed):
+From the repository root, after [copying your `.env` files](https://github.com/bim-guard/bim-guard#contributor-quickstart-local-docker-no-external-accounts-needed):
 
 ```bash
 docker compose config    # validates the compose files parse; prints nothing on success

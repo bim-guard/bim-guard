@@ -15,13 +15,13 @@ Some harnesses in the repository simulate their inputs. Their numbers are labell
 
 ## Read the evidence
 
-- [BIM-Guard Evaluation site](https://maicen.github.io/bim-guard-evaluation/) - overview and legend
-- [Results](https://maicen.github.io/bim-guard-evaluation/results.html) - the architecture-engine confusion matrix
-- [Claims ledger](https://maicen.github.io/bim-guard-evaluation/claims.html) - every headline number and its evidence
-- [Limitations](https://maicen.github.io/bim-guard-evaluation/limitations.html) - methodological gaps, stated plainly
-- [Reproduce](https://maicen.github.io/bim-guard-evaluation/reproduce.html) - commands to re-run each harness
-- [bim-guard-evaluation on GitHub](https://github.com/maicen/bim-guard-evaluation) - source and citation file
-- [bim-guard on GitHub](https://github.com/maicen/bim-guard) - the platform itself
+- [BIM-Guard Evaluation site](https://bim-guard.github.io/bim-guard-evaluation/) - overview and legend
+- [Results](https://bim-guard.github.io/bim-guard-evaluation/results.html) - the architecture-engine confusion matrix
+- [Claims ledger](https://bim-guard.github.io/bim-guard-evaluation/claims.html) - every headline number and its evidence
+- [Limitations](https://bim-guard.github.io/bim-guard-evaluation/limitations.html) - methodological gaps, stated plainly
+- [Reproduce](https://bim-guard.github.io/bim-guard-evaluation/reproduce.html) - commands to re-run each harness
+- [bim-guard-evaluation on GitHub](https://github.com/bim-guard/bim-guard-evaluation) - source and citation file
+- [bim-guard on GitHub](https://github.com/bim-guard/bim-guard) - the platform itself
 
 ## Related
 

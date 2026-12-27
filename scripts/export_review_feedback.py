@@ -1,6 +1,6 @@
 """Export reviewed rule-extraction drafts for the evaluation repo.
 
-Feeds the companion evaluation repo (maicen/bim-guard-evaluation). Every
+Feeds the companion evaluation repo (bim-guard/bim-guard-evaluation). Every
 accepted/edited/rejected draft in `rule_extraction_drafts` is a human
 judgment on one LLM-extracted rule candidate -- exactly the kind of
 human-corrected pair the evaluation repo's own docs describe using "as

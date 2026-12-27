@@ -13,7 +13,7 @@ The AI subsystem operates on the periphery of the deterministic compliance engin
 
 - [ ] **Active Learning False-Positive Classifier & Feedback Loop**:
   - **Context & Motivation**: Deterministic geometry and spatial checks unavoidably flag edge cases (e.g. doors in recessed alcoves, custom partition wall assemblies, angled stair landings). Reviewers suffer from alert fatigue when examining repetitive, non-actionable defects.
-  - **Existing Foundation**: `EvaluationService` (`capture_results`), `public.evaluation_findings` database table, `frontend/src/routes/EvaluationView.svelte`, and the evaluation scoring harness in `maicen/bim-guard-evaluation` (`eval/score_evaluation_findings.py`) are already fully operational.
+  - **Existing Foundation**: `EvaluationService` (`capture_results`), `public.evaluation_findings` database table, `frontend/src/routes/EvaluationView.svelte`, and the evaluation scoring harness in `bim-guard/bim-guard-evaluation` (`eval/score_evaluation_findings.py`) are already fully operational.
   - **Implementation**:
     1. Implement concrete `FalsePositiveClassifier` under `app/ai/ml/` fulfilling `IPredictiveModel` (`predict(features: Dict[str, Any]) -> Dict[str, Any]`).
     2. Extract normalized feature vectors from `evaluation_findings.rule_snapshot`, IFC class, storey, spatial envelope, and bounding box dimensions.

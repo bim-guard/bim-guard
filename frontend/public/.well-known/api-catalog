@@ -33,7 +33,7 @@
       ],
       "service-doc": [
         {
-          "href": "https://github.com/maicen/bim-guard/blob/main/docs/mcp-server.md",
+          "href": "https://github.com/bim-guard/bim-guard/blob/main/docs/mcp-server.md",
           "type": "text/markdown",
           "title": "MCP server guide"
         }

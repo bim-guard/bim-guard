@@ -208,7 +208,7 @@ By completing this technical implementation, BIM-Guard establishes an automated 
 
 [^1]: [MAICEN-1125 | Group 5 · GitHub](https://github.com/maicen)
 
-[^2]: [maicen/bim-guard - GitHub](https://github.com/maicen/bim-guard)
+[^2]: [bim-guard/bim-guard - GitHub](https://github.com/bim-guard/bim-guard)
 
 [^3]: [Common Data Environment (CDE) and ISO 19650: essential for BIM](https://biblus.accasoftware.com/en/common-data-environment-cde-and-iso-19650-essential-for-bim-project-success/)
 

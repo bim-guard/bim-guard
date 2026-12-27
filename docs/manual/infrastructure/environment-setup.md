@@ -6,7 +6,7 @@ There are two ways to run it locally — pick whichever fits:
 
 - **Docker Compose** (recommended for first-time contributors): one stack, including
   a local Supabase, Neo4j, and Docling, no external accounts needed. See the
-  [Contributor Quickstart](https://github.com/maicen/bim-guard#contributor-quickstart-local-docker-no-external-accounts-needed)
+  [Contributor Quickstart](https://github.com/bim-guard/bim-guard#contributor-quickstart-local-docker-no-external-accounts-needed)
   in the README, and [Installing Docker](docker-installation.md) if you don't have it yet.
 - **Native (`uv` + `npm`)**: faster iteration (hot reload, no rebuild step), described below.
 

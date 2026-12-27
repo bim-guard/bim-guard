@@ -173,7 +173,7 @@
           </NavigationMenuLink>
 
           <a
-            href="https://github.com/maicen/bim-guard"
+            href="https://github.com/bim-guard/bim-guard"
             target="_blank"
             rel="noopener noreferrer"
             class="flex flex-col gap-1 rounded-xl p-3 text-sm text-fg-secondary outline-hidden transition-colors hover:bg-surface-hover hover:text-fg-primary focus:bg-surface-hover focus:text-fg-primary"

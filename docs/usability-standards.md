@@ -6,7 +6,7 @@
 | **Version** | 1.0 |
 | **Status** | Active — formalizes existing practice, introduces no new rules |
 | **Scope** | ISO 9241 alignment and Nielsen's 10 usability heuristics, mapped onto BIM-Guard's actual frontend components and conventions |
-| **Owner** | Group 5 — Masters in BIM Management, Zigurat Global Institute of Technology |
+| **Owner** | BIM Guard (Malak Yaseen & Osama Ata) |
 
 > This document does not introduce new conventions. Every rule and component
 > named below already exists in `frontend/src/lib/components/`, `DESIGN.md`,

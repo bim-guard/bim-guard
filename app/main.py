@@ -284,7 +284,7 @@ app = FastAPI(
     ),
     version="1.0.0",
     terms_of_service="https://bim-guard.xyz/terms",
-    contact={"name": "BIM Guard", "url": "https://github.com/maicen/bim-guard"},
+    contact={"name": "BIM Guard", "url": "https://github.com/bim-guard/bim-guard"},
     docs_url="/api/docs",
     redoc_url="/api/redoc",
     openapi_url="/api/openapi.json",

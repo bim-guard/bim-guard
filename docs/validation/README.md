@@ -4,7 +4,7 @@
 > **Research Validation Deliverables Relocated:**
 > All empirical research analysis artifacts (including confusion matrices, architecture engine benchmarks for ARCH-EGRESS-001 & ARCH-SPATIAL-001, Wilson score confidence intervals, and NLP annotation benchmarks) are maintained in the dedicated companion repository:
 >
-> **[maicen/bim-guard-evaluation](https://github.com/maicen/bim-guard-evaluation)**
+> **[bim-guard/bim-guard-evaluation](https://github.com/bim-guard/bim-guard-evaluation)**
 
 ## Contents in this Directory
 

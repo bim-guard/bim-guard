@@ -84,7 +84,7 @@ Auth is Google OAuth only. For local dev, sign in without the OAuth click-throug
 
 ### Jules CLI delegation & automation
 
-Jules (Google's asynchronous coding agent via `@google/jules` CLI and [jules.google](https://jules.google)) is fully integrated for this repository (`maicen/bim-guard`). Local agents (Antigravity, Claude Code) and developers should actively delegate asynchronous, background, and parallel exploration tasks to Jules.
+Jules (Google's asynchronous coding agent via `@google/jules` CLI and [jules.google](https://jules.google)) is fully integrated for this repository (`bim-guard/bim-guard`). Local agents (Antigravity, Claude Code) and developers should actively delegate asynchronous, background, and parallel exploration tasks to Jules.
 
 1. **Jules Environment Setup (Dashboard)**:
    Jules runs remotely against GitHub. Configure the initial environment in the Jules dashboard under **Configuration → Initial Setup**, then click **Run and Snapshot**:
@@ -156,11 +156,11 @@ Jules (Google's asynchronous coding agent via `@google/jules` CLI and [jules.goo
 - `data/cache/supabase-storage/` — Disposable cache for downloaded Supabase Storage objects
 - `static/` — CSS, JS, and viewer assets
 - **Companion Repositories & Inter-Repository Boundaries**:
-  - **[maicen/bim-guard-evaluation](https://github.com/maicen/bim-guard-evaluation)**: External evaluation, accuracy scoring, NLP annotation, and empirical research validation repository.
+  - **[bim-guard/bim-guard-evaluation](https://github.com/bim-guard/bim-guard-evaluation)**: External evaluation, accuracy scoring, NLP annotation, and empirical research validation repository.
     - **Scope**: Conducts all linguistic NLP annotation benchmarking, ground-truth rule extraction scoring, 38-model sweeps, and academic research analysis (confusion matrices, ROC/PR curves, standards sensitivity, and thesis validation tables/figures) completely outside the production application codebase.
     - **Inter-Repository Analysis**: `bim-guard-evaluation` analyzes `bim-guard` via **Web API** (FastAPI REST & SSE endpoints on `http://127.0.0.1:8000`), **programmatic imports** (`app.engines`, `app.modules`, `app.services` via `PYTHONPATH`/`BIMGUARD_PATH`), or **both / hybrid** (to be decided per evaluation harness).
     - **Rule-extraction correction accuracy**: scored there from live data via `GET /api/rules/drafts` — see `app/api/rules.py`'s `list_all_rule_drafts()` docstring, `RuleExtractionDraft.original_proposed_rule` in `app/modules/contracts.py`, and that repo's `docs/rule-extraction-corrections.md`.
-  - **[maicen/bimguard-analytics](https://github.com/maicen/bimguard-analytics)**: Dedicated analytics repository containing Power BI data models (`.pbip`), star schema data contracts (`issues.csv` fact table + dimension tables), and DAX measures.
+  - **[bim-guard/bimguard-analytics](https://github.com/bim-guard/bimguard-analytics)**: Dedicated analytics repository containing Power BI data models (`.pbip`), star schema data contracts (`issues.csv` fact table + dimension tables), and DAX measures.
 
 ## Git workflow (STRICT)
 
@@ -183,7 +183,7 @@ Jules (Google's asynchronous coding agent via `@google/jules` CLI and [jules.goo
 - **Database-Driven Rules**: Never hardcode engineering cutoffs, scoring weights, or rule classifications in Python engines. Rules must be read dynamically from the database via `RuleService`.
 - **Real-Time Streaming**: Use Server-Sent Events (`/api/events/{project_id}`) for pipeline progress; avoid polling loops.
 - **Default validation rule**: Skip slow tests by default; only run them when the task is explicitly about slow pipeline/engine behavior or when there is no reliable fast-path validation. Routine verification should use `uv run pytest tests/ -m 'not slow'`.
-- **Jules Delegation & Automation**: Jules (`@google/jules` CLI / jules.google) is active and authorized for `maicen/bim-guard`. Delegate asynchronous, heavy, or multi-variant tasks (e.g. test expansion, parallel algorithm spikes, standalone scripts) to Jules using `jules new` or `jules new --parallel <N>`. Review, test, and sanitize all imported patches with local test suites and strict commit attribution hygiene before pushing.
+- **Jules Delegation & Automation**: Jules (`@google/jules` CLI / jules.google) is active and authorized for `bim-guard/bim-guard`. Delegate asynchronous, heavy, or multi-variant tasks (e.g. test expansion, parallel algorithm spikes, standalone scripts) to Jules using `jules new` or `jules new --parallel <N>`. Review, test, and sanitize all imported patches with local test suites and strict commit attribution hygiene before pushing.
 - **Root Directory Protection**: NEVER create or place new files (code, tests, reports, data, JSON manifests, scratch files) in the repository root. Always use the appropriate subdirectories (`app/`, `frontend/`, `tests/`, `scripts/`, `docs/`, `data/`, `supabase/migrations/`).
 - **Quality & Docs**: For public modules, classes, and functions, add or update PEP 257 docstrings.
 - **Universal Data Table UX Standards**: All data tables across the platform (Projects, Documents, Reports & BCF Topics/Deliverables, Rules Catalog, Extracted Rules Review, Audit Findings/Issues, Revit Sync, etc.) MUST provide rich, interactive, and user-friendly features following modern UX best practices:

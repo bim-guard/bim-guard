@@ -108,7 +108,7 @@ def server_card(request: Request, tools: list[Any]) -> dict[str, Any]:
             "Run architectural IFC code-compliance analyses, inspect findings, and query the "
             "project knowledge graph."
         ),
-        "documentation": "https://github.com/maicen/bim-guard/blob/main/docs/mcp-server.md",
+        "documentation": "https://github.com/bim-guard/bim-guard/blob/main/docs/mcp-server.md",
         "transport": {"type": "streamable-http", "url": f"{origin}{MCP_MOUNT_PATH}/"},
         "authentication": {
             "type": "oauth2-bearer",

@@ -22,6 +22,6 @@ BIM Guard checks IFC building models against architectural code rules, tracks th
 
 ## Full manual
 
-The user manual covers getting started, projects, documents and rule extraction, running compliance audits and administration. Read it as markdown: [manual index](/docs/manual/index.md), [getting started](/docs/manual/getting-started.md), [running an analysis](/docs/manual/analysis/running-analysis.md). The complete illustrated manual is in the repository at [docs/manual/user-manual.md](https://github.com/maicen/bim-guard/blob/main/docs/manual/user-manual.md).
+The user manual covers getting started, projects, documents and rule extraction, running compliance audits and administration. Read it as markdown: [manual index](/docs/manual/index.md), [getting started](/docs/manual/getting-started.md), [running an analysis](/docs/manual/analysis/running-analysis.md). The complete illustrated manual is in the repository at [docs/manual/user-manual.md](https://github.com/bim-guard/bim-guard/blob/main/docs/manual/user-manual.md).
 
 Canonical page: https://bim-guard.xyz/docs

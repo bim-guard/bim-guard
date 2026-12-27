@@ -37,5 +37,5 @@ BIM Guard is an OpenBIM compliance platform: upload IFC models and regulatory do
 ## Optional
 
 - [Complete text of all public pages and the manual](https://bim-guard.xyz/llms-full.txt)
-- [Evaluation and validation site](https://maicen.github.io/bim-guard-evaluation/)
-- [Source code](https://github.com/maicen/bim-guard)
+- [Evaluation and validation site](https://bim-guard.github.io/bim-guard-evaluation/)
+- [Source code](https://github.com/bim-guard/bim-guard)

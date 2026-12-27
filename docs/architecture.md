@@ -6,7 +6,7 @@
 | **Version** | 2.0 (Decoupled Production Architecture) |
 | **Status** | Active — FastAPI Gateway & Svelte 5 SPA |
 | **Scope** | FastAPI API Gateway, Svelte 5 SPA, Pydantic contracts, SSE streaming, compute engines, database-driven rules |
-| **Owner** | Group 5 — Masters in BIM Management, Zigurat Global Institute of Technology |
+| **Owner** | BIM Guard (Malak Yaseen & Osama Ata) |
 
 > Note: BIM-Guard operates on a modern, decoupled architecture: a **FastAPI API Gateway** (`app/api/`) providing strict Pydantic REST contracts and real-time Server-Sent Events (SSE) tracking, and a **standalone Vite + Svelte 5 Single-Page Application (SPA)** client (`frontend/`).
 

@@ -1,7 +1,7 @@
 # Clause grounding indexes
 
 Per-clause bSDD grounding hints, built and promoted from
-[bim-guard-evaluation](https://github.com/maicen/bim-guard-evaluation)'s
+[bim-guard-evaluation](https://github.com/bim-guard/bim-guard-evaluation)'s
 knowledge-graph R&D pipeline (`kg/` — see `kg/grounding.py` for the trust
 rule and `kg/export_grounding.py` for the export step).
 
