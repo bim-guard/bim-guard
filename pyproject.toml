@@ -12,6 +12,7 @@ requires-python = ">=3.12"
 dependencies = [
     "litellm>=1.0.0",
     "ifcopenshell>=0.9.0",
+    "bimguard-core",
     "networkx>=3.6.1",
     "openai>=1.0.0",
     "pandas>=3.0.2",
@@ -68,6 +69,11 @@ include = ["app*"]
 
 [tool.uv]
 package = true
+
+# bimguard-core is not on PyPI yet and has no release tag. Pin the commit so
+# builds are reproducible; switch to a version specifier once it is published.
+[tool.uv.sources]
+bimguard-core = { git = "https://github.com/bim-guard/bimguard-core.git", rev = "b31206c" }
 
 [tool.ruff]
 line-length = 100
