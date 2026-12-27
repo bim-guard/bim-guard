@@ -6,6 +6,9 @@ services via constructor injection instead of creating them internally.
 
 from __future__ import annotations
 
+from typing import Any
+
+from app.ai.fp_classifier import ActiveLearningFPClassifier
 from app.logging_config import get_logger
 from app.modules.comparator.engine_registry import (
     DEFAULT_ENGINE_REGISTRY,
@@ -33,6 +36,7 @@ class ArchAnalysisService:
         report_service: ReportArtifactService | None = None,
         engine_registry: RuleEngineRegistry | None = None,
         ruleset_access_service: RulesetAccessService | None = None,
+        fp_classifier: ActiveLearningFPClassifier | None = None,
     ) -> None:
         """Initialize architectural analysis service with explicit dependencies."""
         self._projects = projects_service if projects_service is not None else ProjectsService()
@@ -41,6 +45,7 @@ class ArchAnalysisService:
         self._report_svc = report_service if report_service is not None else ReportArtifactService()
         self._registry = engine_registry if engine_registry is not None else DEFAULT_ENGINE_REGISTRY
         self._ruleset_access = ruleset_access_service
+        self._fp_classifier = fp_classifier
 
     def _run_orchestrator(self, project_id: int, rule_folder: str | list[str]) -> dict:
         """Validate ruleset access and run the orchestrator, returning its raw payload.
@@ -129,6 +134,7 @@ class ArchAnalysisService:
         # The workflow payload names its findings "audit_issues"; there is no
         # "issues" key, so the old read reported zero findings on every project.
         issues = result.get("audit_issues", [])
+        self._annotate_false_positive_scores(issues)
         project = result.get("project", {})
         rule_compliance_summary = result.get("rule_compliance_summary", {})
         bcf_topics = result.get("bcf_topics", [])
@@ -171,3 +177,35 @@ class ArchAnalysisService:
             rule_folders=result.get("rule_folders", []),
             ifc_element_count=result.get("ifc_element_count", 0),
         )
+
+    def _get_or_fit_fp_classifier(self) -> ActiveLearningFPClassifier:
+        """Return injected classifier or fit one lazily from reviewed evaluation findings."""
+        if self._fp_classifier is not None:
+            return self._fp_classifier
+
+        clf = ActiveLearningFPClassifier()
+        try:
+            from app.bootstrap import get_container
+
+            rows = get_container().evaluation_findings_repo.rows_where(
+                "human_verdict IS NOT NULL", []
+            )
+            if rows:
+                clf.fit(rows)
+        except Exception:
+            logger.debug("Using prior-only FP classifier (no reviewed findings loaded)")
+        self._fp_classifier = clf
+        return clf
+
+    def _annotate_false_positive_scores(self, issues: list[Any]) -> None:
+        """Annotate dict issue items with calibrated ``fp_probability`` metadata."""
+        if not issues:
+            return
+        clf = self._get_or_fit_fp_classifier()
+        for issue in issues:
+            if not isinstance(issue, dict):
+                continue
+            pred = clf.predict(ActiveLearningFPClassifier.extract_features(issue))
+            issue["fp_probability"] = pred["fp_probability"]
+            issue["is_likely_false_positive"] = pred["is_likely_false_positive"]
+            issue["fp_model_version"] = pred["model_version"]

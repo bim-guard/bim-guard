@@ -92,3 +92,24 @@ def test_enqueue_and_poll_analyze_job_with_mocked_arq():
         assert body["status"] == "queued"
     finally:
         client.delete(f"/api/projects/{proj_id}")
+
+
+def test_arch_analysis_service_annotates_issues_with_fp_scores():
+    from app.services.arch_analysis_service import ArchAnalysisService
+
+    clf = ActiveLearningFPClassifier(threshold=0.5, smoothing=1.0).fit(
+        [
+            {
+                "rule_id": "R-DOOR",
+                "rule_snapshot": {"rule_id": "R-DOOR", "target_ifc_class": "IfcDoor"},
+                "bimguard_verdict": "FAIL",
+                "human_verdict": "PASS",
+            }
+        ]
+    )
+    svc = ArchAnalysisService(fp_classifier=clf)
+    issues = [{"rule_id": "R-DOOR", "ifc_class": "IfcDoor", "status": "FAIL"}]
+    svc._annotate_false_positive_scores(issues)
+    assert issues[0]["fp_probability"] > 0.5
+    assert issues[0]["is_likely_false_positive"] is True
+    assert issues[0]["fp_model_version"] == ActiveLearningFPClassifier.MODEL_VERSION
