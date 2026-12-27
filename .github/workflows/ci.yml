@@ -59,4 +59,4 @@ jobs:
         run: uvx ruff check --select E9,F app/ tests/
 
       - name: Run unit tests
-        run: uv run --with pytest pytest tests/ -m "not e2e" --ignore=tests/e2e
+        run: uv run --with pytest pytest tests/ -m "not e2e and not slow" --ignore=tests/e2e

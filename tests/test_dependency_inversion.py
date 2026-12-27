@@ -245,8 +245,12 @@ def test_lineage_repository_injection():
     assert len(mock_lineage.rows) == 1
 
 
-def test_settings_service_injection():
+def test_settings_service_injection(monkeypatch):
     """Verify SettingsService accepts injected StaticDataService."""
+    # SettingsService keeps deliberate process-wide class state; reset it so an
+    # earlier service in this process can't mask the injected StaticDataService.
+    monkeypatch.setattr(SettingsService, "_defaults_seeded", False)
+    monkeypatch.setattr(SettingsService, "_values_cache", None)
     mock_assets = MockTableAdapter()
     mock_settings = MockTableAdapter([
         {"key": "BIM_GUARD_LOG_LEVEL", "value": "DEBUG", "scope": "runtime", "is_secret": 0}
