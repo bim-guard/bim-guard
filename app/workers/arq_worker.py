@@ -30,10 +30,10 @@ async def run_arch_analysis_job(
     rule_folders: list[str] | None = None,
 ) -> dict[str, Any]:
     """Execute architectural compliance analysis in the background worker pool."""
-    from app.bootstrap import build_container
+    from app.bootstrap import get_container
 
     logger.info("Starting background arch analysis job project_id=%s", project_id)
-    container = build_container()
+    container = get_container()
     result = await container.arch_analysis_service.run_analysis(
         project_id=project_id,
         rule_folders=rule_folders,

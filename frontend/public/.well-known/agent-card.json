@@ -1,0 +1,52 @@
+{
+  "name": "BIM-Guard Digital Inspector",
+  "description": "ISO 19650-compliant OpenBIM compliance checking, deterministic IFC/SHACL/Graph evaluation, DocLang rule extraction, and BCF/IDS interoperability agent.",
+  "url": "https://bim-guard.xyz",
+  "version": "1.0.0",
+  "provider": {
+    "organization": "BIM-Guard",
+    "url": "https://github.com/bim-guard/bim-guard"
+  },
+  "documentationUrl": "https://bim-guard.xyz/api/docs",
+  "capabilities": {
+    "streaming": true,
+    "pushNotifications": false,
+    "stateTransitionHistory": true
+  },
+  "authentication": {
+    "schemes": ["bearer", "oauth2"],
+    "oauthMetadata": "https://bim-guard.xyz/.well-known/oauth-protected-resource"
+  },
+  "defaultInputModes": ["application/json", "text/plain"],
+  "defaultOutputModes": ["application/json", "text/event-stream", "application/xml"],
+  "skills": [
+    {
+      "id": "ifc-compliance-analysis",
+      "name": "Architectural & OpenBIM Compliance Analysis",
+      "description": "Run deterministic egress, spatial/daylight, SHACL, and Neo4j graph topology compliance checks on IFC 2x3 / IFC 4 / IFC 4.3 models.",
+      "tags": ["openbim", "ifc", "shacl", "compliance", "iso-19650"],
+      "examples": [
+        "Run architectural egress and corridor width compliance on project 12.",
+        "Evaluate IFC model against OBC 2023 Section 9.8 and export BCF issues."
+      ]
+    },
+    {
+      "id": "building-code-rule-extraction",
+      "name": "Deontic Building Code Rule Extraction",
+      "description": "Ingest building code PDFs via DocLang, extract clause-grounded deontic rules, and export buildingSMART IDS 1.0 XML.",
+      "tags": ["doclang", "ids", "nlp", "rules"],
+      "examples": [
+        "Extract reviewable rule drafts from document 5 and preview IDS XML."
+      ]
+    },
+    {
+      "id": "bcf-cde-coordination",
+      "name": "BCF v2.1 & ISO 19650 CDE Coordination",
+      "description": "Create, update, and export BCF topics/viewpoints and evaluate ISO 19650 WIP-to-SHARED Gate 1 promotions.",
+      "tags": ["bcf", "opencde", "iso-19650"],
+      "examples": [
+        "List open BCF topics for project 12 and check Gate 1 readiness."
+      ]
+    }
+  ]
+}

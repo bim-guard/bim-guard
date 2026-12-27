@@ -1125,4 +1125,9 @@ def sync_revit_elements(
     )
 
 
+from app.api.analyze_jobs import router as _analyze_jobs_router  # noqa: E402
+
+router.include_router(_analyze_jobs_router)
+
+
 
