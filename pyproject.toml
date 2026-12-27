@@ -1,7 +1,12 @@
 [project]
 name = "bim-guard"
 version = "0.1.0"
-description = "Add your description here"
+description = "ISO 19650-compliant OpenBIM compliance platform for automated building code checking, rule extraction, and CDE governance."
+license = "AGPL-3.0-only"
+authors = [
+    { name = "Osama Ata" },
+    { name = "Malak Yaseen" },
+]
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -44,6 +49,11 @@ dependencies = [
     "google-adk>=2.10.0",
     "mcp>=1.12",
 ]
+
+[project.urls]
+Homepage = "https://bim-guard.xyz"
+Repository = "https://github.com/bim-guard/bim-guard"
+Documentation = "https://bim-guard.github.io/bim-guard/"
 
 [project.scripts]
 bim-guard-agent = "app.agent.cli:main"

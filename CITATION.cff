@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use BIM-Guard in your research or software, please cite it as below."
+title: "BIM-Guard: An ISO 19650-Compliant OpenBIM Platform for Automated Building Code Checking"
+authors:
+  - family-names: Ata
+    given-names: Osama
+    orcid: "https://orcid.org/0009-0006-2951-5712"
+  - family-names: Yaseen
+    given-names: Malak
+version: "0.1.0"
+date-released: 2026-12-27
+repository-code: "https://github.com/bim-guard/bim-guard"
+url: "https://bim-guard.xyz"
+license: AGPL-3.0
+type: software
+keywords:
+  - openbim
+  - ifc
+  - iso-19650
+  - compliance-checking
+  - building-codes
+  - buildingsmart
