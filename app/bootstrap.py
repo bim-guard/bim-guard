@@ -679,14 +679,14 @@ def build_default_container() -> ApplicationContainer:
                 iter(organizations_repo.rows_where("slug = ?", ["default"], limit=1)),
                 None,
             )
-            if default_org is not None:
-                github_repo_service.create_repo(
-                    url="https://github.com/bim-guard/bim-guard-test-models",
-                    organization_id=default_org["id"],
-                    name="bim-guard-test-models",
-                    branch="main",
-                    description="Official BIM-Guard test models repository containing architectural, structural, HVAC, electrical, and plumbing IFC models.",
-                )
+            org_id = default_org["id"] if default_org is not None else 1
+            github_repo_service.create_repo(
+                url="https://github.com/bim-guard/bim-guard-test-models",
+                organization_id=org_id,
+                name="bim-guard-test-models",
+                branch="main",
+                description="Official BIM-Guard test models repository containing architectural, structural, HVAC, electrical, and plumbing IFC models.",
+            )
     except Exception:
         logger.warning("Could not seed default GitHub repository; continuing startup", exc_info=True)
 

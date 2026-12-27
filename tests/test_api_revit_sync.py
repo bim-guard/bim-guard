@@ -1,5 +1,6 @@
 """Tests for FastAPI Revit direct synchronization endpoint."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -7,6 +8,7 @@ from app.main import app
 client = TestClient(app)
 
 
+@pytest.mark.live_supabase
 def test_revit_sync_endpoint():
     payload = {
         "project_name": "Test Hospital Unit",

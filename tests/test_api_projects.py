@@ -164,12 +164,24 @@ def test_create_project_persists_classification_standard():
         ProjectsService().delete_project(created["id"])
 
 
+@pytest.mark.live_supabase
 def test_update_project_classification_standard():
     """Verify PUT /api/projects/{id} can change the classification standard."""
     from app.services.projects_service import ProjectsService
 
-    svc = ProjectsService()
-    created = svc.create_project(name="Classification update target", country="US", analysis_type="Arch")
+    create_resp = client.post(
+        "/api/projects",
+        json={
+            "name": "Classification update target",
+            "client_name": "Test Client",
+            "short_name": "ClassUpd",
+            "project_code": "CLU",
+            "country": "US",
+            "analysis_type": "Arch",
+        },
+    )
+    assert create_resp.status_code == 201
+    created = create_resp.json()
     try:
         response = client.put(
             f"/api/projects/{created['id']}",
@@ -178,7 +190,7 @@ def test_update_project_classification_standard():
         assert response.status_code == 200
         assert response.json()["classification_standard"] == "omniclass_2020"
     finally:
-        svc.delete_project(created["id"])
+        ProjectsService().delete_project(created["id"])
 
 
 @pytest.mark.slow

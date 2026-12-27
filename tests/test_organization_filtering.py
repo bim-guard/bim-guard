@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from starlette.testclient import TestClient
 
 from app.bootstrap import get_container
@@ -10,6 +11,7 @@ from app.main import app
 client = TestClient(app)
 
 
+@pytest.mark.live_supabase
 def test_projects_organization_filtering_query_param():
     """Verify ?organization_id filters projects to the requested organization."""
     # Org 1 (Default Org) has grandfathered projects
@@ -28,6 +30,7 @@ def test_projects_organization_filtering_query_param():
         assert proj.get("organization_id") == 3
 
 
+@pytest.mark.live_supabase
 def test_projects_organization_filtering_header():
     """Verify X-Organization-Id header filters projects."""
     resp = client.get("/api/projects", headers={"X-Organization-Id": "1"})
@@ -62,6 +65,7 @@ def test_documents_organization_filtering():
     assert len(docs_org1) >= len(docs_org2)
 
 
+@pytest.mark.live_supabase
 def test_rules_organization_filtering():
     """Verify ?organization_id filters rules and rule folders based on ruleset grants."""
     # Org 1 (Default Org) has all rulesets granted
