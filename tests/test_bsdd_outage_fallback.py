@@ -1,5 +1,4 @@
 import time
-import urllib.error
 import httpx
 from unittest.mock import MagicMock, patch
 

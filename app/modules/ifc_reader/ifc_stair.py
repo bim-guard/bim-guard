@@ -103,7 +103,7 @@ except ImportError:
     _NP_AVAILABLE = False
 
 try:
-    import ifcopenshell.util.element
+    import ifcopenshell.util.element  # noqa: F401
 
     _IFC_AVAILABLE = True
 except ImportError:

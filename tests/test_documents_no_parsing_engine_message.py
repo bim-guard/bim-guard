@@ -276,7 +276,6 @@ def test_generate_doclang_returns_504_on_timeout(monkeypatch):
 
 def test_upload_document_defaults_to_generate_doclang_false():
     """DocumentConfirmRequest defaults generate_doclang to False, separating upload from conversion."""
-    import inspect
     from app.modules.contracts import DocumentConfirmRequest
     
     assert DocumentConfirmRequest.model_fields["generate_doclang"].default is False

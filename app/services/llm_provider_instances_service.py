@@ -146,7 +146,7 @@ class LLMProviderInstancesService:
         if api_base is not None:
             clean_base = api_base.strip().rstrip("/")
             if clean_base:
-                from app.services.ssrf_protection import is_safe_url, private_llm_hosts_allowed
+                from app.services.ssrf_protection import is_safe_url
 
                 if not is_safe_url(clean_base, allow_localhost=(existing.get("kind") == "ollama")):
                     raise ValueError(_UNSAFE_BASE_MESSAGE.format(url=clean_base))

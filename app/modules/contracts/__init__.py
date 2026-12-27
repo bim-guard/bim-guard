@@ -246,7 +246,7 @@ from app.modules.contracts.projects import (
     ModelEnhancementResponse,
     ModelLineageResponse,
     ModelListResponse,
-    ModelReplaceConfirmRequest,
+    ModelReplaceConfirmRequest as ModelReplaceConfirmRequest,
     ModelResponse,
     ModelUpdateRequest,
     ModelUploadResponse,
