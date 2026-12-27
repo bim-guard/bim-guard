@@ -8,6 +8,8 @@ def _load_extended_rules() -> list[dict]:
     from app.services.static_data_service import StaticDataService
 
     payload = StaticDataService().get_asset_json("ruleset:BUILDING-CODE-PART9-EXT")
+    if payload is None:
+        return []
     if not isinstance(payload, dict):
         raise ValueError("Missing static asset ruleset:BUILDING-CODE-PART9-EXT")
     rules = payload.get("rules")

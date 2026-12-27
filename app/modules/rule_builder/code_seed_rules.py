@@ -12,6 +12,8 @@ def _load_seed_rules() -> list[dict]:
     from app.services.static_data_service import StaticDataService
 
     payload = StaticDataService().get_asset_json("ruleset:BUILDING-CODE-PART9")
+    if payload is None:
+        return []
     if not isinstance(payload, dict):
         raise ValueError("Missing static asset ruleset:BUILDING-CODE-PART9")
     rules = payload.get("rules")
