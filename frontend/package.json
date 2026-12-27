@@ -34,7 +34,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@iconify-json/vscode-icons": "^1.2.77",
+    "@iconify-json/vscode-icons": "^1.2.110",
     "@sveltejs/vite-plugin-svelte": "^5.0.3",
     "@tailwindcss/vite": "^4.3.3",
     "@types/marked": "^5.0.2",
