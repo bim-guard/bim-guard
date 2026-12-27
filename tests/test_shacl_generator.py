@@ -183,3 +183,21 @@ def test_room_scope_is_detected_in_a_raw_json_row_and_in_exceptions():
 def test_rule_without_room_scope_stays_eligible():
     rule = _door_width_rule(applies_when={"material_any_of": ["steel"]})
     assert rule_is_shacl_eligible(rule) is True
+
+
+def test_aec3po_is_operationalized_by_targets_shacl_check_method():
+    from rdflib.namespace import RDFS
+    from app.modules.ifc_reader.bot_graph import BIMGUARD
+    from app.modules.ifc_reader.ontology_namespaces import AEC3PO
+
+    rule = _door_width_rule(rase_requirement="Width >= 900 mm")
+    shapes = compile_shapes([rule])
+    rule_id = rule["rule_id"]
+    statement = BIMGUARD[f"statement/{rule_id}"]
+    method = BIMGUARD[f"method/{rule_id}"]
+    shape = BIMGUARD[f"shape/{rule_id}"]
+
+    assert (statement, AEC3PO.isOperationalizedBy, method) in shapes
+    assert (method, RDF.type, AEC3PO.SHACLCheckMethod) in shapes
+    assert (method, RDFS.seeAlso, shape) in shapes
+    assert (statement, AEC3PO.isOperationalizedBy, shape) not in shapes
