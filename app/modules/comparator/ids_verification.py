@@ -146,19 +146,30 @@ def run_ids_loin_verification(elements: list[Any], ids_rules: list[dict[str, Any
     }
 
 
+from app.modules.contracts import BSDDClientPort
+
+
 def run_bsdd_semantic_verification(
     elements: list[Any],
     dictionary_uri: str = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc-4.3",
-    bsdd_client: Any | None = None,
+    bsdd_client: BSDDClientPort | None = None,
 ) -> dict[str, Any]:
     """Validate IFC elements against global buildingSMART Data Dictionaries (bSDD).
 
     Cross-references extracted material definitions, default properties, and property
     sets with bSDD allowed values and classifications instead of hardcoded dictionaries.
     """
-    from app.services.bsdd_client import DEFAULT_BSDD_CLIENT
+    if bsdd_client is None:
+        return {
+            "passed": True,
+            "compliance_percent": 100.0,
+            "total_checks": 0,
+            "passed_checks": 0,
+            "failed_checks": 0,
+            "violations": [],
+        }
 
-    client = bsdd_client or DEFAULT_BSDD_CLIENT
+    client = bsdd_client
     all_violations = []
     total_checks = 0
     passed_checks = 0

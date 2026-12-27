@@ -9,12 +9,9 @@ from __future__ import annotations
 
 import base64
 import re
-from typing import TYPE_CHECKING
 
 from app.logging_config import get_logger
-
-if TYPE_CHECKING:
-    from app.services.object_storage import ObjectStorage
+from app.modules.contracts import ObjectStoragePort
 
 logger = get_logger(__name__)
 
@@ -31,7 +28,7 @@ class DocLangAssetManager:
     def extract_and_offload_assets(
         doclang_xml: str,
         doc_key: str,
-        storage: ObjectStorage | None = None,
+        storage: ObjectStoragePort | None = None,
     ) -> tuple[str, list[dict]]:
         """Scan DocLang XML for embedded base64 data URIs, upload to storage, and replace with asset references.
 

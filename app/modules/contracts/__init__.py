@@ -340,7 +340,9 @@ from app.modules.contracts.settings import (
     SettingsUpdateRequestContract,
 )
 from app.modules.contracts.ports import (
+    BSDDClientPort,
     ClauseGroundingPort,
+    ObjectStoragePort,
     StaticAssetReader,
 )
 
@@ -363,7 +365,9 @@ __all__ = ['ElementDataContract', 'RuleContract', 'ComplianceFailureContract', '
     'ChatConversationDetail',
     'ChatConversationCreatePayload',
     'ChatConversationUpdatePayload',
+    'BSDDClientPort',
     'ChatMessagesBatchPayload',
     'ClauseGroundingPort',
+    'ObjectStoragePort',
     'StaticAssetReader',
 ]

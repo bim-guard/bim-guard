@@ -33,3 +33,24 @@ class StaticAssetReader(Protocol):
     def get_asset_json(self, key: str) -> Any:
         """Return decoded JSON payload for ``key``, or None if absent."""
         ...
+
+
+@runtime_checkable
+class ObjectStoragePort(Protocol):
+    """Port for persisting uploaded binary assets to object storage."""
+
+    def save_upload(self, filename: str, content: bytes, subdir: str) -> str:
+        """Persist bytes and return a storage reference string."""
+        ...
+
+
+@runtime_checkable
+class BSDDClientPort(Protocol):
+    """Port for bSDD semantic verification clients."""
+
+    def validate_element_semantics(
+        self, element: Any, *, dictionary_uri: str = ...
+    ) -> Any:
+        """Validate one IFC element against bSDD constraints."""
+        ...
+
