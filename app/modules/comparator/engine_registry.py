@@ -8,38 +8,18 @@ contract rather than an ad hoc callable assumption.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any, Callable, Protocol, runtime_checkable
+from dataclasses import dataclass
+from typing import Any, Callable
 
-from app.modules.contracts import RuleEvaluationRequest, RuleEvaluationResult
-
-
-@dataclass(frozen=True)
-class RuleEvaluationContext:
-    """Explicit evaluation context passed to a rule evaluator."""
-
-    rule_type: str
-    element: Any
-    metadata: dict[str, Any] = field(default_factory=dict)
+from bimguard_core.contracts import (  # noqa: F401
+    RuleEvaluationContext as RuleEvaluationContext,
+    RuleEvaluationRequest,
+    RuleEvaluationResult,
+    RuleEvaluator as RuleEvaluator,
+)
 
 
-@runtime_checkable
-class RuleEvaluator(Protocol):
-    """Explicit Module 4 evaluator contract.
-
-    Any evaluator registered in the registry must expose a stable rule type and
-    an evaluate() method that accepts both the element and an optional context.
-    """
-
-    rule_type: str
-
-    def evaluate(
-        self,
-        element: Any,
-        *,
-        context: RuleEvaluationContext | RuleEvaluationRequest | None = None,
-    ) -> RuleEvaluationResult | dict[str, Any]:
-        ...
+# RuleEvaluationContext & RuleEvaluator are imported from bimguard_core.contracts above.
 
 
 class CallableRuleEvaluator:

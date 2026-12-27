@@ -50,6 +50,14 @@ class _MemoryQuery:
         self._filters.append((field, "ilike", str(value)))
         return self
 
+    def is_(self, field: str, value: Any):
+        self._filters.append((field, "is", value))
+        return self
+
+    def in_(self, field: str, values: list[Any]):
+        self._filters.append((field, "in", list(values)))
+        return self
+
     def order(self, field: str, desc: bool = False):
         self._order_by = (field, bool(desc))
         return self
@@ -63,8 +71,7 @@ class _MemoryQuery:
         self._range_end = end
         return self
 
-    def execute(self):
-        rows = list(self._client._tables.get(self._table_name, []))
+    def _filter_rows(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         for field, op, value in self._filters:
             filtered = []
             for row in rows:
@@ -73,10 +80,21 @@ class _MemoryQuery:
                     filtered.append(row)
                 elif op == "ilike":
                     pattern = str(value).lower().replace("%", "")
-                    row_value = str(current or "").lower()
-                    if pattern in row_value:
+                    if pattern in str(current or "").lower():
+                        filtered.append(row)
+                elif op == "is":
+                    if (value is None or str(value).lower() == "null") and current is None:
+                        filtered.append(row)
+                    elif current == value:
+                        filtered.append(row)
+                elif op == "in":
+                    if current in value or str(current) in {str(v) for v in value}:
                         filtered.append(row)
             rows = filtered
+        return rows
+
+    def execute(self):
+        rows = self._filter_rows(list(self._client._tables.get(self._table_name, [])))
 
         if self._order_by is not None:
             sort_field, descending = self._order_by
@@ -164,17 +182,7 @@ class _MemoryQueryWithMutation(_MemoryQuery):
 
     @override
     def execute(self):
-        rows = list(self._client._tables.get(self._table_name, []))
-        for field, op, value in self._filters:
-            filtered = []
-            for row in rows:
-                current = row.get(field)
-                if op == "eq" and (current == value or str(current) == str(value)):
-                    filtered.append(row)
-                elif op == "ilike":
-                    if str(value).lower().replace("%", "") in str(current or "").lower():
-                        filtered.append(row)
-            rows = filtered
+        rows = self._filter_rows(list(self._client._tables.get(self._table_name, [])))
 
         if getattr(self, "_delete", False):
             self._client._tables[self._table_name] = [
