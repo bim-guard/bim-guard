@@ -57,8 +57,7 @@ def test_get_analysis_job_status_requires_auth() -> None:
 def test_get_analysis_job_status_hides_unauthorized_project_with_404() -> None:
     """F10 / W2: Unauthorized project returns 404; authorized project returns 200."""
     fake_user = CurrentUser(id="user-1", email="u@example.com", claims={})
-    fake_checker = MagicMock()
-    fake_checker.ensure.side_effect = HTTPException(status_code=403, detail="Forbidden")
+    fake_checker = MagicMock(side_effect=HTTPException(status_code=403, detail="Forbidden"))
 
     fake_job = MagicMock()
     fake_job.status = AsyncMock(return_value="complete")
@@ -81,7 +80,7 @@ def test_get_analysis_job_status_hides_unauthorized_project_with_404() -> None:
             resp_denied = client.get("/api/analyze/jobs/job-99")
             assert resp_denied.status_code == 404
 
-            fake_checker.ensure.side_effect = None
+            fake_checker.side_effect = None
             resp_ok = client.get("/api/analyze/jobs/job-99")
             assert resp_ok.status_code == 200
             assert resp_ok.json()["project_id"] == 99

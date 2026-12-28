@@ -134,7 +134,7 @@ async def get_analysis_job_status(
         )
 
     try:
-        checker.ensure(current_user, int(project_id), permission="projects.read")
+        checker(int(project_id))
     except HTTPException as exc:
         if exc.status_code in (status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND):
             raise HTTPException(

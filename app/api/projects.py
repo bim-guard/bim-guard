@@ -777,18 +777,30 @@ def transition_project_cde_state(
     project_id: int,
     payload: CDETransitionRequest,
     project: Annotated[dict, Depends(get_authorized_project)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service: Annotated[ProjectsService, Depends(get_projects_service)],
+    permissions: Annotated[PermissionService, Depends(get_permission_service)],
+    audit_log: Annotated[AuditLogService, Depends(get_audit_log_service)],
 ):
     """Execute ISO 19650 CDE state transition with gateway verification."""
     from app.services.cde_state_machine import CDEStateMachine
 
-    sm = CDEStateMachine(projects_service=service)
+    target_upper = payload.target_state.strip().upper()
+    if target_upper == "PUBLISHED" and project.get("organization_id") is not None:
+        permissions.require(int(project["organization_id"]), current_user, Action.APPROVE_CDE)
+
+    actor_identity = current_user.email or current_user.id
+    approved_identity = actor_identity if target_upper == "PUBLISHED" else ""
+    sm = CDEStateMachine(projects_service=service, audit_log_service=audit_log)
     try:
         updated = sm.transition_project(
             project_id=project_id,
             target_state=payload.target_state,
-            actor=payload.actor,
-            approved_by=payload.approved_by,
+            actor=actor_identity,
+            actor_id=current_user.id,
+            actor_email=current_user.email,
+            approved_by=approved_identity,
+            approver_label=payload.approved_by,
         )
         return ProjectResponse(**updated)
     except ValueError as exc:
@@ -800,17 +812,28 @@ def approve_project_cde_state(
     project_id: int,
     payload: CDEApprovalRequest,
     project: Annotated[dict, Depends(get_authorized_project)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service: Annotated[ProjectsService, Depends(get_projects_service)],
+    permissions: Annotated[PermissionService, Depends(get_permission_service)],
+    audit_log: Annotated[AuditLogService, Depends(get_audit_log_service)],
 ):
     """Grant Lead Appointed Party approval for PUBLISHED state transition."""
     from app.services.cde_state_machine import CDEStateMachine
 
-    sm = CDEStateMachine(projects_service=service)
+    if project.get("organization_id") is not None:
+        permissions.require(int(project["organization_id"]), current_user, Action.APPROVE_CDE)
+
+    approver_identity = current_user.email or current_user.id
+    sm = CDEStateMachine(projects_service=service, audit_log_service=audit_log)
     try:
         updated = sm.transition_project(
             project_id=project_id,
             target_state="PUBLISHED",
-            approved_by=payload.approved_by,
+            actor=approver_identity,
+            actor_id=current_user.id,
+            actor_email=current_user.email,
+            approved_by=approver_identity,
+            approver_label=payload.approved_by,
         )
         return ProjectResponse(**updated)
     except ValueError as exc:

@@ -36,8 +36,9 @@ class AuditLogService:
         organization_id: int | None = None,
         resource_id: str | None = None,
         metadata: dict[str, Any] | None = None,
+        strict: bool = False,
     ) -> None:
-        """Append one audit entry. Never raises -- logs and swallows on failure."""
+        """Append one audit entry. Raises when ``strict=True`` (governance events)."""
         try:
             self._repo.insert(
                 {
@@ -52,6 +53,8 @@ class AuditLogService:
                 }
             )
         except Exception:
+            if strict:
+                raise
             logger.warning(
                 "Failed to write audit log entry (action=%s resource_type=%s)",
                 action,

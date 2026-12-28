@@ -61,10 +61,12 @@ class CDEStateMachine:
         projects_service: ProjectsService | None = None,
         lineage_repo: SupabaseModelLineageRepository | None = None,
         naming_config_service: NamingConfigService | None = None,
+        audit_log_service: Any | None = None,
     ) -> None:
         self._projects = projects_service if projects_service is not None else ProjectsService()
         self._lineage = lineage_repo if lineage_repo is not None else SupabaseModelLineageRepository()
         self._naming_config = naming_config_service if naming_config_service is not None else NamingConfigService()
+        self._audit_log = audit_log_service
 
     @staticmethod
     def evaluate_transition(
@@ -157,17 +159,28 @@ class CDEStateMachine:
         target_state: str | CDEState,
         *,
         actor: str = "Lead Appointed Party",
+        actor_id: str = "",
+        actor_email: str | None = None,
         filename: str = "",
         critical_issues_count: int = 0,
         ids_check_passed: bool = True,
         approved_by: str = "",
+        approver_label: str = "",
+        expected_state: str | CDEState | None = None,
     ) -> dict[str, Any]:
-        """Execute a CDE state transition for a project record, recording immutable lineage."""
+        """Execute an atomic CDE state transition for a project record."""
         project = self._projects.get_project(project_id)
         if not project:
             raise ValueError(f"Project with ID {project_id} not found")
 
-        current_state = project.get("cde_state") or CDEState.WIP
+        current_state = str(project.get("cde_state") or CDEState.WIP.value)
+        if expected_state is not None:
+            exp_val = expected_state.value if isinstance(expected_state, CDEState) else str(expected_state)
+            if current_state != exp_val:
+                raise ValueError(
+                    f"CDE state conflict: expected {exp_val}, found {current_state}"
+                )
+
         if not filename and project.get("ifc_file_path"):
             filename = project["ifc_file_path"]
 
@@ -189,35 +202,97 @@ class CDEStateMachine:
             logger.warning("CDE transition warning project_id=%d: %s", project_id, warning)
 
         tgt = res.target_state.value
-        updates: dict[str, Any] = {"cde_state": tgt, "updated_at": now_iso_utc()}
-        if approved_by:
-            updates["cde_approved_by"] = approved_by
-            updates["cde_approved_at"] = now_iso_utc()
+        audit_meta = {
+            "from_state": current_state,
+            "to_state": tgt,
+            "approved_by": approved_by,
+            "approver_label": approver_label,
+            "critical_issues_count": critical_issues_count,
+            "ids_check_passed": ids_check_passed,
+            "reason": res.reason,
+            "warnings": list(res.warnings),
+        }
 
-        # Update projects table. This writes through the raw adapter rather
-        # than ProjectsService.update_project(), so it must invalidate the
-        # service-level @cache_db_query cache on get_project() itself --
-        # the adapter-level cache invalidation .update() already does is a
-        # separate cache keyed differently (bimguard:projects:item:... vs
-        # adapter:projects:get:...) and does not cover it. Without this, the
-        # get_project() call below can return the pre-transition row.
-        self._projects._projects.update(updates=updates, pk_values=project_id)
+        if not self._try_atomic_rpc(
+            entity_type="project",
+            entity_id=project_id,
+            expected_state=current_state,
+            target_state=tgt,
+            actor_id=actor_id or actor,
+            actor_email=actor_email,
+            approved_by=approved_by,
+            organization_id=project.get("organization_id"),
+            metadata=audit_meta,
+        ):
+            # Strict audit before state mutation when running on in-memory/adapter fallback
+            if self._audit_log is not None:
+                self._audit_log.record(
+                    actor_id=actor_id or actor,
+                    actor_email=actor_email,
+                    organization_id=project.get("organization_id"),
+                    action="cde.transition",
+                    resource_type="project",
+                    resource_id=str(project_id),
+                    metadata=audit_meta,
+                    strict=True,
+                )
+
+            updates: dict[str, Any] = {"cde_state": tgt, "updated_at": now_iso_utc()}
+            if approved_by:
+                updates["cde_approved_by"] = approved_by
+                updates["cde_approved_at"] = now_iso_utc()
+
+            self._projects._projects.update(updates=updates, pk_values=project_id)
+
         invalidate_cache(f"bimguard:projects:item:project_id={project_id}")
         invalidate_cache("bimguard:projects:list")
 
-        # Audit Log CDE State Transition
         self._lineage.record_cde_transition(
             project_id=project_id,
-            from_state=str(current_state),
+            from_state=current_state,
             to_state=tgt,
             actor=actor,
             metrics={
                 "critical_issues_count": critical_issues_count,
                 "ids_check_passed": ids_check_passed,
                 "approved_by": approved_by,
+                "approver_label": approver_label,
                 "reason": res.reason,
                 "warnings": list(res.warnings),
             },
         )
 
         return self._projects.get_project(project_id) or {}
+
+    def _try_atomic_rpc(
+        self,
+        *,
+        entity_type: str,
+        entity_id: int,
+        expected_state: str,
+        target_state: str,
+        actor_id: str,
+        actor_email: str | None,
+        approved_by: str,
+        organization_id: int | None,
+        metadata: dict[str, Any],
+    ) -> bool:
+        """Invoke Postgres ``transition_cde_state`` RPC when backed by live Supabase."""
+        client = getattr(self._projects._projects, "_client", None)
+        if client is None or type(client).__name__ == "_MemoryClient" or not hasattr(client, "rpc"):
+            return False
+        client.rpc(
+            "transition_cde_state",
+            {
+                "p_entity_type": entity_type,
+                "p_entity_id": entity_id,
+                "p_expected_state": expected_state,
+                "p_target_state": target_state,
+                "p_actor_id": actor_id,
+                "p_actor_email": actor_email,
+                "p_approved_by": approved_by or None,
+                "p_organization_id": organization_id,
+                "p_metadata": metadata,
+            },
+        ).execute()
+        return True
