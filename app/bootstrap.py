@@ -472,7 +472,7 @@ def build_default_container() -> ApplicationContainer:
     from app.services.bsdd_ontology_repository import get_bsdd_ontology_repository
     from app.services.pipeline_services import PipelineOrchestratorService
 
-    register_container_provider(get_container)
+    register_container_provider(lambda: get_container())
     register_provider_instances_service(llm_provider_instances_service)
     register_bsdd_ontology_provider(get_bsdd_ontology_repository)
     PipelineOrchestratorService.register_workflow(bimguard_app)
