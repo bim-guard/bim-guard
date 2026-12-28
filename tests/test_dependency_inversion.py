@@ -19,7 +19,7 @@ from app.bootstrap import (
     reset_container,
     set_container,
 )
-from app.engines.bimguard_arch_engine import EgressAnalysisEngine, SpatialDaylightEngine
+from bimguard_core.engines.bimguard_arch_engine import EgressAnalysisEngine, SpatialDaylightEngine
 from app.modules.comparator.engine_registry import (
     CallableRuleEvaluator,
     RuleEngineRegistry,

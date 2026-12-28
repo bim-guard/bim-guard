@@ -14,7 +14,7 @@ from __future__ import annotations
 import networkx as nx
 import pytest
 
-from app.engines.bimguard_graph_engine import GraphTopologyEngine
+from bimguard_core.engines.bimguard_graph_engine import GraphTopologyEngine
 from app.modules.ifc_reader.ifc_graph import find_orphan_elements
 from app.services import pipeline_tracker as pt
 

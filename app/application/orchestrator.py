@@ -166,6 +166,7 @@ class BIMGuard_App:
             ifc=ifc,
             project_id=project_id,
             log_progress=log_progress,
+            rules_svc=rules_svc,
         )
 
         graph_summary, graph_engine_issues, graph_engine_error = (
@@ -552,7 +553,7 @@ class BIMGuard_App:
 
         with tracking(project_id, run_key="graph"):
             try:
-                from app.engines.bimguard_graph_engine import GraphTopologyEngine
+                from bimguard_core.engines.bimguard_graph_engine import GraphTopologyEngine
                 from app.modules.comparator.issue_adapter import lift_engine_result
                 from app.modules.comparator.issue_schema import to_dict as issue_to_dict
                 from app.modules.ifc_reader.ifc_graph import (
@@ -615,6 +616,7 @@ class BIMGuard_App:
         log_progress,
         egress_engine=None,
         spatial_engine=None,
+        rules_svc=None,
     ) -> tuple[list[dict], str | None]:
         """Opt-in engine_registry side-channel for the two existing ARCH engines.
 
@@ -647,12 +649,21 @@ class BIMGuard_App:
             return [], None
 
         try:
-            from app.engines.bimguard_arch_engine import EgressAnalysisEngine, SpatialDaylightEngine
+            from bimguard_core.engines.bimguard_arch_engine import (
+                EgressAnalysisEngine,
+                SpatialDaylightEngine,
+            )
             from app.modules.comparator.issue_adapter import lift_engine_result
             from app.modules.comparator.issue_schema import to_dict as issue_to_dict
 
-            egress_engine = egress_engine or EgressAnalysisEngine()
-            spatial_engine = spatial_engine or SpatialDaylightEngine()
+            compiled_ruleset = None
+            if rules_svc is not None and (egress_engine is None or spatial_engine is None):
+                from app.services.ruleset_compiler import compile_ruleset
+
+                compiled_ruleset = compile_ruleset(rules_svc, "BUILDING-CODE-PART9")
+
+            egress_engine = egress_engine or EgressAnalysisEngine(rules=compiled_ruleset)
+            spatial_engine = spatial_engine or SpatialDaylightEngine(rules=compiled_ruleset)
 
             egress_checks = ifc.get("egress_checks") or {}
             spatial_checks = ifc.get("spatial_checks") or {}
@@ -721,7 +732,7 @@ class BIMGuard_App:
             return [], None
 
         try:
-            from app.engines.bimguard_shacl_engine import ShaclComplianceEngine
+            from bimguard_core.engines.bimguard_shacl_engine import ShaclComplianceEngine
             from app.modules.comparator.engine_registry import RuleEvaluationContext
             from app.modules.comparator.issue_adapter import lift_shacl_report
             from app.modules.comparator.issue_schema import to_dict as issue_to_dict

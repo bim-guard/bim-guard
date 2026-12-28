@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from app.bootstrap import get_container, reset_container
-from app.engines.bimguard_arch_engine import EgressAnalysisEngine, SpatialDaylightEngine
+from bimguard_core.engines.bimguard_arch_engine import EgressAnalysisEngine, SpatialDaylightEngine
 from app.modules.comparator.engine_registry import (
     RuleEngineRegistry,
     RuleEvaluator,

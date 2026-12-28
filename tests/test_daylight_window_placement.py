@@ -85,7 +85,7 @@ def test_room_linker_windows_count_toward_the_room():
 def test_engine_reports_an_undetermined_room_as_not_assessed():
     from unittest.mock import MagicMock
 
-    from app.engines.bimguard_arch_engine import SpatialDaylightEngine
+    from bimguard_core.engines.bimguard_arch_engine import SpatialDaylightEngine
 
     engine = SpatialDaylightEngine(rules_service=MagicMock())
     engine._get_min_daylight_ratio = lambda *_args: 0.1

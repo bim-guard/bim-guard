@@ -120,8 +120,11 @@ def register_default_engines(registry: RuleEngineRegistry | None = None) -> Rule
     instances which implement the RuleEvaluator protocol directly.
     """
     target = registry or DEFAULT_ENGINE_REGISTRY
-    from app.engines.bimguard_arch_engine import EgressAnalysisEngine, SpatialDaylightEngine
-    from app.engines.bimguard_shacl_engine import ShaclComplianceEngine
+    from bimguard_core.engines.bimguard_arch_engine import (
+        EgressAnalysisEngine,
+        SpatialDaylightEngine,
+    )
+    from bimguard_core.engines.bimguard_shacl_engine import ShaclComplianceEngine
 
     target.register("ARCH-EGRESS-001", EgressAnalysisEngine())
     target.register("ARCH-SPATIAL-001", SpatialDaylightEngine())
