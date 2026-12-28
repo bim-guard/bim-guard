@@ -1,4 +1,4 @@
-"""Folder synchronization and lifecycle mixin for ``RuleService``."""
+"""Explicit folder synchronization and lifecycle collaborator for ``RuleService``."""
 
 from __future__ import annotations
 
@@ -11,11 +11,33 @@ from app.services.db_adapters import SupabaseTableAdapter
 from app.utils import invalidate_cache, now_iso_utc
 
 
-class RuleFolderMixin:
-    """Folder persistence, schema-fallback, and backfill helpers for ``RuleService``."""
+class RuleFolderCollaborator:
+    """Explicit collaborator for folder persistence, schema-fallback, and backfill."""
 
     _folders_synced_clients: set[int] = set()
     _folders_sync_lock = threading.Lock()
+
+    def __init__(
+        self,
+        *,
+        rules_repo,
+        folders_repo,
+        documents_service,
+        list_by_ruleset,
+        normalize_ruleset_id,
+        normalize_category,
+        normalize_mechanism_scope,
+        infer_category,
+    ) -> None:
+        self._rules = rules_repo
+        self._folders = folders_repo
+        self._documents_service = documents_service
+        self.list_by_ruleset = list_by_ruleset
+        self.normalize_ruleset_id = normalize_ruleset_id
+        self.normalize_category = normalize_category
+        self._normalize_mechanism_scope = normalize_mechanism_scope
+        self.infer_category = infer_category
+        self._folders_enabled = True
 
     def _disable_folders_if_missing(self, exc: APIError) -> bool:
         """Disable folder-table operations when Supabase schema lacks rule_folders."""
@@ -77,11 +99,11 @@ class RuleFolderMixin:
             self._sync_folders_from_rules()
             return
         key = id(client)
-        with RuleFolderMixin._folders_sync_lock:
-            if key in RuleFolderMixin._folders_synced_clients:
+        with RuleFolderCollaborator._folders_sync_lock:
+            if key in RuleFolderCollaborator._folders_synced_clients:
                 return
             self._sync_folders_from_rules()
-            RuleFolderMixin._folders_synced_clients.add(key)
+            RuleFolderCollaborator._folders_synced_clients.add(key)
 
     def _sync_folders_from_rules(self) -> None:
         """Backfill folder rows from existing rule records during startup."""

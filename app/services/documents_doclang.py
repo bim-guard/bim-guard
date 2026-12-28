@@ -36,8 +36,21 @@ _DOCLANG_RELS_XML = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
-class DocumentDocLangMixin:
-    """Mixin providing DocLang XML/archive packaging, asset, bbox, and TOC operations."""
+class DocumentDocLangCollaborator:
+    """Explicit collaborator for DocLang XML/archive packaging, asset, bbox, and TOC operations."""
+
+    def __init__(
+        self,
+        *,
+        documents_repo,
+        storage,
+        materialize_local_path,
+        get_document,
+    ) -> None:
+        self._documents = documents_repo
+        self._storage = storage
+        self._materialize_local_path = materialize_local_path
+        self._get_document = get_document
 
     def store_doclang_file(self, document_id: int, xml_content: str) -> str:
         """Persist canonical DocLang XML into Supabase Storage and return the storage reference."""
@@ -141,7 +154,7 @@ class DocumentDocLangMixin:
             entrypoint = "document.xml"
             if "manifest.json" in zf.namelist():
                 try:
-                    manifest = json.loads(DocumentDocLangMixin._safe_zip_read(zf, "manifest.json").decode("utf-8"))
+                    manifest = json.loads(DocumentDocLangCollaborator._safe_zip_read(zf, "manifest.json").decode("utf-8"))
                     entrypoint = manifest.get("entrypoint") or "document.xml"
                 except ValueError:
                     raise
@@ -155,7 +168,7 @@ class DocumentDocLangMixin:
                 raise ValueError(f"Archive entrypoint {entrypoint!r} not found in .dclx archive.")
 
             try:
-                doclang_xml = DocumentDocLangMixin._safe_zip_read(zf, entrypoint).decode("utf-8")
+                doclang_xml = DocumentDocLangCollaborator._safe_zip_read(zf, entrypoint).decode("utf-8")
             except UnicodeDecodeError as exc:
                 raise ValueError(f"Archive entrypoint {entrypoint!r} is not valid UTF-8 text: {exc}") from exc
 
@@ -171,7 +184,7 @@ class DocumentDocLangMixin:
                     assets.append(
                         {
                             "filename": asset_name,
-                            "asset_bytes": DocumentDocLangMixin._safe_zip_read(zf, info.filename),
+                            "asset_bytes": DocumentDocLangCollaborator._safe_zip_read(zf, info.filename),
                         }
                     )
                 except ValueError:
@@ -219,7 +232,7 @@ class DocumentDocLangMixin:
         """Return .dclx archive bytes, reading from persistent storage cache or generating dynamically."""
         storage_ref = doc.get("doclang_archive_path")
         if storage_ref:
-            path = self.materialize_local_path(storage_ref)
+            path = self._materialize_local_path(storage_ref)
             if path and path.is_file():
                 try:
                     return path.read_bytes()
@@ -251,7 +264,7 @@ class DocumentDocLangMixin:
             return xml
         storage_ref = doc.get("doclang_storage_path")
         if storage_ref:
-            path = self.materialize_local_path(storage_ref)
+            path = self._materialize_local_path(storage_ref)
             if path and path.is_file():
                 try:
                     return path.read_text(encoding="utf-8")
@@ -308,7 +321,7 @@ class DocumentDocLangMixin:
     def get_toc_tree(self, doc_or_id: int | dict) -> dict | None:
         """Retrieve the persisted Smart Table of Contents (TOC) JSON from the database."""
         if isinstance(doc_or_id, int):
-            doc = self.get_document(doc_or_id)
+            doc = self._get_document(doc_or_id)
         else:
             doc = doc_or_id
         if not doc:

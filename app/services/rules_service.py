@@ -118,10 +118,10 @@ FOLDER_MECHANISM_SCOPES = {"", *MECHANISMS}
 _DEFAULT_CODE_MECHANISMS = {"", "IFC", "CODE"}
 
 
-from app.services.rules_folders import RuleFolderMixin
+from app.services.rules_folders import RuleFolderCollaborator
 
 
-class RuleService(RuleFolderMixin):
+class RuleService:
     """
     Encapsulates CRUD + query operations for compliance rules.
 
@@ -181,8 +181,121 @@ class RuleService(RuleFolderMixin):
                 db=db,
             )
         )
-        self._folders_enabled = True
-        self._sync_folders_once()
+        self._folder_collab = RuleFolderCollaborator(
+            rules_repo=self._rules,
+            folders_repo=self._folders,
+            documents_service=self._documents_service,
+            list_by_ruleset=self.list_by_ruleset,
+            normalize_ruleset_id=self.normalize_ruleset_id,
+            normalize_category=self.normalize_category,
+            normalize_mechanism_scope=self._normalize_mechanism_scope,
+            infer_category=self.infer_category,
+        )
+        self._folder_collab._sync_folders_once()
+
+    @property
+    def _folders_enabled(self) -> bool:
+        return self._folder_collab._folders_enabled
+
+    @_folders_enabled.setter
+    def _folders_enabled(self, value: bool) -> None:
+        self._folder_collab._folders_enabled = value
+
+    def _folder_rows(self) -> list[dict[str, Any]]:
+        return self._folder_collab._folder_rows()
+
+    def _sync_folders_once(self) -> None:
+        self._folder_collab._sync_folders_once()
+
+    def _ensure_folder(
+        self,
+        ruleset_id: str,
+        display_name: str = "",
+        description: str = "",
+        mechanism_scope: str = "",
+        category: str = "",
+    ) -> None:
+        self._folder_collab._ensure_folder(
+            ruleset_id,
+            display_name=display_name,
+            description=description,
+            mechanism_scope=mechanism_scope,
+            category=category,
+        )
+
+    def _derive_folder_display_name(self, source_document_id: int | None) -> str:
+        return self._folder_collab._derive_folder_display_name(source_document_id)
+
+    def _drop_folder_if_orphan(self, ruleset_id: str) -> None:
+        self._folder_collab._drop_folder_if_orphan(ruleset_id)
+
+    def has_ruleset(self, ruleset_id: str) -> bool:
+        return self._folder_collab.has_ruleset(ruleset_id)
+
+    def folder_exists(self, ruleset_id: str) -> bool:
+        return self._folder_collab.folder_exists(ruleset_id)
+
+    def create_folder(
+        self,
+        ruleset_id: str,
+        *,
+        display_name: str = "",
+        description: str = "",
+        mechanism_scope: str = "",
+        category: str = "Arch",
+    ) -> dict:
+        return self._folder_collab.create_folder(
+            ruleset_id,
+            display_name=display_name,
+            description=description,
+            mechanism_scope=mechanism_scope,
+            category=category,
+        )
+
+    def update_folder_metadata(
+        self,
+        ruleset_id: str,
+        *,
+        display_name: str | None = None,
+        description: str | None = None,
+        mechanism_scope: str | None = None,
+        category: str | None = None,
+    ) -> dict | None:
+        return self._folder_collab.update_folder_metadata(
+            ruleset_id,
+            display_name=display_name,
+            description=description,
+            mechanism_scope=mechanism_scope,
+            category=category,
+        )
+
+    def list_folders(self, category: str | None = None) -> list[dict]:
+        return self._folder_collab.list_folders(category=category)
+
+    def list_folders_with_rules(
+        self, rules: list[dict] | None = None, category: str | None = None
+    ) -> list[dict]:
+        return self._folder_collab.list_folders_with_rules(
+            rules=rules, category=category
+        )
+
+    def rename_folder(self, old_id: str, new_id: str) -> int:
+        return self._folder_collab.rename_folder(old_id, new_id)
+
+    def delete_folder(self, ruleset_id: str) -> int:
+        return self._folder_collab.delete_folder(ruleset_id)
+
+    def get_folder_meta(self, ruleset_id: str) -> dict | None:
+        return self._folder_collab.get_folder_meta(ruleset_id)
+
+    def get_folder(self, ruleset_id: str) -> dict | None:
+        return self._folder_collab.get_folder(ruleset_id)
+
+    def bulk_update_folders(self, ruleset_ids: list[str], updates: dict[str, Any]) -> list[str]:
+        return self._folder_collab.bulk_update_folders(ruleset_ids, updates)
+
+    def bulk_delete_folders(self, ruleset_ids: list[str]) -> tuple[list[str], int]:
+        return self._folder_collab.bulk_delete_folders(ruleset_ids)
 
     @staticmethod
     def normalize_ruleset_id(value: str | None) -> str:

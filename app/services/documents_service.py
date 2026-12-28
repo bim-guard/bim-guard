@@ -5,7 +5,7 @@ from pathlib import Path
 from app.logging_config import get_logger
 from app.modules.document_parsing.doclang_text import doclang_to_text
 from app.services.documents_doclang import (
-    DocumentDocLangMixin,
+    DocumentDocLangCollaborator,
 )
 from app.services.object_storage import ObjectStorage
 from app.services.persistence import PersistenceService
@@ -21,7 +21,7 @@ logger = get_logger(__name__)
 DOCLANG_OFFLOAD_THRESHOLD_BYTES = 256 * 1024  # 256 KB threshold for offloading XML to Supabase Storage
 
 
-class DocumentService(DocumentDocLangMixin):
+class DocumentService:
     """Encapsulates CRUD and lookup operations for uploaded documents."""
 
     def __init__(self, *, documents_repo=None, storage=None):
@@ -59,6 +59,54 @@ class DocumentService(DocumentDocLangMixin):
                 },
             )
         )
+        self._doclang = DocumentDocLangCollaborator(
+            documents_repo=self._documents,
+            storage=self._storage,
+            materialize_local_path=self.materialize_local_path,
+            get_document=self.get_document,
+        )
+
+    def store_doclang_file(self, document_id: int, xml_content: str) -> str:
+        return self._doclang.store_doclang_file(document_id, xml_content)
+
+    @staticmethod
+    def build_doclang_archive(doc: dict, xml_content: str, assets: list[dict] | None = None) -> bytes:
+        return DocumentDocLangCollaborator.build_doclang_archive(doc, xml_content, assets=assets)
+
+    @staticmethod
+    def extract_doclang_archive(content: bytes) -> tuple[str, list[dict]]:
+        return DocumentDocLangCollaborator.extract_doclang_archive(content)
+
+    @staticmethod
+    def _warn_if_invalid_doclang(doclang_xml: str, filename: str) -> None:
+        DocumentDocLangCollaborator._warn_if_invalid_doclang(doclang_xml, filename)
+
+    def store_doclang_archive(self, document_id: int, archive_bytes: bytes) -> str:
+        return self._doclang.store_doclang_archive(document_id, archive_bytes)
+
+    def get_doclang_archive_signed_url(self, doc: dict, expires_in: int = 3600) -> str | None:
+        return self._doclang.get_doclang_archive_signed_url(doc, expires_in=expires_in)
+
+    def get_doclang_archive_bytes(self, doc: dict) -> bytes | None:
+        return self._doclang.get_doclang_archive_bytes(doc)
+
+    def get_doclang_content(self, doc: dict) -> str:
+        return self._doclang.get_doclang_content(doc)
+
+    def get_document_text(self, doc: dict) -> str:
+        return self._doclang.get_document_text(doc)
+
+    def get_asset_bytes(self, doc: dict, filename: str) -> bytes | None:
+        return self._doclang.get_asset_bytes(doc, filename)
+
+    def get_element_bboxes(self, doc: dict) -> list[dict]:
+        return self._doclang.get_element_bboxes(doc)
+
+    def get_toc_tree(self, doc_or_id: int | dict) -> dict | None:
+        return self._doclang.get_toc_tree(doc_or_id)
+
+    def save_toc_tree(self, document_id: int, toc_data: dict) -> None:
+        self._doclang.save_toc_tree(document_id, toc_data)
 
     DOCUMENT_SUMMARY_COLUMNS = [
         "id",
