@@ -268,20 +268,12 @@ def list_cde_documents(
         logger.exception("Could not list document bindings for project_id=%d", project_id)
         bound_ids = set()
 
-    try:
-        client_docs = projects_service.get_client_documents_by_project(project_id)
-        client_doc_ids = {cd.get("document_id") for cd in client_docs if cd.get("document_id")}
-    except Exception:
-        logger.exception("Could not list client documents for project_id=%d", project_id)
-        client_doc_ids = set()
-
     project_code = project.get("project_code")
     all_docs = documents_service.list_documents()
     docs = [
         d
         for d in all_docs
         if d.get("id") in bound_ids
-        or d.get("id") in client_doc_ids
         or (project_code and d.get("project_code") == project_code)
     ]
     for d in docs:

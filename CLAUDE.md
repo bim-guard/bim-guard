@@ -42,7 +42,7 @@ Generated corpora or export artifacts belong under `docs/` or a generated-data d
 All newly generated files (code, tests, scripts, fixtures, data manifests, reports, documentation, temporary files) **MUST ALWAYS** be placed in the appropriate subfolder:
 
 - **`app/`** — Backend application code:
-  - `app/api/` — FastAPI routers (`analyze`, `bcf_routes`, `cde_integration`, `dashboard`, `documents`, `events`, `naming_config`, `projects`, `repositories`, `rules`, `settings`), dependency injection, and SSE streaming
+  - `app/api/` — FastAPI routers (`analyze`, `bcf_routes`, `cde_integration`, `dashboard`, `documents`, `events`, `projects`, `repositories`, `rules`, `settings`), dependency injection, and SSE streaming
   - `app/modules/contracts.py` — Pydantic request/response schemas
   - `app/engines/` — Pure Python computation and compliance engines (ARCH-EGRESS-001, ARCH-SPATIAL-001, etc.)
   - `app/services/` — Business logic, persistence, and pipeline runner services

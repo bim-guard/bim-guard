@@ -105,8 +105,6 @@ def build_service(
     storage = storage or NoopStorage()
     projects_service = ProjectsService(
         projects_repo=FakeTable(projects),
-        standards_repo=FakeTable(),
-        client_documents_repo=FakeTable(),
         storage=storage,
     )
     models_service = ModelsService(

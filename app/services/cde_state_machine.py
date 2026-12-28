@@ -16,31 +16,10 @@ from app.logging_config import get_logger
 from app.modules.contracts import CDEState
 from app.modules.document_parsing.iso_validator import ISO19650Validator
 from app.services.model_lineage import SupabaseModelLineageRepository
-from app.services.naming_config_service import NamingConfigService
 from app.services.projects_service import ProjectsService
 from app.utils import invalidate_cache, now_iso_utc
 
 logger = get_logger(__name__)
-
-
-def _validate_container_filename(filename: str, *, project_id: int | None, naming_config: NamingConfigService) -> tuple[bool, list[str]]:
-    """Validate a container filename, preferring a project's configured naming convention.
-
-    Falls back to the default ISO 19650 7-field regex (`ISO19650Validator`)
-    when the project has no saved `project_naming_config` row, or when
-    `project_id` is unknown -- e.g. a bare filename check with no project
-    context. This is what actually makes a project's naming-config-API
-    choice the one Gate 1 enforces, instead of Gate 1 always enforcing the
-    default scheme regardless of what a project configured.
-    """
-    if project_id is not None:
-        config = naming_config.get_for_project(project_id)
-        if config.get("is_configured"):
-            is_valid, _fields, errors = naming_config.validate_name(config, filename)
-            return is_valid, errors
-
-    result = ISO19650Validator.validate_filename(filename)
-    return result.is_valid, result.errors
 
 
 class TransitionResult(NamedTuple):
@@ -60,12 +39,10 @@ class CDEStateMachine:
         *,
         projects_service: ProjectsService | None = None,
         lineage_repo: SupabaseModelLineageRepository | None = None,
-        naming_config_service: NamingConfigService | None = None,
         audit_log_service: Any | None = None,
     ) -> None:
         self._projects = projects_service if projects_service is not None else ProjectsService()
         self._lineage = lineage_repo if lineage_repo is not None else SupabaseModelLineageRepository()
-        self._naming_config = naming_config_service if naming_config_service is not None else NamingConfigService()
         self._audit_log = audit_log_service
 
     @staticmethod
@@ -74,20 +51,12 @@ class CDEStateMachine:
         target_state: str | CDEState,
         *,
         filename: str = "",
-        project_id: int | None = None,
-        naming_config_service: NamingConfigService | None = None,
         critical_issues_count: int = 0,
         ids_check_passed: bool = True,
         is_approved: bool = False,
         approved_by: str = "",
     ) -> TransitionResult:
-        """Evaluate whether a requested CDE state transition satisfies ISO 19650 gateway rules.
-
-        `project_id` lets the WIP -> SHARED filename check enforce a
-        project's own configured naming convention (`project_naming_config`)
-        when one has been set up, instead of always enforcing the default
-        7-field scheme regardless of what the project chose.
-        """
+        """Evaluate whether a requested CDE state transition satisfies ISO 19650 gateway rules."""
         cur = CDEState(current_state) if isinstance(current_state, str) else current_state
         tgt = CDEState(target_state) if isinstance(target_state, str) else target_state
 
@@ -101,13 +70,9 @@ class CDEStateMachine:
             # convention either, so a non-compliant name must not block sharing.
             warnings: tuple[str, ...] = ()
             if filename:
-                is_valid, errors = _validate_container_filename(
-                    filename,
-                    project_id=project_id,
-                    naming_config=naming_config_service or NamingConfigService(),
-                )
-                if not is_valid:
-                    warnings = (f"ISO 19650 container naming not followed: {'; '.join(errors)}",)
+                result = ISO19650Validator.validate_filename(filename)
+                if not result.is_valid:
+                    warnings = (f"ISO 19650 container naming not followed: {'; '.join(result.errors)}",)
             if critical_issues_count > 0:
                 return TransitionResult(
                     allowed=False,
@@ -188,8 +153,6 @@ class CDEStateMachine:
             current_state,
             target_state,
             filename=filename,
-            project_id=project_id,
-            naming_config_service=self._naming_config,
             critical_issues_count=critical_issues_count,
             ids_check_passed=ids_check_passed,
             approved_by=approved_by or project.get("cde_approved_by", ""),

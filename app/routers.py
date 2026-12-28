@@ -53,9 +53,6 @@ from app.api import (
     models as api_models,
 )
 from app.api import (
-    naming_config as api_naming_config,
-)
-from app.api import (
     organizations as api_organizations,
 )
 from app.api import (
@@ -112,9 +109,6 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(api_bcf.public_router, prefix="/api/bcf", tags=["BCF API"])
     app.include_router(api_bcf.router, prefix="/api/bcf", tags=["BCF API"])
     app.include_router(api_settings.router, prefix="/api/settings", tags=["Settings"])
-    app.include_router(
-        api_naming_config.router, prefix="/api/naming-config", tags=["ISO 19650 Naming"]
-    )
     app.include_router(
         api_parsing_engines.router,
         prefix="/api/parsing-engines",

@@ -100,7 +100,6 @@ TAGS_METADATA = [
     {"name": "BCF API", "description": "BCF 2.1 topics, comments, and viewpoints for a project."},
     {"name": "BCF API v2.1", "description": "BCF 2.1 viewpoint snapshot/bitmap image retrieval."},
     {"name": "Settings", "description": "Application-wide runtime configuration."},
-    {"name": "ISO 19650 Naming", "description": "ISO 19650 information-container naming catalog and per-project config."},
     {"name": "Parsing Engines", "description": "Configured external IFC parsing engine instances."},
     {"name": "LLM Providers", "description": "Per-organization configured LLM provider instances and their models."},
     {"name": "Events", "description": "Server-Sent Events streaming of pipeline/engine progress."},

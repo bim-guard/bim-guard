@@ -109,8 +109,6 @@ def test_delete_project_deletes_models_and_reports_before_the_row() -> None:
 
     service = ProjectsService(
         projects_repo=_Projects(),
-        standards_repo=object(),
-        client_documents_repo=_Table([]),
         storage=_Storage(),
         models_service=_Models(),
         report_artifacts=_Reports(),

@@ -31,7 +31,6 @@ export { evaluationApi } from "./evaluation";
 export { dashboardApi } from "./dashboard";
 export { cdeApi } from "./cde";
 export { bcfApi } from "./bcf";
-export { namingConfigApi } from "./namingConfig";
 export { bsddApi } from "./bsdd";
 export { graphApi, sparqlApi } from "./graph";
 export { copilotApi } from "./copilot";

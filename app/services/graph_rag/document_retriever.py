@@ -49,13 +49,6 @@ class DocumentGraphRetriever:
 
         # 1. Specialized handling for Document Inventory
         if intent_type == "document_inventory":
-            client_docs = []
-            if self.projects_service and project_id:
-                try:
-                    client_docs = self.projects_service.get_client_documents_by_project(project_id) or []
-                except Exception as exc:
-                    logger.debug("Notice querying client documents for inventory: %s", exc)
-
             graph_docs = []
             if self.graph_service and self.graph_service.provider:
                 try:
@@ -70,31 +63,8 @@ class DocumentGraphRetriever:
                     logger.debug("Notice querying graph documents for inventory: %s", exc)
 
             text_lines = []
-            total_count = max(len(client_docs), len(graph_docs))
-            if client_docs:
-                text_lines.append(f"### Project Document & Specification Inventory (Total: {len(client_docs)} document{'s' if len(client_docs) != 1 else ''}):")
-                for d in client_docs:
-                    doc_id = d.get("id") or "doc"
-                    title = d.get("title") or d.get("file_name") or f"Document {doc_id}"
-                    dtype = d.get("document_type") or "specification"
-                    cde_state = d.get("cde_state") or "SHARED"
-                    ref_tag = f"Doc: {title}"
-                    text_lines.append(f"- [{ref_tag}] Type: {dtype}, CDE State: {cde_state}")
-                    doc_id_num = int(doc_id) if str(doc_id).isdigit() else None
-                    citations.append(
-                        GraphRagCitation(
-                            id=f"doc_inv_{doc_id}",
-                            source_type="document",
-                            document_id=doc_id_num,
-                            title=f"Specification: {title}",
-                            reference=title,
-                            snippet=f"Attached project specification '{title}' (Type: {dtype}, CDE State: {cde_state}).",
-                            score=2.0,
-                            retrieval_method="graph",
-                            properties={"doc_id": doc_id_num},
-                        )
-                    )
-            elif graph_docs:
+            total_count = len(graph_docs)
+            if graph_docs:
                 text_lines.append(f"### Knowledge Graph Document Specifications (Total: {len(graph_docs)}):")
                 for d in graph_docs:
                     doc_id = d.get("doc_id") or 1

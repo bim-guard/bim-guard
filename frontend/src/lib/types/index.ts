@@ -15,7 +15,6 @@ export * from "./models";
 export * from "./bsdd";
 export * from "./cde";
 export * from "./bcf";
-export * from "./namingConfig";
 export * from "./organizations";
 export * from "./graph";
 export * from "./evaluation";

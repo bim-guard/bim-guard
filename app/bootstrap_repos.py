@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.services.db_adapters import DatabaseAdapter
-from app.services.naming_config_service import _SCHEMA as _NAMING_CONFIG_SCHEMA
 from app.services.persistence import PersistenceService
 from app.services.rules_service import _FOLDER_COLUMNS, _META_COLUMNS, _RICH_COLUMNS
 from app.services.static_data_service import _SETTINGS_SCHEMA, _STATIC_ASSET_SCHEMA
@@ -16,8 +15,6 @@ class RepositoryBundle:
     """All persistence table adapters wired during application bootstrap."""
 
     projects_repo: DatabaseAdapter
-    standards_repo: DatabaseAdapter
-    client_documents_repo: DatabaseAdapter
     ifc_files_repo: DatabaseAdapter
     documents_repo: DatabaseAdapter
     rules_repo: DatabaseAdapter
@@ -26,7 +23,6 @@ class RepositoryBundle:
     assets_repo: DatabaseAdapter
     settings_repo: DatabaseAdapter
     github_repos_repo: DatabaseAdapter
-    naming_config_repo: DatabaseAdapter
     evaluation_findings_repo: DatabaseAdapter
     organizations_repo: DatabaseAdapter
     memberships_repo: DatabaseAdapter
@@ -67,33 +63,6 @@ def build_repositories() -> RepositoryBundle:
                 "updated_at": str,
             },
             required_columns={"ifc_file_path": str, "ifc_md5_hash": str},
-        ),
-        standards_repo=PersistenceService.get_table(
-            "standards_by_project",
-            {
-                "id": int,
-                "project_id": int,
-                "standard_id": str,
-                "source": str,
-                "file_path": str,
-                "created_at": str,
-                "updated_at": str,
-            },
-        ),
-        client_documents_repo=PersistenceService.get_table(
-            "client_documents",
-            {
-                "id": int,
-                "project_id": int,
-                "filename": str,
-                "file_path": str,
-                "file_type": str,
-                "category": str,
-                "description": str,
-                "tags": str,
-                "upload_date": str,
-                "updated_at": str,
-            },
         ),
         ifc_files_repo=PersistenceService.get_table(
             "project_ifc_files",
@@ -182,10 +151,6 @@ def build_repositories() -> RepositoryBundle:
                 "created_at": str,
                 "updated_at": str,
             },
-        ),
-        naming_config_repo=PersistenceService.get_table(
-            "project_naming_config",
-            _NAMING_CONFIG_SCHEMA,
         ),
         evaluation_findings_repo=PersistenceService.get_table(
             "evaluation_findings",

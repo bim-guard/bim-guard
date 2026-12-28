@@ -166,14 +166,10 @@ def test_registry_registers_engines_without_callable_adapters():
 def test_projects_service_repository_injection():
     """Verify ProjectsService accepts injected repositories without instantiating Supabase."""
     mock_projects = MockTableAdapter([{"id": 1, "name": "Injected Project", "status": "Draft"}])
-    mock_standards = MockTableAdapter()
-    mock_client_docs = MockTableAdapter()
     mock_storage = MockStorage()
 
     svc = ProjectsService(
         projects_repo=mock_projects,
-        standards_repo=mock_standards,
-        client_documents_repo=mock_client_docs,
         storage=mock_storage,
     )
 

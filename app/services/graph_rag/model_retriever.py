@@ -203,13 +203,6 @@ class ModelGraphRetriever:
                 except Exception:
                     pass
 
-            total_docs = 0
-            if self.projects_service:
-                try:
-                    total_docs = len(self.projects_service.get_client_documents_by_project(project_id) or [])
-                except Exception:
-                    pass
-
             text_lines = ["### Project Metadata & Overview:"]
             if proj:
                 text_lines.append(f"- **Project Name**: {proj.get('name') or f'Project {project_id}'}")
@@ -227,7 +220,6 @@ class ModelGraphRetriever:
                 text_lines.append(f"- **Project ID**: {project_id}")
 
             text_lines.append(f"- **Attached Models**: {total_models} IFC file(s)")
-            text_lines.append(f"- **Attached Documents**: {total_docs} specification document(s)")
 
             citation = GraphRagCitation(
                 id=f"proj_meta_{project_id}",

@@ -242,22 +242,7 @@ class GraphRagService:
         except Exception as exc:
             logger.debug("Failed querying documents for context summary: %s", exc)
 
-        # 7. Fallback to Client Documents if graph documents are empty
-        if not documents and self.projects_service:
-            try:
-                client_docs = self.projects_service.get_client_documents_by_project(project_id) or []
-                for cd in client_docs:
-                    documents.append({
-                        "id": cd.get("id"),
-                        "title": cd.get("title") or cd.get("file_name", "Document"),
-                        "section_count": 0,
-                        "document_type": cd.get("document_type"),
-                        "cde_state": cd.get("cde_state"),
-                    })
-            except Exception as exc:
-                logger.debug("Failed querying client documents fallback: %s", exc)
-
-        # 8. Check Active Rulesets
+        # 7. Check Active Rulesets
         rulesets = ["ARCH-EGRESS-001", "ARCH-SPATIAL-001", "IBC-2024", "ADA-2010"]
 
         is_graph_ready = total_elements > 0

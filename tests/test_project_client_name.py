@@ -110,8 +110,6 @@ def projects_service() -> ProjectsService:
     ]
     return ProjectsService(
         projects_repo=FakeTable(seed),
-        standards_repo=FakeTable(),
-        client_documents_repo=FakeTable(),
     )
 
 

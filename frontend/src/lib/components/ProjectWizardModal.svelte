@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { SvelteSet } from "svelte/reactivity";
   import { run, preventDefault } from "svelte/legacy";
 
   import { onMount, onDestroy } from "svelte";
@@ -20,8 +19,6 @@
     bsddApi,
     projectsApi,
     modelsApi,
-    documentsApi,
-    namingConfigApi,
     githubReposApi,
   } from "../api";
   import Modal from "./Modal.svelte";
@@ -35,12 +32,9 @@
   import type {
     BSDDDictionaryItem,
     Project,
-    DocumentItem,
     ProjectOptions,
-    NamingConfigPayload,
     GitHubRepoStructure,
   } from "../types";
-  import NamingConfigStep from "./NamingConfigStep.svelte";
   import ProjectDetailsStep from "./ProjectDetailsStep.svelte";
   import TableCheckbox from "./TableCheckbox.svelte";
   import { RadioGroupRoot, RadioGroupItem } from "./ui";
@@ -95,7 +89,7 @@
   // against one at all.
   let buildingCode = $state("");
   // bSDD classification standard (Uniclass, OmniClass, IFC, ...), chosen on
-  // step 4 alongside the building code -- it too is a scope answer, not a
+  // step 3 alongside the building code -- it too is a scope answer, not a
   // step-1 detail.
   let classificationStandard = $state("");
   let classificationStandards: BSDDDictionaryItem[] = $state([]);
@@ -149,46 +143,12 @@
   let buildingsCount = $state("");
   let floorsCount = $state("");
 
-  // ISO 19650 naming, edited on step 3. The project row does not exist until
-  // the final step, so this is held here and written once it does -- there is
-  // no project to PUT it against while the step is on screen.
-  const NAMING_DEFAULTS: NamingConfigPayload = {
-    project_code: "",
-    originator_code: "",
-    type_code: "CO",
-    suitability: "S1",
-    revision: "01",
-    separator: "_",
-    date_format: "YYMMDD",
-    class_a: "",
-    class_b: "",
-    active_convention: "iso19650_date",
-    level_codes: [],
-    type_codes: [],
-    discipline_codes: [],
-    volume_codes: [],
-    custom_conventions: [],
-  };
-  let namingConfig: NamingConfigPayload = $state({ ...NAMING_DEFAULTS });
-  // A project is only given a naming row if the user actually filled the step
-  // in. Writing the untouched defaults would make every project claim a naming
-  // setup it never chose, and is_configured would stop meaning anything.
-  let namingConfigTouched = $derived(
-    JSON.stringify(namingConfig) !== JSON.stringify(NAMING_DEFAULTS),
-  );
-
-  // Available Documents and standards for Step 5
-  let documents: DocumentItem[] = $state([]);
-  const selectedDocIds = new SvelteSet<number>();
-  const selectedStandardIds = new SvelteSet<string>();
-
   // Reference lists served by /api/projects/options, so the country and
   // building-type lists live in app/constants.py alone and cannot drift.
   let options: ProjectOptions = $state({
     countries: [],
     project_types: [],
     analysis_types: [],
-    standards: [],
     building_codes: [],
   });
 
@@ -214,33 +174,17 @@
   let buildingCodeRequired = $derived(analysisType === "Arch");
   // Named so the confirm step can say which analysis page the button opens.
   let analysisDomainLabel = $derived("Architectural");
-  let standardsForDomain = $derived(
-    options.standards.filter(
-      (s) => !s.applicable_to?.length || s.applicable_to.includes(analysisType),
-    ),
-  );
 
   const STEPS = [
     { num: 1, title: "Details" },
     { num: 2, title: "IFC Model" },
-    { num: 3, title: "Naming" },
-    { num: 4, title: "Scope" },
-    { num: 5, title: "Inputs" },
-    { num: 6, title: "Confirm" },
+    { num: 3, title: "Scope" },
+    { num: 4, title: "Confirm" },
   ];
   const LAST_STEP = STEPS.length;
 
   $effect(() => {
     if (isOpen) {
-      documentsApi
-        .list({ organization_id: authState.activeOrganizationId ?? undefined, forceRefresh: true })
-        .then((docs) => {
-          documents = docs;
-        })
-        .catch(() => {
-          documents = [];
-        });
-
       if (sourceRepoId != null) {
         loadRepoStructure(sourceRepoId);
       } else {
@@ -286,13 +230,6 @@
 
   onMount(async () => {
     try {
-      documents = await documentsApi.list({
-        organization_id: authState.activeOrganizationId ?? undefined,
-      });
-    } catch {
-      documents = [];
-    }
-    try {
       classificationStandards = await bsddApi.listDictionaries();
     } catch {
       classificationStandards = [];
@@ -306,7 +243,6 @@
         countries: [],
         project_types: [],
         analysis_types: [],
-        standards: [],
         building_codes: [],
       };
     }
@@ -461,22 +397,6 @@
     return true;
   }
 
-  function toggleDocument(id: number) {
-    if (selectedDocIds.has(id)) {
-      selectedDocIds.delete(id);
-    } else {
-      selectedDocIds.add(id);
-    }
-  }
-
-  function toggleStandard(id: string) {
-    if (selectedStandardIds.has(id)) {
-      selectedStandardIds.delete(id);
-    } else {
-      selectedStandardIds.add(id);
-    }
-  }
-
   /**
    * Step 1 requires a client, a name, a short name, an ISO 19650 project code
    * and a project type. Checked in the same order the fields unlock.
@@ -527,9 +447,6 @@
     errorLog = [];
 
     try {
-      const documentIds = Array.from(selectedDocIds);
-      const standardsCodes = Array.from(selectedStandardIds);
-
       // Create first, attach after: the multi-model endpoint attaches to a
       // project that already exists, so the single-shot multipart create is no
       // longer the path a model takes into a project.
@@ -549,8 +466,6 @@
               project_size_sqm: projectSizeSqm ? Number(projectSizeSqm) : null,
               buildings_count: buildingsCount ? Number(buildingsCount) : null,
               floors_count: floorsCount ? Number(floorsCount) : null,
-              document_ids: documentIds,
-              standards_codes: standardsCodes,
               classification_standard: classificationStandard || null,
               organization_id: authState.activeOrganizationId ?? null,
             });
@@ -612,17 +527,6 @@
         createdProject = await projectsApi.get(createdProject.id, { forceRefresh: true });
       }
 
-      if (namingConfigTouched) {
-        try {
-          await namingConfigApi.save(createdProject.id, namingConfig);
-        } catch (namingErr: any) {
-          // Non-fatal on purpose. The project and its models are saved; a
-          // naming setup that failed to write is recoverable from the project's
-          // own settings, and failing here would strand work already done.
-          console.warn("Naming configuration was not saved:", namingErr);
-        }
-      }
-
       onProjectCreated(createdProject);
       handleClose();
     } catch (err: any) {
@@ -658,14 +562,11 @@
     repoCategoryFilter = "all";
     selectedRepoPaths = new Set();
     primaryRepoPath = null;
-    namingConfig = { ...NAMING_DEFAULTS };
     createdProjectId = null;
     projectType = "";
     projectSizeSqm = "";
     buildingsCount = "";
     floorsCount = "";
-    selectedDocIds.clear();
-    selectedStandardIds.clear();
     errorMessage = "";
     errorLog = [];
     onClose();
@@ -1029,10 +930,7 @@
             {/if}
           </div>
         {:else if currentStep === 3}
-          <!-- Step 3: ISO 19650 Naming -->
-          <NamingConfigStep bind:config={namingConfig} />
-        {:else if currentStep === 4}
-          <!-- Step 4: Scope -->
+          <!-- Step 3: Scope -->
           <div class="space-y-4">
             <div>
               <label
@@ -1124,122 +1022,8 @@
               </p>
             </div>
           </div>
-        {:else if currentStep === 5}
-          <!-- Step 5: Reference Specifications -->
-          <div class="space-y-3">
-            <p class="mb-2 text-xs text-fg-muted">
-              Select specification documents and standards from the library to link with this
-              project:
-            </p>
-            {#if documents.length === 0}
-              <div
-                class="rounded-xl border border-border-default p-6 text-center text-xs text-fg-muted"
-              >
-                No specification documents uploaded yet. You can add them later in the Document
-                Library.
-              </div>
-            {:else}
-              <div class="max-h-56 space-y-2 overflow-y-auto">
-                {#each documents as doc (doc.id)}
-                  <button
-                    type="button"
-                    onclick={() => toggleDocument(doc.id)}
-                    class="flex w-full items-center justify-between rounded-xl border p-3 text-left transition-all {selectedDocIds.has(
-                      doc.id,
-                    )
-                      ? 'border-accent bg-accent/15'
-                      : 'border-border-default bg-surface-canvas hover:border-border-interactive'}"
-                  >
-                    <div class="flex items-center gap-2.5 truncate">
-                      <FileText
-                        class="h-4 w-4 {selectedDocIds.has(doc.id)
-                          ? 'text-accent'
-                          : 'text-fg-muted'}"
-                      />
-                      <div class="truncate">
-                        <div class="flex items-center gap-2">
-                          <span class="truncate text-xs font-semibold text-fg-primary"
-                            >{doc.filename}</span
-                          >
-                          {#if doc.doc_type}
-                            <span
-                              class="py-0.2 rounded border border-border-default bg-surface-overlay px-1.5 text-micro font-medium text-blue-300"
-                            >
-                              {doc.doc_type}
-                            </span>
-                          {/if}
-                        </div>
-                        <div class="text-micro text-fg-muted">
-                          {doc.char_count.toLocaleString()} chars extracted
-                        </div>
-                      </div>
-                    </div>
-                    <div
-                      class="flex h-4 w-4 items-center justify-center rounded-full border {selectedDocIds.has(
-                        doc.id,
-                      )
-                        ? 'border-accent bg-accent text-white'
-                        : 'border-border-interactive'}"
-                    >
-                      {#if selectedDocIds.has(doc.id)}
-                        <Check class="h-3 w-3" />
-                      {/if}
-                    </div>
-                  </button>
-                {/each}
-              </div>
-            {/if}
-
-            <div class="border-t border-border-default pt-2">
-              <p class="mb-2 mt-2 text-xs text-fg-muted">
-                Normative standards to evaluate against
-                {#if analysisType}
-                  <span class="text-fg-muted">— relevant to {analysisType}</span>
-                {/if}
-              </p>
-              {#if standardsForDomain.length === 0}
-                <div
-                  class="rounded-xl border border-border-default p-4 text-center text-xs text-fg-muted"
-                >
-                  No bundled standards match this analysis domain.
-                </div>
-              {:else}
-                <div class="max-h-44 space-y-2 overflow-y-auto">
-                  {#each standardsForDomain as standard (standard.id)}
-                    <button
-                      type="button"
-                      onclick={() => toggleStandard(standard.id)}
-                      class="flex w-full items-center justify-between rounded-xl border p-3 text-left transition-all {selectedStandardIds.has(
-                        standard.id,
-                      )
-                        ? 'border-accent bg-accent/15'
-                        : 'border-border-default bg-surface-canvas hover:border-border-interactive'}"
-                    >
-                      <div class="truncate pr-2">
-                        <div class="truncate text-xs font-semibold text-fg-primary">
-                          {standard.name}
-                        </div>
-                        <div class="truncate text-micro text-fg-muted">{standard.domain}</div>
-                      </div>
-                      <div
-                        class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border {selectedStandardIds.has(
-                          standard.id,
-                        )
-                          ? 'border-accent bg-accent text-white'
-                          : 'border-border-interactive'}"
-                      >
-                        {#if selectedStandardIds.has(standard.id)}
-                          <Check class="h-3 w-3" />
-                        {/if}
-                      </div>
-                    </button>
-                  {/each}
-                </div>
-              {/if}
-            </div>
-          </div>
-        {:else if currentStep === 6}
-          <!-- Step 6: Summary & Confirm -->
+        {:else if currentStep === 4}
+          <!-- Step 4: Summary & Confirm -->
           <div class="space-y-3 text-xs">
             <div class="space-y-2 rounded-xl border border-border-default bg-surface-canvas p-4">
               <div class="flex justify-between border-b border-border-default py-1">
@@ -1300,14 +1084,6 @@
                     None (can attach later)
                   {/if}
                 </span>
-              </div>
-              <div class="flex justify-between border-b border-border-default py-1">
-                <span class="font-medium text-fg-muted">Linked Documents:</span>
-                <span class="font-semibold text-fg-primary">{selectedDocIds.size} selected</span>
-              </div>
-              <div class="flex justify-between py-1">
-                <span class="font-medium text-fg-muted">Linked Standards:</span>
-                <span class="font-semibold text-fg-primary">{selectedStandardIds.size} selected</span>
               </div>
             </div>
             <p class="text-caption text-fg-muted">

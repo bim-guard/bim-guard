@@ -29,7 +29,6 @@ from app.api.dependencies import (
     get_github_repo_service,
     get_ifc_pipeline_service,
     get_models_service,
-    get_naming_config_service,
 )
 from app.api.projects import get_authorized_project, get_authorized_project_flexible
 from app.logging_config import get_logger
@@ -50,7 +49,6 @@ from app.services.github_repo_service import GitHubRepoService
 from app.services.ifc_pipeline_service import IFCPipelineService
 from app.services.iso_validator import ISO19650ValidationError, validate_and_parse_filename
 from app.services.models_service import ModelsService
-from app.services.naming_config_service import NamingConfigService
 
 logger = get_logger(__name__)
 
@@ -121,8 +119,6 @@ def _roles_for(roles: list[str], count: int, primary_index: int) -> list[str]:
 def _iso_fields_for(
     name: str,
     *,
-    separator: str,
-    guess_separator: bool,
     expected_project_code: str,
     allow_project_code_mismatch: bool,
 ) -> tuple[dict[str, str], str | None]:
@@ -146,14 +142,9 @@ def _iso_fields_for(
         HTTPException: 422 when a cleanly parsed project code does not match
             the project's and ``allow_project_code_mismatch`` is not set.
     """
-    file_sep = separator
-    if guess_separator:
-        if name.count("-") >= 6 and name.count("_") < 6:
-            file_sep = "-"
-        elif name.count("_") >= 6 and name.count("-") < 6:
-            file_sep = "_"
+    separator = "_" if name.count("_") >= 6 and name.count("-") < 6 else "-"
     try:
-        fields = validate_and_parse_filename(name, separator=file_sep)
+        fields = validate_and_parse_filename(name, separator=separator)
     except ISO19650ValidationError as exc:
         return {}, f"{name} does not follow ISO 19650 container naming ({exc}); attached without naming metadata."
 
@@ -243,7 +234,6 @@ async def upload_models(
     project: Annotated[dict, Depends(get_authorized_project)],
     service: Annotated[ModelsService, Depends(get_models_service)],
     ifc_pipeline_service: Annotated[IFCPipelineService, Depends(get_ifc_pipeline_service)],
-    naming_service: Annotated[NamingConfigService, Depends(get_naming_config_service)],
     background_tasks: BackgroundTasks,
     files: Annotated[list[UploadFile], File(description="IFC models to attach")],
     primary_index: Annotated[int, Form()] = 0,
@@ -295,10 +285,6 @@ async def upload_models(
         )
     file_roles = _roles_for(roles, len(names), primary_index)
 
-    naming_config = naming_service.get_for_project(project_id)
-    is_configured = bool(naming_config and naming_config.get("is_configured"))
-    convention = naming_service.resolve_convention(naming_config) if is_configured else {}
-    separator = str(naming_config.get("separator") or convention.get("separator") or "-") if is_configured else "-"
     expected_project_code = str(project.get("project_code") or "")
 
     parsed_files = []
@@ -306,8 +292,6 @@ async def upload_models(
     for name in names:
         parsed, warning = _iso_fields_for(
             name,
-            separator=separator,
-            guess_separator=not is_configured,
             expected_project_code=expected_project_code,
             allow_project_code_mismatch=allow_project_code_mismatch,
         )
@@ -459,7 +443,6 @@ def confirm_model_upload(
     project: Annotated[dict, Depends(get_authorized_project)],
     service: Annotated[ModelsService, Depends(get_models_service)],
     ifc_pipeline_service: Annotated[IFCPipelineService, Depends(get_ifc_pipeline_service)],
-    naming_service: Annotated[NamingConfigService, Depends(get_naming_config_service)],
     background_tasks: BackgroundTasks,
 ) -> ModelUploadResponse:
     """Confirm an IFC model was uploaded to storage and start background attachment.
@@ -467,16 +450,10 @@ def confirm_model_upload(
     Unlike the old `/models` multipart endpoint, this receives no bytes.
     The client already uploaded the file to Supabase using the URL from `/upload-url`.
     """
-    naming_config = naming_service.get_for_project(project_id)
-    is_configured = bool(naming_config and naming_config.get("is_configured"))
-    convention = naming_service.resolve_convention(naming_config) if is_configured else {}
-    separator = str(naming_config.get("separator") or convention.get("separator") or "-") if is_configured else "-"
     expected_project_code = str(project.get("project_code") or "")
 
     parsed, warning = _iso_fields_for(
         payload.file_name,
-        separator=separator,
-        guess_separator=not is_configured,
         expected_project_code=expected_project_code,
         allow_project_code_mismatch=payload.allow_project_code_mismatch,
     )

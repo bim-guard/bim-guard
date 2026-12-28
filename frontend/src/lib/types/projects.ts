@@ -165,8 +165,6 @@ export interface ProjectCreatePayload {
   project_size_sqm?: number | null;
   buildings_count?: number | null;
   floors_count?: number | null;
-  document_ids?: number[];
-  standards_codes?: string[];
   /** Required: ISO 19650 project code, 2-6 alphanumeric characters. */
   project_code: string;
   originator?: string;
@@ -179,15 +177,6 @@ export interface ProjectCreatePayload {
   revision_code?: string;
   cde_state?: CDEState;
   classification_standard?: string | null;
-}
-
-/** One selectable normative reference offered by the project setup wizard. */
-export interface StandardOption {
-  id: string;
-  name: string;
-  domain: string;
-  description?: string;
-  applicable_to?: string[];
 }
 
 /** One building code offered by the wizard, scoped to the jurisdictions it governs. */
@@ -206,7 +195,6 @@ export interface ProjectOptions {
   countries: string[];
   project_types: string[];
   analysis_types: string[];
-  standards: StandardOption[];
   building_codes: BuildingCodeOption[];
 }
 

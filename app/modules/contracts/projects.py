@@ -18,21 +18,12 @@ from app.modules.contracts.base import (
     TimestampFields,
 )
 
-__all__ = ['StandardOption', 'BuildingCodeOption', 'ProjectOptionsResponse', 'ProjectCreateRequest', 'ProjectClientNamesResponse', 'ProjectUpdateRequest', 'ProjectBulkDeleteRequest', 'ProjectBulkUpdateRequest', 'ProjectBulkActionResponse', 'ProjectResponse', 'ModelResponse', 'ModelUpdateRequest', 'ModelUploadResponse', 'ModelAttachStatusResponse', 'ModelListResponse', 'ModelLineageResponse', 'ProjectListResponse', 'IfcUploadAttachResponse', 'ModelEnhancementResponse', 'IsoNamingValidationResponse', 'UploadUrlRequest', 'UploadUrlResponse', 'ModelConfirmRequest']
+__all__ = ['BuildingCodeOption', 'ProjectOptionsResponse', 'ProjectCreateRequest', 'ProjectClientNamesResponse', 'ProjectUpdateRequest', 'ProjectBulkDeleteRequest', 'ProjectBulkUpdateRequest', 'ProjectBulkActionResponse', 'ProjectResponse', 'ModelResponse', 'ModelUpdateRequest', 'ModelUploadResponse', 'ModelAttachStatusResponse', 'ModelListResponse', 'ModelLineageResponse', 'ProjectListResponse', 'IfcUploadAttachResponse', 'ModelEnhancementResponse', 'IsoNamingValidationResponse', 'UploadUrlRequest', 'UploadUrlResponse', 'ModelConfirmRequest']
 
 # ---------------------------------------------------------------------------
 # Project Contracts
 # ---------------------------------------------------------------------------
 
-
-class StandardOption(BaseModel):
-    """One selectable normative reference offered by the wizard."""
-
-    id: str
-    name: str
-    domain: str
-    description: str = ""
-    applicable_to: list[str] = Field(default_factory=list)
 
 class BuildingCodeOption(BaseModel):
     """One building code the wizard offers under a jurisdiction."""
@@ -58,7 +49,6 @@ class ProjectOptionsResponse(BaseModel):
     countries: list[str]
     project_types: list[str]
     analysis_types: list[str]
-    standards: list[StandardOption]
     # The whole catalog, not the codes for one country: the wizard re-filters it
     # by jurisdiction as the user changes step 1, with no second round trip.
     building_codes: list[BuildingCodeOption] = Field(default_factory=list)
@@ -128,15 +118,6 @@ class ProjectCreateRequest(BaseModel):
     # bSDD-backed project classification standard (e.g. uniclass_2015, omniclass_2020)
     classification_standard: Optional[str] = Field(
         default="", description="bSDD dictionary code used for this project's element/property classification"
-    )
-
-    # Wizard steps 4 and 5. Linked after the project row exists, so a failure
-    # to link does not cost the caller the project.
-    document_ids: list[int] = Field(
-        default_factory=list, description="IDs of library documents to link"
-    )
-    standards_codes: list[str] = Field(
-        default_factory=list, description="Notebook standard IDs to link"
     )
 
 class ProjectClientNamesResponse(BaseModel):

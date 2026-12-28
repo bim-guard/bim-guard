@@ -237,7 +237,7 @@ below.
 
 - `from app.services import ProjectsService, RuleService, DocumentService,
   ArchAnalysisService, BSDDClient, DigitalInspectorService,
-  GitHubRepoService, MembershipService, NamingConfigService,
+  GitHubRepoService, MembershipService,
   ParsingEngineInstancesService, ProfileService, ReportArtifactService,
   RuleExtractionService, run_analysis, RUNNABLE_SLUGS` --
   `app/services/__init__.py` re-exports these; anything else under

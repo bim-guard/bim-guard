@@ -151,7 +151,7 @@ app.dependency_overrides[get_current_user_flexible] = _override_get_current_user
 
 # app.api.projects.get_authorized_project (and its ?token= sibling
 # get_authorized_project_flexible) do a REAL DB lookup and are deliberately
-# left un-overridden: app.api.projects's and app.api.naming_config's own
+# left un-overridden: app.api.projects's own
 # tests assert a genuine 404 for a project TEST_USER doesn't own or that
 # doesn't exist, and that must keep working.
 #
@@ -166,7 +166,7 @@ app.dependency_overrides[get_current_user_flexible] = _override_get_current_user
 # logic downstream of it. Overriding these two to a stand-in dict rather than
 # a real, owned project keeps that pre-existing "run as one all-powerful fake
 # user" test philosophy intact for them, without weakening the real check
-# app.api.projects's and app.api.naming_config's own tests depend on.
+# app.api.projects's own tests depend on.
 from app.api.projects import (  # noqa: E402
     ProjectAccessChecker,
     get_project_access_checker,

@@ -22,7 +22,6 @@ from starlette.testclient import TestClient
 from app.api.dependencies import (
     get_ifc_pipeline_service,
     get_models_service,
-    get_naming_config_service,
 )
 from app.api.models import _iso_fields_for
 from app.api.projects import get_authorized_project
@@ -54,13 +53,6 @@ class FakeModelsService:
         return next((r for r in self.attached if r.get("is_primary")), None)
 
 
-class FakeNamingConfig:
-    """A project with no saved naming configuration."""
-
-    def get_for_project(self, project_id: int) -> dict:
-        return {"project_id": project_id, "is_configured": False}
-
-
 @pytest.fixture
 def models() -> FakeModelsService:
     return FakeModelsService()
@@ -76,7 +68,6 @@ def client(models: FakeModelsService):
         },
         get_models_service: lambda: models,
         get_ifc_pipeline_service: lambda: SimpleNamespace(upload_service=FakeUploads()),
-        get_naming_config_service: lambda: FakeNamingConfig(),
     }
     app.dependency_overrides.update(overrides)
     yield TestClient(app, raise_server_exceptions=False)
@@ -169,8 +160,6 @@ def test_mismatched_project_code_attaches_when_explicitly_allowed(
 
 def _parse(name: str, **kwargs: Any):
     options = {
-        "separator": "-",
-        "guess_separator": True,
         "expected_project_code": PROJECT_CODE,
         "allow_project_code_mismatch": False,
     }

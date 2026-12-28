@@ -6,8 +6,6 @@ Owns the logic that used to live as private router-module helpers:
   current caller may act on, respecting superadmin bypass.
 * :func:`primary_organization_id` — returns the organization a new project
   should belong to (the caller's first membership).
-* :func:`link_project_inputs` — non-fatally links documents and standards to
-  a newly created project.
 
 The router remains as a thin dispatcher; this module contains the
 framework-agnostic logic that can be unit-tested without a running FastAPI app.
@@ -82,30 +80,3 @@ class ProjectOrchestratorService:
                 detail="Your account is not a member of any organization.",
             )
         return next(iter(org_ids))
-
-    @staticmethod
-    def link_project_inputs(
-        service: "ProjectsService",
-        project_id: int,
-        *,
-        document_ids: list[int],
-        standards_codes: list[str],
-    ) -> None:
-        """Link the wizard's chosen documents and standards to a new project.
-
-        Deliberately non-fatal.  The project row already exists by the time
-        this runs, and handing the caller a 500 would leave them with a created
-        project and an error page.  A failure to link is logged and the project
-        is returned successfully.
-        """
-        if document_ids:
-            try:
-                service.link_library_documents(project_id, document_ids)
-            except Exception:
-                logger.exception("Could not link documents project_id=%d", project_id)
-
-        if standards_codes:
-            try:
-                service.set_standards_for_project(project_id, standards_codes)
-            except Exception:
-                logger.exception("Could not link standards project_id=%d", project_id)

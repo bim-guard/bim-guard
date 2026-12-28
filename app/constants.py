@@ -151,39 +151,6 @@ PROJECT_TYPES: list[str] = [
     "INFRASTRUCTURE",
 ]
 
-#: Document classification types for specification library and project documents.
-DOCUMENT_TYPES: list[str] = [
-    "Specification",
-    "Code",
-    "Manual",
-    "Standard",
-    "Drawing",
-    "Schedule",
-    "Assessment",
-    "Report",
-    "Other",
-]
-
-#: Client document categories. Mirrors the ``category`` check constraint on
-#: ``public.client_documents`` -- keep the two in step.
-DOCUMENT_CATEGORIES: list[str] = [
-    "Specification",
-    "Code",
-    "Manual",
-    "Standard",
-    "Drawing",
-    "Schedule",
-    "O&M Manual",
-    "Warranty",
-    "Assessment",
-    "Report",
-    "RFI Log",
-    "Other",
-]
-
-#: Accepted upload extensions for custom standards.
-STANDARD_UPLOAD_EXTENSIONS: tuple[str, ...] = (".pdf", ".docx")
-
 #: Countries offered by the wizard (199, alphabetical).
 COUNTRIES: list[str] = [
     "Afghanistan",
@@ -387,17 +354,7 @@ COUNTRIES: list[str] = [
     "Zimbabwe",
 ]
 
-#: Standard domains, in the order they should be presented.
-STANDARD_DOMAINS: list[str] = [
-    "BIM Information Management",
-    "Building Safety & Compliance",
-    "Regulatory / AI Governance",
-    "Regional Building Code",
-    "Safety & Health",
-    "Thermal & Environmental",
-]
-
-#: Normative references offered in wizard step 5.
+#: Normative references named in exported reports.
 STANDARD_REFERENCES: list[dict[str, Any]] = [
     {
         "id": "iso-19650",
@@ -488,73 +445,3 @@ STANDARD_REFERENCES: list[dict[str, Any]] = [
         "applicable_to": ["Architecture"],
     },
 ]
-
-#: Fast lookup by standard id.
-STANDARDS_BY_ID: dict[str, dict[str, Any]] = {s["id"]: s for s in STANDARD_REFERENCES}
-
-
-def get_standard_references_by_domain(domain: str) -> list[dict[str, Any]]:
-    """Return the standards belonging to ``domain``, in declaration order."""
-    return [s for s in STANDARD_REFERENCES if s["domain"] == domain]
-
-
-def get_standard_references_by_analysis_type(analysis_type: str) -> list[dict[str, Any]]:
-    """Return the standards applicable to ``analysis_type``."""
-    canon = normalize_analysis_type(analysis_type)
-    aliases = _ANALYSIS_TYPE_ALIASES.get(canon, {analysis_type})
-    return [
-        s
-        for s in STANDARD_REFERENCES
-        if any(a in s.get("applicable_to", []) for a in aliases)
-    ]
-
-
-def get_all_domains() -> list[str]:
-    """Return every domain, in presentation order.
-
-    Ordered rather than set-derived so grouped checkbox lists render the same
-    way on every request.
-    """
-    return list(STANDARD_DOMAINS)
-
-
-def get_standard_reference(standard_id: str) -> dict[str, Any] | None:
-    """Return one normative standard by id, or ``None`` if it is not present."""
-    return STANDARDS_BY_ID.get(standard_id)
-
-
-def group_standard_references_by_domain(analysis_type: str | None = None):
-    """Yield ``(domain, standards)`` pairs for rendering the grouped picker.
-
-    Passing ``analysis_type`` narrows each group to the standards that apply to
-    it; domains left with no standards are skipped.
-    """
-    aliases = (
-        _ANALYSIS_TYPE_ALIASES.get(normalize_analysis_type(analysis_type), {analysis_type})
-        if analysis_type is not None
-        else None
-    )
-    for domain in STANDARD_DOMAINS:
-        items = get_standard_references_by_domain(domain)
-        if aliases is not None:
-            items = [
-                s
-                for s in items
-                if any(a in s.get("applicable_to", []) for a in aliases)
-            ]
-        if items:
-            yield domain, items
-
-
-def route_for_analysis_type(analysis_type: str) -> str:
-    """Return the URL slug for ``analysis_type``.
-
-    Raises:
-        ValueError: if ``analysis_type`` is not one of :data:`ANALYSIS_TYPES` or recognized aliases.
-    """
-    canon = normalize_analysis_type(analysis_type)
-    if canon in ANALYSIS_ROUTES:
-        return ANALYSIS_ROUTES[canon]
-    if analysis_type in ANALYSIS_ROUTES:
-        return ANALYSIS_ROUTES[analysis_type]
-    raise ValueError(f"Unknown analysis type: {analysis_type!r}")

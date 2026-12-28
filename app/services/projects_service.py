@@ -16,7 +16,6 @@ from app.document_upload_validation import md5_hex, safe_upload_name
 from app.logging_config import get_logger
 from app.services.object_storage import ObjectStorage
 from app.services.persistence import PersistenceService
-from app.services.projects_associations import ProjectAssociationsMixin
 from app.utils import (
     cache_db_query,
     invalidate_cache,
@@ -36,15 +35,13 @@ def is_enhancement_authorized(token: str = "") -> bool:
     return True
 
 
-class ProjectsService(ProjectAssociationsMixin):
+class ProjectsService:
     """Encapsulates projects persistence and IFC file operations."""
 
     def __init__(
         self,
         *,
         projects_repo=None,
-        standards_repo=None,
-        client_documents_repo=None,
         storage=None,
         models_service=None,
         report_artifacts=None,
@@ -106,44 +103,6 @@ class ProjectsService(ProjectAssociationsMixin):
                     "classification_standard": str,
                 },
                 required_columns={"ifc_file_path": str, "ifc_md5_hash": str},
-            )
-        )
-        # Both tables are created by migration_002 / migration_003. The Supabase
-        # adapter's create() is a no-op (schema is managed outside runtime), so
-        # declaring them here is safe even before those migrations have been run.
-        self._standards = (
-            standards_repo
-            if standards_repo is not None
-            else PersistenceService.get_table(
-                "standards_by_project",
-                {
-                    "id": int,
-                    "project_id": int,
-                    "standard_id": str,
-                    "source": str,
-                    "file_path": str,
-                    "created_at": str,
-                    "updated_at": str,
-                },
-            )
-        )
-        self._client_documents = (
-            client_documents_repo
-            if client_documents_repo is not None
-            else PersistenceService.get_table(
-                "client_documents",
-                {
-                    "id": int,
-                    "project_id": int,
-                    "filename": str,
-                    "file_path": str,
-                    "file_type": str,
-                    "category": str,
-                    "description": str,
-                    "tags": str,
-                    "upload_date": str,
-                    "updated_at": str,
-                },
             )
         )
 
@@ -574,12 +533,6 @@ class ProjectsService(ProjectAssociationsMixin):
         if project is not None:
             self._models.delete_all_for_project(project_id)
             self._report_artifacts.delete_all_for_project(project_id)
-        try:
-            for cd in self.get_client_documents_by_project(project_id):
-                if cd.get("id"):
-                    self._client_documents.delete(cd["id"])
-        except Exception:
-            pass
         if self._graph_service is not None:
             try:
                 self._graph_service.delete_project_data(str(project_id))
@@ -593,9 +546,6 @@ class ProjectsService(ProjectAssociationsMixin):
         self._projects.delete(project_id)
         invalidate_cache(f"bimguard:projects:item:project_id={project_id}")
         invalidate_cache("bimguard:projects:list")
-        invalidate_cache(f"bimguard:projects:standards:project_id={project_id}")
-        invalidate_cache(f"bimguard:projects:docs:project_id={project_id}")
-        invalidate_cache(f"bimguard:projects:inputs:project_id={project_id}")
         logger.info("Project deleted project_id=%d existed=%s", project_id, project is not None)
 
     def bulk_update_projects(

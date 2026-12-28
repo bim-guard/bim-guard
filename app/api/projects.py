@@ -31,11 +31,9 @@ from app.constants import (
     BUILDING_CODES,
     COUNTRIES,
     PROJECT_TYPES,
-    STANDARD_REFERENCES,
 )
 from app.logging_config import get_logger
 from app.modules.contracts import (
-    AnalysisInputItemContract,
     BuildingCodeOption,
     IsoNamingValidationResponse,
     ModelEnhancementResponse,
@@ -53,7 +51,6 @@ from app.modules.contracts import (
     ProjectRulesetBindingsResponse,
     ProjectRulesetBindingsUpdateRequest,
     ProjectUpdateRequest,
-    StandardOption,
 )
 from app.modules.permissions import Action
 from app.services.audit_log_service import AuditLogService
@@ -322,7 +319,6 @@ def get_project_options(response: Response) -> ProjectOptionsResponse:
         countries=COUNTRIES,
         project_types=PROJECT_TYPES,
         analysis_types=ANALYSIS_TYPES,
-        standards=[StandardOption(**standard) for standard in STANDARD_REFERENCES],
         building_codes=[BuildingCodeOption(**code) for code in BUILDING_CODES],
     )
 
@@ -425,30 +421,6 @@ def get_project(
     """Retrieve a single project by primary key."""
     response.headers["Cache-Control"] = "private, max-age=10, stale-while-revalidate=30"
     return ProjectResponse(**project)
-
-
-@router.get("/{project_id}/inputs", response_model=list[AnalysisInputItemContract], summary="Get analysis inputs")
-def get_project_inputs(
-    project_id: int,
-    project: Annotated[dict, Depends(get_authorized_project)],
-    service: Annotated[ProjectsService, Depends(get_projects_service)],
-) -> list[AnalysisInputItemContract]:
-    """Retrieve merged project standards and client documents."""
-    inputs = service.get_analysis_inputs(project_id)
-    return [AnalysisInputItemContract(**i) for i in inputs]
-
-
-def _link_project_inputs(
-    service: ProjectsService,
-    project_id: int,
-    *,
-    document_ids: list[int],
-    standards_codes: list[str],
-) -> None:
-    """Delegate to :meth:`ProjectOrchestratorService.link_project_inputs`."""
-    ProjectOrchestratorService.link_project_inputs(
-        service, project_id, document_ids=document_ids, standards_codes=standards_codes
-    )
 
 
 @router.post(
@@ -558,12 +530,6 @@ def create_project(
             caller_group_id,
         )
 
-    _link_project_inputs(
-        service,
-        created_id,
-        document_ids=payload.document_ids,
-        standards_codes=payload.standards_codes,
-    )
     return ProjectResponse(**created)
 
 

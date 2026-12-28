@@ -26,7 +26,6 @@ from app.services.digital_inspector_service import DigitalInspectorService
 from app.services.documents_service import DocumentService
 from app.services.github_repo_service import GitHubRepoService
 from app.services.membership_service import MembershipService
-from app.services.naming_config_service import NamingConfigService
 from app.services.parsing_engine_instances_service import ParsingEngineInstancesService
 from app.services.profile_service import ProfileService
 from app.services.projects_service import ProjectsService
@@ -43,7 +42,6 @@ __all__ = [
     "DocumentService",
     "GitHubRepoService",
     "MembershipService",
-    "NamingConfigService",
     "ParsingEngineInstancesService",
     "ProfileService",
     "ProjectsService",

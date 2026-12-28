@@ -291,7 +291,6 @@ def test_graph_rag_project_metadata_query():
         "status": "active",
         "description": "Central intermodal transit terminal.",
     }
-    mock_projects_service.get_client_documents_by_project.return_value = []
 
     mock_models_service = MagicMock()
     mock_models_service.list_models.return_value = []

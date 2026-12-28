@@ -30,11 +30,9 @@ TABLES = [
     "bcf_topics",
     "organization_invites",
     "rule_folders",
-    "standards_by_project",
     "model_enhancement_lineage",
     "project_ruleset_bindings",
     "role_permissions",
-    "client_documents",
     "report_artifacts",
     "rules",
     "llm_provider_instances",
@@ -63,7 +61,6 @@ TABLES = [
     "document_nodes",
     "app_settings",
     "llm_task_model_assignments",
-    "project_naming_config",
     "organization_ruleset_grants",
 ]
 

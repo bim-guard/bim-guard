@@ -28,7 +28,6 @@ from app.services.llm_task_assignment_service import LLMTaskAssignmentService
 from app.services.membership_service import MembershipService
 from app.services.model_health_service import ModelHealthService
 from app.services.models_service import ModelsService
-from app.services.naming_config_service import NamingConfigService
 from app.services.parsing_engine_instances_service import ParsingEngineInstancesService
 from app.services.permission_service import PermissionService
 from app.services.pipeline_services import AnalysisService
@@ -121,9 +120,6 @@ def get_github_repo_service() -> GitHubRepoService:
 
 
 
-def get_naming_config_service() -> NamingConfigService:
-    """Return the configured NamingConfigService instance."""
-    return get_container().naming_config_service
 
 
 def get_digital_inspector_service() -> DigitalInspectorService:

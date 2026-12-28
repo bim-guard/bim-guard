@@ -181,8 +181,6 @@ def projects_service(tmp_path: Path) -> ProjectsService:
                 }
             ]
         ),
-        standards_repo=FakeTable(),
-        client_documents_repo=FakeTable(),
         storage=DictStorage(tmp_path),
     )
 

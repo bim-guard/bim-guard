@@ -104,38 +104,6 @@ def test_document_update_endpoint(client: TestClient) -> None:
         doc_service.delete_document(doc_id)
 
 
-def test_document_create_and_link_with_doc_type() -> None:
-    """DocumentService preserves doc_type and ProjectsService propagates it to client_documents."""
-    doc_service = DocumentService()
-    proj_service = ProjectsService()
-
-    doc = doc_service.create_document(
-        md5_hash="dummy-md5-manual-test",
-        filename="equipment_manual.pdf",
-        file_path="uploads/equipment_manual.pdf",
-        doc_type="Manual",
-    )
-    doc_id = doc["id"]
-
-    project = proj_service.create_project(
-        name="Doc Link Test Project",
-        country="Canada",
-        analysis_type="Arch",
-    )
-    project_id = project["id"]
-
-    try:
-        linked_count = proj_service.link_library_documents(project_id, [doc_id])
-        assert linked_count == 1
-        client_docs = proj_service.get_client_documents_by_project(project_id)
-        assert len(client_docs) == 1
-        assert client_docs[0]["category"] == "Manual"
-        assert client_docs[0]["filename"] == "equipment_manual.pdf"
-    finally:
-        proj_service.delete_project(project_id)
-        doc_service.delete_document(doc_id)
-
-
 def _one_page_pdf_bytes(text: str) -> bytes:
     """Build a minimal single-page PDF with reportlab, for page-tagged extraction tests."""
     from reportlab.pdfgen import canvas

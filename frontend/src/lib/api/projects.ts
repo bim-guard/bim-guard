@@ -78,11 +78,6 @@ export const projectsApi = {
     );
   },
 
-  async getInputs(id: number): Promise<any[]> {
-    const res = await apiFetch(`${API_BASE}/projects/${id}/inputs`);
-    return handleResponse<any[]>(res);
-  },
-
   async options(options: SWROptions = {}): Promise<ProjectOptions> {
     return _projectOptionsStore.execute(
       "__options__",

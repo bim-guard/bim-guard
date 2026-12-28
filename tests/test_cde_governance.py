@@ -37,7 +37,6 @@ def test_forced_audit_failure_leaves_cde_state_unchanged() -> None:
     sm = CDEStateMachine(
         projects_service=projects_svc,
         lineage_repo=MagicMock(),
-        naming_config_service=MagicMock(get_for_project=MagicMock(return_value={"is_configured": False})),
         audit_log_service=audit_svc,
     )
 

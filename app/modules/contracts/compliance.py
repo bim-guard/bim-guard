@@ -6,7 +6,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-__all__ = ['CitationContract', 'AuditIssueContract', 'IssueStatsContract', 'AnalysisRunRequest', 'AnalysisInputItemContract', 'ComplianceSummaryContract', 'ResultPageContract', 'AnalysisResultContract', 'ArchAnalysisResponse', 'ReportCoverContract', 'ReportTopFailedRuleContract', 'ReportExecutiveSummaryContract', 'ReportScopeContract', 'ReportRulesetResultContract', 'ReportPriorityFindingContract', 'ReportFindingRowContract', 'ReportUnverifiedRowContract', 'ReportRuleRegisterRowContract', 'ReportElementResultRowContract', 'ReportElementTypeSheetContract', 'ReportModel', 'StageRecordContract', 'EngineRunContract', 'WorkflowStatusContract', 'PipelineEventContract', 'RevitSyncElement', 'RevitSyncRequest', 'RevitRuleResult', 'RevitSyncResponse', 'RuleEvaluationRequest', 'RuleEvaluationResult', 'AnalysisQueuedResponse']
+__all__ = ['CitationContract', 'AuditIssueContract', 'IssueStatsContract', 'AnalysisRunRequest', 'ComplianceSummaryContract', 'ResultPageContract', 'AnalysisResultContract', 'ArchAnalysisResponse', 'ReportCoverContract', 'ReportTopFailedRuleContract', 'ReportExecutiveSummaryContract', 'ReportScopeContract', 'ReportRulesetResultContract', 'ReportPriorityFindingContract', 'ReportFindingRowContract', 'ReportUnverifiedRowContract', 'ReportRuleRegisterRowContract', 'ReportElementResultRowContract', 'ReportElementTypeSheetContract', 'ReportModel', 'StageRecordContract', 'EngineRunContract', 'WorkflowStatusContract', 'PipelineEventContract', 'RevitSyncElement', 'RevitSyncRequest', 'RevitRuleResult', 'RevitSyncResponse', 'RuleEvaluationRequest', 'RuleEvaluationResult', 'AnalysisQueuedResponse']
 
 # ---------------------------------------------------------------------------
 # Analysis & Finding Contracts
@@ -53,15 +53,6 @@ class AnalysisRunRequest(BaseModel):
     slug: str = Field(default="architecture", description="Analysis type slug (architecture)")
     use_cache: bool = Field(default=True, description="Whether to use cached analysis results")
     enable_shacl: bool = Field(default=False, description="Enable SHACL validation side-channel")
-
-class AnalysisInputItemContract(BaseModel):
-    """Project standard or client document analysis input."""
-
-    kind: str = Field(..., description="standard or document")
-    id: str = Field(..., description="Prefixed identifier")
-    label: str = Field(..., description="Name or filename")
-    detail: str = Field("", description="Domain or document category")
-    file_path: str = Field("", description="Storage reference")
 
 class ComplianceSummaryContract(BaseModel):
     """Evidence metrics and check-time summary from compliance reporting."""

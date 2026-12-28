@@ -40,9 +40,6 @@ from app.services.llm_task_assignment_service import LLMTaskAssignmentService
 from app.services.membership_service import MembershipService
 from app.services.model_lineage import SupabaseModelLineageRepository
 from app.services.models_service import ModelsService
-from app.services.naming_config_service import (
-    NamingConfigService,
-)
 from app.services.neo4j_provider import Neo4jDatabaseProvider
 from app.services.object_storage import ObjectStorage
 from app.services.parsing_engine_instances_service import ParsingEngineInstancesService
@@ -71,8 +68,6 @@ class ApplicationContainer:
 
     storage: ObjectStorage
     projects_repo: DatabaseAdapter
-    standards_repo: DatabaseAdapter
-    client_documents_repo: DatabaseAdapter
     ifc_files_repo: DatabaseAdapter
     documents_repo: DatabaseAdapter
     rules_repo: DatabaseAdapter
@@ -81,7 +76,6 @@ class ApplicationContainer:
     assets_repo: DatabaseAdapter
     settings_repo: DatabaseAdapter
     github_repos_repo: DatabaseAdapter
-    naming_config_repo: DatabaseAdapter
     parsing_engine_instances_repo: DatabaseAdapter
     llm_provider_instances_repo: DatabaseAdapter
     llm_task_assignments_repo: DatabaseAdapter
@@ -110,7 +104,6 @@ class ApplicationContainer:
     documents_service: DocumentService
     settings_service: SettingsService
     github_repo_service: GitHubRepoService
-    naming_config_service: NamingConfigService
     parsing_engine_instances_service: ParsingEngineInstancesService
     llm_provider_instances_service: LLMProviderInstancesService
     llm_task_assignment_service: LLMTaskAssignmentService
@@ -268,8 +261,6 @@ def build_default_container() -> ApplicationContainer:
 
     projects_service = ProjectsService(
         projects_repo=repos.projects_repo,
-        standards_repo=repos.standards_repo,
-        client_documents_repo=repos.client_documents_repo,
         storage=storage,
         models_service=models_service,
         report_artifacts=ReportArtifactService(storage=storage),
@@ -358,10 +349,6 @@ def build_default_container() -> ApplicationContainer:
             )
     except Exception:
         logger.warning("Could not seed default GitHub repository; continuing startup", exc_info=True)
-
-    naming_config_service = NamingConfigService(
-        naming_repo=repos.naming_config_repo,
-    )
 
     parsing_engine_instances_service = ParsingEngineInstancesService(
         instances_repo=repos.parsing_engine_instances_repo,
@@ -482,8 +469,6 @@ def build_default_container() -> ApplicationContainer:
     return ApplicationContainer(
         storage=storage,
         projects_repo=repos.projects_repo,
-        standards_repo=repos.standards_repo,
-        client_documents_repo=repos.client_documents_repo,
         ifc_files_repo=repos.ifc_files_repo,
         documents_repo=repos.documents_repo,
         rules_repo=repos.rules_repo,
@@ -492,7 +477,6 @@ def build_default_container() -> ApplicationContainer:
         assets_repo=repos.assets_repo,
         settings_repo=repos.settings_repo,
         github_repos_repo=repos.github_repos_repo,
-        naming_config_repo=repos.naming_config_repo,
         parsing_engine_instances_repo=repos.parsing_engine_instances_repo,
         llm_provider_instances_repo=repos.llm_provider_instances_repo,
         llm_task_assignments_repo=repos.llm_task_assignments_repo,
@@ -521,7 +505,6 @@ def build_default_container() -> ApplicationContainer:
         documents_service=documents_service,
         settings_service=settings_service,
         github_repo_service=github_repo_service,
-        naming_config_service=naming_config_service,
         parsing_engine_instances_service=parsing_engine_instances_service,
         llm_provider_instances_service=llm_provider_instances_service,
         llm_task_assignment_service=llm_task_assignment_service,
