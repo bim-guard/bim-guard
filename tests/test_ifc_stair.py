@@ -414,7 +414,8 @@ class TestHeadroomAtPoint:
 
 # ── End-to-end against a real (small) IFC4 model ──────────────────────────────
 
-ifcopenshell = pytest.importorskip("ifcopenshell")
+from tests.ifc_factory import Building  # noqa: E402
+from tests.ifc_factory import triangle_shape as _tessellated_representation  # noqa: E402
 
 # Realistic stair proportions matter here: PCA-based walking-direction
 # detection (local_frame_from_xy) picks the direction of GREATEST horizontal
@@ -444,184 +445,30 @@ def _riser_quad_triangles(x, z0, z1, y0, y1):
     ]
 
 
-def _build_stair_model():
-    from ifcopenshell.api import run
+def _build_stair_model(*, risers: bool = True, sideways_per_tread: float = 0.0):
+    """One straight flight.
 
-    model = ifcopenshell.file(schema="IFC4")
-    run("root.create_entity", model, ifc_class="IfcProject", name="Stair")
-    run("unit.assign_unit", model, length={"is_metric": True, "raw": "MILLIMETERS"})
-    ctx = run("context.add_context", model, context_type="Model")
-    body = run(
-        "context.add_context",
-        model,
-        context_type="Model",
-        context_identifier="Body",
-        target_view="MODEL_VIEW",
-        parent=ctx,
-    )
-    site = run("root.create_entity", model, ifc_class="IfcSite", name="Site")
-    building = run("root.create_entity", model, ifc_class="IfcBuilding", name="B")
-    storey = run("root.create_entity", model, ifc_class="IfcBuildingStorey", name="L1")
-    run("aggregate.assign_object", model, products=[site], relating_object=model.by_type("IfcProject")[0])
-    run("aggregate.assign_object", model, products=[building], relating_object=site)
-    run("aggregate.assign_object", model, products=[storey], relating_object=building)
-
-    triangles: list[list[tuple[float, float, float]]] = []
-    for i in range(N_TREADS):
-        z = (i + 1) * RISER_MM
-        x0, x1 = i * GOING_MM, i * GOING_MM + GOING_MM
-        triangles += _tread_quad_triangles(x0, x1, 0.0, WIDTH_MM, z)
-        triangles += _riser_quad_triangles(x0, z - RISER_MM, z, 0.0, WIDTH_MM)
-
-    coord_list: list[tuple[float, float, float]] = []
-    coord_index: list[tuple[int, int, int]] = []
-    for tri in triangles:
-        base = len(coord_list)
-        coord_list.extend(tri)
-        coord_index.append((base + 1, base + 2, base + 3))  # IFC CoordIndex is 1-based
-
-    points = model.create_entity("IfcCartesianPointList3D", CoordList=coord_list)
-    mesh = model.create_entity(
-        "IfcTriangulatedFaceSet", Coordinates=points, CoordIndex=coord_index
-    )
-    rep = model.create_entity(
-        "IfcShapeRepresentation",
-        ContextOfItems=body,
-        RepresentationIdentifier="Body",
-        RepresentationType="Tessellation",
-        Items=[mesh],
-    )
-
-    flight = run("root.create_entity", model, ifc_class="IfcStairFlight", name="Flight 1")
-    run("spatial.assign_container", model, products=[flight], relating_structure=storey)
-    run("geometry.assign_representation", model, product=flight, representation=rep)
-    run(
-        "geometry.edit_object_placement",
-        model,
-        product=flight,
-        matrix=np.eye(4),
-        is_si=False,
-    )
-    return model, flight
-
-
-def _build_stair_model_variant(include_risers: bool):
-    """Same shape as ``_build_stair_model`` but lets the caller omit riser
-    faces entirely, to prove open-riser detection fires on a genuinely open
-    stair and not just clears a closed one.
+    Leave out ``risers`` for an open stair. ``sideways_per_tread`` moves every
+    tread that many millimetres further along Y than the one below it, which is
+    enough to look like a winder to the drift detector.
     """
-    from ifcopenshell.api import run
-
-    model = ifcopenshell.file(schema="IFC4")
-    run("root.create_entity", model, ifc_class="IfcProject", name="Stair")
-    run("unit.assign_unit", model, length={"is_metric": True, "raw": "MILLIMETERS"})
-    ctx = run("context.add_context", model, context_type="Model")
-    body = run(
-        "context.add_context",
-        model,
-        context_type="Model",
-        context_identifier="Body",
-        target_view="MODEL_VIEW",
-        parent=ctx,
-    )
-    site = run("root.create_entity", model, ifc_class="IfcSite", name="Site")
-    building = run("root.create_entity", model, ifc_class="IfcBuilding", name="B")
-    storey = run("root.create_entity", model, ifc_class="IfcBuildingStorey", name="L1")
-    run("aggregate.assign_object", model, products=[site], relating_object=model.by_type("IfcProject")[0])
-    run("aggregate.assign_object", model, products=[building], relating_object=site)
-    run("aggregate.assign_object", model, products=[storey], relating_object=building)
-
-    triangles: list[list[tuple[float, float, float]]] = []
-    for i in range(N_TREADS):
-        z = (i + 1) * RISER_MM
-        x0, x1 = i * GOING_MM, i * GOING_MM + GOING_MM
-        triangles += _tread_quad_triangles(x0, x1, 0.0, WIDTH_MM, z)
-        if include_risers:
-            triangles += _riser_quad_triangles(x0, z - RISER_MM, z, 0.0, WIDTH_MM)
-
-    coord_list: list[tuple[float, float, float]] = []
-    coord_index: list[tuple[int, int, int]] = []
-    for tri in triangles:
-        base = len(coord_list)
-        coord_list.extend(tri)
-        coord_index.append((base + 1, base + 2, base + 3))
-
-    points = model.create_entity("IfcCartesianPointList3D", CoordList=coord_list)
-    mesh = model.create_entity(
-        "IfcTriangulatedFaceSet", Coordinates=points, CoordIndex=coord_index
-    )
-    rep = model.create_entity(
-        "IfcShapeRepresentation",
-        ContextOfItems=body,
-        RepresentationIdentifier="Body",
-        RepresentationType="Tessellation",
-        Items=[mesh],
-    )
-
-    flight = run("root.create_entity", model, ifc_class="IfcStairFlight", name="Flight 1")
-    run("spatial.assign_container", model, products=[flight], relating_structure=storey)
-    run("geometry.assign_representation", model, product=flight, representation=rep)
-    run("geometry.edit_object_placement", model, product=flight, matrix=np.eye(4), is_si=False)
-    return model, flight
-
-
-def _build_winder_like_model(lateral_shift_per_tread: float):
-    """Same shape as ``_build_stair_model``, but each tread's lateral (Y)
-    range is shifted by *lateral_shift_per_tread* mm relative to the last --
-    a stand-in for a winder's rotating walking line, sufficient to exercise
-    the drift DETECTOR without modelling true winder/spiral geometry (a
-    bigger task deferred to v2 -- see the module docstring).
-    """
-    from ifcopenshell.api import run
-
-    model = ifcopenshell.file(schema="IFC4")
-    run("root.create_entity", model, ifc_class="IfcProject", name="Stair")
-    run("unit.assign_unit", model, length={"is_metric": True, "raw": "MILLIMETERS"})
-    ctx = run("context.add_context", model, context_type="Model")
-    body = run(
-        "context.add_context", model, context_type="Model",
-        context_identifier="Body", target_view="MODEL_VIEW", parent=ctx,
-    )
-    site = run("root.create_entity", model, ifc_class="IfcSite", name="Site")
-    building = run("root.create_entity", model, ifc_class="IfcBuilding", name="B")
-    storey = run("root.create_entity", model, ifc_class="IfcBuildingStorey", name="L1")
-    run("aggregate.assign_object", model, products=[site], relating_object=model.by_type("IfcProject")[0])
-    run("aggregate.assign_object", model, products=[building], relating_object=site)
-    run("aggregate.assign_object", model, products=[storey], relating_object=building)
-
-    triangles: list[list[tuple[float, float, float]]] = []
-    for i in range(N_TREADS):
-        z = (i + 1) * RISER_MM
-        x0, x1 = i * GOING_MM, i * GOING_MM + GOING_MM
-        y_shift = i * lateral_shift_per_tread
-        triangles += _tread_quad_triangles(x0, x1, y_shift, y_shift + WIDTH_MM, z)
-        triangles += _riser_quad_triangles(x0, z - RISER_MM, z, y_shift, y_shift + WIDTH_MM)
-
-    coord_list: list[tuple[float, float, float]] = []
-    coord_index: list[tuple[int, int, int]] = []
-    for tri in triangles:
-        base = len(coord_list)
-        coord_list.extend(tri)
-        coord_index.append((base + 1, base + 2, base + 3))
-
-    points = model.create_entity("IfcCartesianPointList3D", CoordList=coord_list)
-    mesh = model.create_entity("IfcTriangulatedFaceSet", Coordinates=points, CoordIndex=coord_index)
-    rep = model.create_entity(
-        "IfcShapeRepresentation", ContextOfItems=body, RepresentationIdentifier="Body",
-        RepresentationType="Tessellation", Items=[mesh],
-    )
-    flight = run("root.create_entity", model, ifc_class="IfcStairFlight", name="Flight 1")
-    run("spatial.assign_container", model, products=[flight], relating_structure=storey)
-    run("geometry.assign_representation", model, product=flight, representation=rep)
-    run("geometry.edit_object_placement", model, product=flight, matrix=np.eye(4), is_si=False)
-    return model, flight
+    site = Building("Stair")
+    triangles = []
+    for step in range(N_TREADS):
+        front, top, side = step * GOING_MM, (step + 1) * RISER_MM, step * sideways_per_tread
+        triangles += _tread_quad_triangles(front, front + GOING_MM, side, side + WIDTH_MM, top)
+        if risers:
+            triangles += _riser_quad_triangles(front, top - RISER_MM, top, side, side + WIDTH_MM)
+    flight = site.element("IfcStairFlight", "Flight 1")
+    site.place(flight, site.surface(triangles))
+    return site.model, flight
 
 
 class TestCurvatureDetection:
     def test_straight_flight_is_not_flagged(self):
         from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
-        model, flight = _build_winder_like_model(lateral_shift_per_tread=0.0)
+        model, flight = _build_stair_model(sideways_per_tread=0.0)
         analysis = st.analyze_stair_flight(flight, IFCGeometryExtractor(model))
         assert analysis.get("winder_suspected") is not True
         assert not any("curvature" in w or "winder" in w for w in analysis["warnings"])
@@ -631,7 +478,7 @@ class TestCurvatureDetection:
 
         # 40mm lateral shift per tread x 5 gaps between 6 treads = 200mm
         # total drift -- well above DEFAULT_CURVATURE_DRIFT_MM (75mm).
-        model, flight = _build_winder_like_model(lateral_shift_per_tread=40.0)
+        model, flight = _build_stair_model(sideways_per_tread=40.0)
         analysis = st.analyze_stair_flight(flight, IFCGeometryExtractor(model))
         assert analysis["winder_suspected"] is True
         assert any("curvature" in w or "winder" in w for w in analysis["warnings"])
@@ -646,7 +493,7 @@ class TestCurvatureDetection:
 
         # 5mm/tread x 5 gaps = 25mm total -- real-world noise territory,
         # well under the 75mm threshold.
-        model, flight = _build_winder_like_model(lateral_shift_per_tread=5.0)
+        model, flight = _build_stair_model(sideways_per_tread=5.0)
         analysis = st.analyze_stair_flight(flight, IFCGeometryExtractor(model))
         assert analysis.get("winder_suspected") is not True
 
@@ -655,39 +502,19 @@ class TestOpenRiserDetection:
     def test_closed_riser_stair_is_not_flagged(self):
         from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
-        model, flight = _build_stair_model_variant(include_risers=True)
+        model, flight = _build_stair_model(risers=True)
         analysis = st.analyze_stair_flight(flight, IFCGeometryExtractor(model))
         assert analysis["open_riser"] is False
 
     def test_genuinely_open_riser_stair_is_flagged(self):
         from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
-        model, flight = _build_stair_model_variant(include_risers=False)
+        model, flight = _build_stair_model(risers=False)
         analysis = st.analyze_stair_flight(flight, IFCGeometryExtractor(model))
         assert analysis["open_riser"] is True
         # Riser/going/rise values must still resolve from tread-top faces
         # alone -- the absence of riser faces should not break those.
         assert analysis["tread_count"] == N_TREADS
-
-
-def _tessellated_representation(model, body, triangles):
-    coord_list: list[tuple[float, float, float]] = []
-    coord_index: list[tuple[int, int, int]] = []
-    for tri in triangles:
-        base = len(coord_list)
-        coord_list.extend(tri)
-        coord_index.append((base + 1, base + 2, base + 3))
-    points = model.create_entity("IfcCartesianPointList3D", CoordList=coord_list)
-    mesh = model.create_entity(
-        "IfcTriangulatedFaceSet", Coordinates=points, CoordIndex=coord_index
-    )
-    return model.create_entity(
-        "IfcShapeRepresentation",
-        ContextOfItems=body,
-        RepresentationIdentifier="Body",
-        RepresentationType="Tessellation",
-        Items=[mesh],
-    )
 
 
 def _box_triangles(x0, x1, y0, y1, z0, z1):
@@ -725,23 +552,8 @@ def _box_triangles(x0, x1, y0, y1, z0, z1):
 
 
 def _base_model():
-    from ifcopenshell.api import run
-
-    model = ifcopenshell.file(schema="IFC4")
-    run("root.create_entity", model, ifc_class="IfcProject", name="P")
-    run("unit.assign_unit", model, length={"is_metric": True, "raw": "MILLIMETERS"})
-    ctx = run("context.add_context", model, context_type="Model")
-    body = run(
-        "context.add_context", model, context_type="Model",
-        context_identifier="Body", target_view="MODEL_VIEW", parent=ctx,
-    )
-    site = run("root.create_entity", model, ifc_class="IfcSite", name="Site")
-    building = run("root.create_entity", model, ifc_class="IfcBuilding", name="B")
-    storey = run("root.create_entity", model, ifc_class="IfcBuildingStorey", name="L1")
-    run("aggregate.assign_object", model, products=[site], relating_object=model.by_type("IfcProject")[0])
-    run("aggregate.assign_object", model, products=[building], relating_object=site)
-    run("aggregate.assign_object", model, products=[storey], relating_object=building)
-    return model, body, storey
+    site = Building()
+    return site.model, site.body, site.storey
 
 
 class TestAnalyzeLanding:
@@ -1296,7 +1108,7 @@ class TestEndToEndThroughIFCReader:
         so a PASS on a winder stair looked exactly like a PASS on a straight
         one. This proves the warning survives the whole pipeline.
         """
-        model, _flight = _build_winder_like_model(lateral_shift_per_tread=40.0)
+        model, _flight = _build_stair_model(sideways_per_tread=40.0)
         path = tmp_path_factory.mktemp("winder") / "winder.ifc"
         model.write(str(path))
 

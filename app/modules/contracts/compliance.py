@@ -6,7 +6,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-__all__ = ['CitationContract', 'AuditIssueContract', 'IssueStatsContract', 'AnalysisRunRequest', 'ComplianceSummaryContract', 'ResultPageContract', 'AnalysisResultContract', 'ArchAnalysisResponse', 'ReportCoverContract', 'ReportTopFailedRuleContract', 'ReportExecutiveSummaryContract', 'ReportScopeContract', 'ReportRulesetResultContract', 'ReportPriorityFindingContract', 'ReportFindingRowContract', 'ReportUnverifiedRowContract', 'ReportRuleRegisterRowContract', 'ReportElementResultRowContract', 'ReportElementTypeSheetContract', 'ReportModel', 'StageRecordContract', 'EngineRunContract', 'WorkflowStatusContract', 'PipelineEventContract', 'RevitSyncElement', 'RevitSyncRequest', 'RevitRuleResult', 'RevitSyncResponse', 'RuleEvaluationRequest', 'RuleEvaluationResult', 'AnalysisQueuedResponse']
+__all__ = ['CitationContract', 'AuditIssueContract', 'IssueStatsContract', 'AnalysisRunRequest', 'ComplianceSummaryContract', 'ResultPageContract', 'AnalysisResultContract', 'ArchAnalysisResponse', 'ReportCoverContract', 'ReportTopFailedRuleContract', 'ReportExecutiveSummaryContract', 'ReportScopeContract', 'ReportRulesetResultContract', 'ReportPriorityFindingContract', 'ReportFindingRowContract', 'ReportUnverifiedRowContract', 'ReportRuleRegisterRowContract', 'ReportElementResultRowContract', 'ReportElementTypeSheetContract', 'ReportModel', 'EngineRunContract', 'WorkflowStatusContract', 'PipelineEventContract', 'RevitSyncElement', 'RevitSyncRequest', 'RevitRuleResult', 'RevitSyncResponse', 'RuleEvaluationRequest', 'RuleEvaluationResult', 'AnalysisQueuedResponse']
 
 # ---------------------------------------------------------------------------
 # Analysis & Finding Contracts
@@ -349,13 +349,6 @@ class ReportModel(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-class StageRecordContract(BaseModel):
-    """Record of a single pipeline execution stage."""
-
-    stage: int
-    name: str
-    duration_seconds: Optional[float] = None
-
 class EngineRunContract(BaseModel):
     """Live progress and status of an individual compliance engine."""
 
@@ -368,7 +361,7 @@ class EngineRunContract(BaseModel):
     progress_percent: int = 0
     total_stages: int = 6
     metrics: dict[str, Any] = Field(default_factory=dict)
-    stages: list[StageRecordContract] = Field(default_factory=list)
+    stages: list[dict[str, Any]] = Field(default_factory=list)
     error: Optional[str] = None
 
 class WorkflowStatusContract(BaseModel):

@@ -1,25 +1,3 @@
-"""Export reviewed rule-extraction drafts for the evaluation repo.
-
-Feeds the companion evaluation repo (bim-guard/bim-guard-evaluation). Every
-accepted/edited/rejected draft in `rule_extraction_drafts` is a human
-judgment on one LLM-extracted rule candidate -- exactly the kind of
-human-corrected pair the evaluation repo's own docs describe using "as
-benchmark test cases and few-shot exemplars ... to progressively increase
-zero-shot extraction precision across model sweeps". Today that signal is
-saved and never leaves this table; this script is the missing export step.
-
-For an "edited" draft, `original_proposed_rule` (populated by
-RuleDraftService.review_draft on first edit -- see that method) holds the
-LLM's pre-edit guess, so the record below carries both what the model
-produced and what the reviewer corrected it to. Accepted/rejected drafts
-were never modified, so `proposed_rule` alone is both the LLM's output and
-the record of the reviewer's judgment on it.
-
-Usage:
-    uv run python scripts/export_review_feedback.py
-    uv run python scripts/export_review_feedback.py --output /tmp/feedback.json
-"""
-
 from __future__ import annotations
 
 import argparse

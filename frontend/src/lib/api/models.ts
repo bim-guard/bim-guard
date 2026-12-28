@@ -19,7 +19,6 @@ export const modelsApi = {
     return body.models;
   },
 
-  /** URL for one specific attached model, rather than the project's primary. */
   downloadUrl(projectId: number, modelId: number): string {
     return withAuthToken(`${API_BASE}/models/${modelId}/download?project_id=${projectId}`);
   },
@@ -142,9 +141,6 @@ export const modelsApi = {
     return handleResponse<Model>(confirmRes);
   },
 
-  /**
-   * Attach IFC models to an existing project using direct-to-cloud presigned URLs.
-   */
   async upload(
     projectId: number,
     files: File[],
@@ -230,7 +226,7 @@ export const modelsApi = {
       lastResponse = await handleResponse<ModelUploadResponse>(confirmRes);
     }
 
-    return lastResponse || { success: true, files: [], primary_id: null, processing: false, warnings: [] };
+    return lastResponse || { success: true, files: [], primary_id: null, processing: false };
   },
 
   /** Poll the background attach job started by `upload()`. */

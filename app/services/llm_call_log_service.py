@@ -1,14 +1,3 @@
-"""Append-only record of every LLM API call, for R&D purposes.
-
-Model comparison, prompt/output inspection, cost and latency analysis.
-Written exclusively by `LLMCallLoggingCallback`, which is registered on
-`litellm.callbacks` at bootstrap and fires for every completion made through
-litellm -- directly, via LlamaIndex's `LiteLLM` binding, or via LangChain's
-`ChatLiteLLM` -- so every call site is covered without being touched
-individually. `record` never raises: a logging failure must not block the
-LLM call it's describing.
-"""
-
 from __future__ import annotations
 
 from datetime import datetime, timezone

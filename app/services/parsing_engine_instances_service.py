@@ -1,26 +1,3 @@
-"""Service layer for managing configured document-parsing engine instances.
-
-Two tiers, one table: `organization_id is None` is the platform-wide tier
-(superadmin-managed; the historical shape of this service before org
-scoping was added) and a non-null `organization_id` is an org-scoped tier
-an org's own owner/admin can manage, mirroring LLMProviderInstancesService
-(app/services/llm_provider_instances_service.py). `get_effective_default`
-prefers an org's own default and falls back to the platform default,
-matching the fallback idiom documents.py already uses when resolving which
-engine to extract with.
-
-Each row names one addressable parsing engine — which "kind" (a registered
-ParsingEngineDriver — see app/modules/document_parsing/engines) it is, and
-its connection details. This service owns persistence, per-scope
-uniqueness, and per-scope single-default enforcement only; it validates a
-`kind` by asking ParsingEngineRegistry whether it's registered, and asks the
-matching driver whether an API key is required — it never hardcodes the set
-of valid kinds itself, so a new engine kind never requires editing this file
-(Open/Closed). See app/modules/document_parsing/document_extractor.py for
-how a resolved instance dict is turned into an extractor via the same
-registry.
-"""
-
 from __future__ import annotations
 
 from datetime import datetime, timezone

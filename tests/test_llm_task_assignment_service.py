@@ -2,43 +2,17 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 import pytest
 
 from app.services.llm_provider_instances_service import LLMProviderInstancesService
 from app.services.llm_task_assignment_service import LLMTaskAssignmentService
-
-
-class _FakeAdapter:
-    """In-memory stand-in for a Supabase table adapter."""
-
-    def __init__(self) -> None:
-        self.rows: list[dict[str, Any]] = []
-        self._next_id = 1
-
-    def get(self, pk_value: Any) -> dict[str, Any] | None:
-        return next((row for row in self.rows if row["id"] == pk_value), None)
-
-    def insert(self, payload: dict[str, Any]) -> dict[str, Any]:
-        row = {"id": self._next_id, **payload}
-        self._next_id += 1
-        self.rows.append(row)
-        return row
-
-    def update(self, *, updates: dict[str, Any], pk_values: Any) -> None:
-        for row in self.rows:
-            if row["id"] == pk_values:
-                row.update(updates)
-
-    def delete(self, pk_value: Any) -> None:
-        self.rows = [row for row in self.rows if row["id"] != pk_value]
+from tests.fakes import MemoryTable
 
 
 def _services() -> tuple[LLMProviderInstancesService, LLMTaskAssignmentService]:
-    instances = LLMProviderInstancesService(instances_repo=_FakeAdapter())
+    instances = LLMProviderInstancesService(instances_repo=MemoryTable())
     assignments = LLMTaskAssignmentService(
-        assignments_repo=_FakeAdapter(), provider_instances_service=instances
+        assignments_repo=MemoryTable(), provider_instances_service=instances
     )
     return instances, assignments
 

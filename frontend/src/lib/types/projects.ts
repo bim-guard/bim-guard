@@ -11,7 +11,6 @@ export interface Project extends IsoGovernanceFieldsRequired, Timestamps {
   name: string;
   /** Short display nickname shown in the header/breadcrumbs instead of the full name. */
   short_name?: string;
-  /** The client (appointing party) the project is delivered for; '' on projects that predate it. */
   client_name?: string;
   organization_id?: number | null;
   description?: string;
@@ -44,23 +43,16 @@ export const PROJECT_CODE_PATTERN = /^[A-Za-z0-9]+$/;
 export const SHORT_NAME_MIN_LENGTH = 2;
 export const SHORT_NAME_MAX_LENGTH = 24;
 
-/**
- * Discipline/role an attached IFC model carries.
- * Restriced to primary or context in the project setup wizard.
- */
 export const IFC_FILE_ROLES = ["primary", "context"] as const;
-
-export type IfcFileRole = (typeof IFC_FILE_ROLES)[number];
 
 /** One IFC model attached to a project. Mirrors ModelResponse. */
 export interface Model extends IsoGovernanceFieldsRequired {
-  /** project_ifc_files.id; null for a model attached before that table existed. */
   id: number | null;
   project_id: number;
   file_path: string;
   file_name: string;
   is_primary: boolean;
-  role: IfcFileRole | string;
+  role: string;
   uploaded_at?: string | null;
   /** IFC schema version from the model header, e.g. IFC4, IFC2X3. */
   ifc_schema?: string;
@@ -104,8 +96,6 @@ export interface ModelUploadResponse {
   primary_id: number | null;
   /** True while storing/attaching still runs in the background; poll ModelAttachStatusResponse. */
   processing: boolean;
-  /** Non-blocking notes, e.g. a filename outside ISO 19650 container naming. */
-  warnings: string[];
 }
 
 /** Progress of a background attach job. Mirrors ModelAttachStatusResponse. */
@@ -131,7 +121,6 @@ export interface ProjectCreatePayload {
   name: string;
   /** Required: short display nickname shown in the header/breadcrumbs. 2-24 characters. */
   short_name: string;
-  /** Required: the client (appointing party) the project is delivered for. */
   client_name: string;
   organization_id?: number | null;
   description?: string;

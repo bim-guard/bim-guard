@@ -1,11 +1,3 @@
-"""A rule's scope (``applies_when``) round-trips through the rule API contracts.
-
-The manual rule editor sets a room type by writing ``applies_when``. That only
-works if an edit can save it (``RuleUpdateRequest`` / ``RuleService.update_rule``)
-and the editor can read it back (``RuleResponse``) so it neither loses a scope a
-rule already had nor overwrites the other keys in it.
-"""
-
 from __future__ import annotations
 
 import json

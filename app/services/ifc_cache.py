@@ -1,12 +1,3 @@
-"""IFCX-ready intermediate IFC cache backed by immutable per-model Parquet files.
-
-Stores pre-parsed IFC entities using an Entity-Component-System (ECS) /
-layered JSON representation keyed by model SHA-256 rather than STEP line
-numbers. Each model is written atomically to its own ``{model_sha256}.parquet``
-and ``{model_sha256}.meta.json`` file so concurrent API and ARQ worker processes
-never contend on a single DuckDB write lock.
-"""
-
 from __future__ import annotations
 
 import json

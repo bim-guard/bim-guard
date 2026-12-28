@@ -116,7 +116,6 @@
   let targetProjectId: number | null = $state(getInitialProjectId());
   let targetElementGuid: string | null = $state(null);
   let targetBcfArtifactId: number | null = $state(null);
-  /** `analysis_slug` from the URL: which run's BCF a deep-linked element is in. */
   let targetFileId: number | null = $state(null);
   let selectedProject: Project | null = $state(null);
   // The audit tab strip only ever shows the domain a project was actually
@@ -264,7 +263,6 @@
     projectId: number,
     elementGuid?: string | null,
     bcfArtifactId?: number | null,
-    analysisSlug?: string | null,
   ): string {
     // A one-shot builder for a URL string, never read reactively, so the
     // plain built-in is correct here.
@@ -273,10 +271,6 @@
     params.set("project_id", String(projectId));
     if (elementGuid) params.set("element_guid", elementGuid);
     if (bcfArtifactId) params.set("bcf_artifact_id", String(bcfArtifactId));
-    // Which analysis run owns the finding behind this link. The viewer needs it
-    // to ask /analyze/export for the right archive; without it every deep link
-    // fetched the wrong BCF, whatever engine raised the finding.
-    if (analysisSlug) params.set("analysis_slug", analysisSlug);
     if (authState.activeOrganizationId) {
       params.set("org", String(authState.activeOrganizationId));
     }
@@ -352,9 +346,8 @@
     projectId: number,
     elementGuid?: string,
     bcfArtifactId?: number,
-    analysisSlug?: string,
   ) {
-    push(buildTargetUrl("viewer", projectId, elementGuid, bcfArtifactId, analysisSlug));
+    push(buildTargetUrl("viewer", projectId, elementGuid, bcfArtifactId));
   }
 
   // The wizard closes itself once the project is saved; this puts the new

@@ -1,37 +1,3 @@
-"""Ingest the official IFC 4.3.2.0 release into the local bSDD reference DuckDB.
-
-Alternative source for scripts/crawl_bsdd_ontology.py's IFC 4.3 portion: instead
-of crawling api.bsdd.buildingsmart.org one class/Pset at a time (subject to an
-undocumented, real rate limit -- see BSDD_MAX_CONCURRENT_REQUESTS in
-app/services/bsdd_client.py), this parses the normative IFC 4.3.2.0 release
-(ISO 16739-1:2024, "Official" status per
-https://technical.buildingsmart.org/standards/ifc/ifc-schema-specifications/)
-directly:
-
-  - IFC4X3_ADD2.exp (the EXPRESS schema) gives the complete entity hierarchy
-    (876 ENTITY declarations, one SUBTYPE OF per entity) in a single ~10s
-    download -- no BFS ancestor/descendant crawl needed.
-  - annex-a-psd.zip gives every Pset_*/Qto_* definition (760 files) as
-    structured XML with clean <ApplicableClasses> (which IFC entities a Pset
-    applies to) and <PropertyDef>/<QtoDef> definitions -- replacing the
-    biggest N+1 offender in the API crawl (400+ individual get_class() calls)
-    with local file parsing.
-
-The canonical host (standards.buildingsmart.org) sits behind a Cloudflare bot
-challenge and can't be fetched by a plain script. The identical file is also
-mirrored, unprotected, on GitHub at buildingSMART/Standards-builds -- that's
-what this script downloads.
-
-Domain dictionaries (ACCORD, RIR, Subsea pipes, Uniclass 2015) aren't part of
-the IFC release and are left untouched -- they still come from
-scripts/crawl_bsdd_ontology.py's API-based crawl.
-
-Usage:
-    uv run python scripts/ingest_ifc_release.py
-    uv run python scripts/ingest_ifc_release.py --dry-run
-    uv run python scripts/ingest_ifc_release.py --force-download
-"""
-
 from __future__ import annotations
 
 import argparse

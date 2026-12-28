@@ -1,9 +1,3 @@
-"""Unit tests for ParsingEngineInstancesService's two-tier (org vs. platform) scoping.
-
-Uses an in-process fake repo rather than a live Supabase table — these tests
-exercise pure scoping/default-selection logic, not persistence itself.
-"""
-
 from __future__ import annotations
 
 import itertools

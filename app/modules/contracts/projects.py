@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Annotated, Any, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.modules.contracts.base import (
     PROJECT_CODE_MAX_LENGTH,
@@ -26,20 +26,8 @@ __all__ = ['ProjectCreateRequest', 'ProjectUpdateRequest', 'ProjectBulkDeleteReq
 
 
 class ProjectCreateRequest(BaseModel):
-    """Payload for creating a project.
 
-    Carries no workflow status: every project created through this contract
-    starts ``Active`` (set by the route), so the wizard no longer asks.
-    """
-
-    client_name: str = Field(
-        ...,
-        min_length=1,
-        max_length=255,
-        # At least one non-space character: a blank client is not a client.
-        pattern=r"\S",
-        description="Client (appointing party) the project is delivered for",
-    )
+    client_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
     name: str = Field(..., min_length=1, max_length=255, description="Project name")
     short_name: str = Field(
         ...,
@@ -121,7 +109,7 @@ class ProjectResponse(IsoGovernanceFieldsRequired, TimestampFields):
     id: int
     name: str
     short_name: Optional[str] = ""
-    client_name: Optional[str] = ""
+    client_name: str | None = None
     organization_id: Optional[int] = None
     description: Optional[str] = ""
     status: Optional[str] = "Draft"
@@ -243,13 +231,6 @@ class ModelUploadResponse(BaseModel):
             "True when storing and attaching the models is still running in the "
             "background -- poll GET /projects/{id}/models/attach-status for "
             "completion instead of expecting `files`/`primary_id` here yet."
-        ),
-    )
-    warnings: list[str] = Field(
-        default_factory=list,
-        description=(
-            "Non-blocking notes on the upload, e.g. a filename that does not "
-            "follow ISO 19650 container naming and so carries no naming metadata."
         ),
     )
 

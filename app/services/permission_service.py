@@ -1,17 +1,3 @@
-"""Service layer for the superadmin-configurable role-permission matrix.
-
-Every action in app.modules.permissions.Action requires a minimum org role
-(owner/admin/member) to perform — this service is the single place that
-decides, and is the drop-in replacement for the hardcoded
-`role not in ("owner", "admin")` checks that used to live in
-app/api/organizations.py, app/api/llm_provider_instances.py, and
-app/api/projects.py. `can`/`require` resolve an org override row over the
-platform-default (organization_id IS NULL) row for the action, mirroring
-the same two-tier fallback ParsingEngineInstancesService uses for parsing
-engines. A platform superadmin (ProfileService.is_superadmin) always
-bypasses this matrix entirely, exactly as the hardcoded checks did before.
-"""
-
 from __future__ import annotations
 
 from datetime import datetime, timezone

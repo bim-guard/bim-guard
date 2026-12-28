@@ -293,7 +293,6 @@ def list_projects(
     return ProjectListResponse(total=len(projects), projects=projects)
 
 
-
 @router.post(
     "/bulk-delete",
     response_model=ProjectBulkActionResponse,
@@ -346,7 +345,6 @@ def bulk_update_projects(
         return ProjectBulkActionResponse(success_count=len(updated_ids), affected_ids=updated_ids)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-
 
 
 @router.get("/{project_id}", response_model=ProjectResponse, summary="Get project by ID")
@@ -430,10 +428,6 @@ def create_project(
             client_name=payload.client_name,
             organization_id=target_org_id,
             description=payload.description or "",
-            # The wizard no longer asks for a lifecycle status; a project is
-            # Active from the moment it is set up. The column is still read
-            # (dashboard badge and filter, edit modal, bulk update), so it is
-            # set here rather than left to the table default.
             status="Active",
             country=payload.country,
             analysis_type=payload.analysis_type,
@@ -462,7 +456,6 @@ def create_project(
         )
 
     return ProjectResponse(**created)
-
 
 
 @router.put("/{project_id}", response_model=ProjectResponse, summary="Update project")
@@ -864,4 +857,3 @@ def set_project_document_bindings(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     return get_project_document_bindings(project_id, project, document_access)
-

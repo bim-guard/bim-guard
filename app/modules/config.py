@@ -30,9 +30,6 @@ DB_BACKEND = "supabase"
 # ── API Keys ──────────────────────────────────────────────────────────────────
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
-# ── LLM Standardization (Issue #17) ───────────────────────────────────────────
-# Unified LLM configuration for all extraction, rule building, and compliance work.
-# All modules use these constants instead of hardcoded values.
 
 # Default model: OpenAI GPT-5.6 Luna Pro, routed via OpenRouter/LiteLLM.
 # The "openrouter/" prefix is the LiteLLM provider route (same as the old
@@ -47,8 +44,6 @@ DEFAULT_LLM_MODEL = os.environ.get(
 
 #: Low, so the same document gives the same rules each time.
 COMPLIANCE_TEMPERATURE = 0.1
-COMPLIANCE_TEMPERATURE = 0.1  # For compliance validation, BCF decisions
-RULE_EXTRACTION_TEMPERATURE = 0.3  # Reserved: non-JSON, free-text generation
 
 
 # ── Document parsing (Docling) ─────────────────────────────────────────────
@@ -264,4 +259,3 @@ NEO4J_URI = os.environ.get("NEO4J_URI", "")
 NEO4J_USERNAME = os.environ.get("NEO4J_USERNAME", "neo4j")
 NEO4J_PASSWORD = os.environ.get("NEO4J_PASSWORD", "")
 NEO4J_DATABASE = os.environ.get("NEO4J_DATABASE", "neo4j")
-

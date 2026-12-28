@@ -7,59 +7,21 @@ tools can be exercised against real ifcopenshell geometry rather than mocks.
 
 from __future__ import annotations
 
-import numpy as np
 import pytest
 
-ifcopenshell = pytest.importorskip("ifcopenshell")
-pytest.importorskip("ifcopenshell.geom")
-pytest.importorskip("ifcopenshell.api")
-
-from app.digital_inspector import tools as dit  # noqa: E402
+from app.digital_inspector import tools as dit
+from tests.ifc_factory import Building
 
 
 def _build_two_wall_model(gap_mm: float = 500.0):
-    """One IfcWall at the origin, a second IfcWall offset gap_mm along X.
-
-    Both are 1000x200x2000mm boxes authored directly in millimetres (no unit
-    conversion surprises), so the second wall's near face sits exactly
-    gap_mm from the first wall's far face.
-    """
-    f = ifcopenshell.api.run("project.create_file", version="IFC4")
-    ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcProject", name="ToolTest")
-    ifcopenshell.api.run("unit.assign_unit", f, length={"is_metric": True, "raw": "MILLIMETRE"})
-    ctx = ifcopenshell.api.run("context.add_context", f, context_type="Model")
-    body = ifcopenshell.api.run(
-        "context.add_context", f,
-        context_type="Model", context_identifier="Body",
-        target_view="MODEL_VIEW", parent=ctx,
-    )
-
-    def _wall(name: str, x_offset: float):
-        element = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcWall", name=name)
-        ifcopenshell.api.run("geometry.edit_object_placement", f, product=element)
-        if x_offset:
-            # edit_object_placement's matrix is interpreted in SI (metres) by
-            # default regardless of the model's declared length unit -- the
-            # model is authored in millimetres, so convert.
-            matrix = np.eye(4)
-            matrix[0, 3] = x_offset / 1000.0
-            ifcopenshell.api.geometry.edit_object_placement(f, product=element, matrix=matrix)
-        pts = [(0.0, 0.0), (1000.0, 0.0), (1000.0, 200.0), (0.0, 200.0), (0.0, 0.0)]
-        poly = f.createIfcPolyline([f.createIfcCartesianPoint(p) for p in pts])
-        prof = f.createIfcArbitraryClosedProfileDef("AREA", None, poly)
-        solid = f.createIfcExtrudedAreaSolid(
-            prof,
-            f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0.0, 0.0, 0.0))),
-            f.createIfcDirection((0.0, 0.0, 1.0)),
-            2000.0,
-        )
-        rep = f.createIfcShapeRepresentation(body, "Body", "SweptSolid", [solid])
-        ifcopenshell.api.run("geometry.assign_representation", f, product=element, representation=rep)
-        return element
-
-    wall_a = _wall("Wall-A", 0.0)
-    wall_b = _wall("Wall-B", 1000.0 + gap_mm)  # starts right after wall_a's far face (x=1000)
-    return f, wall_a, wall_b
+    """Two 1 m walls in line along X, ``gap_mm`` apart."""
+    site = Building()
+    walls = []
+    for label, start in (("Wall-A", 0.0), ("Wall-B", 1000.0 + gap_mm)):
+        wall = site.element("IfcWall", label)
+        site.place(wall, site.block((start, 0.0, 0.0), (1000.0, 200.0, 2000.0)))
+        walls.append(wall)
+    return site.model, *walls
 
 
 @pytest.fixture

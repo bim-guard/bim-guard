@@ -1,9 +1,3 @@
-"""DocLang chunker for layout-aware, deterministic XML section extraction.
-
-Parses DocLang (<doclang>) documents into section and clause chunks,
-preserving OTSL table structures, section hierarchy, and bounding boxes.
-"""
-
 from __future__ import annotations
 
 import re

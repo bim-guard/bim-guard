@@ -1,19 +1,3 @@
-"""Render a :class:`ReportModel` to a flat, uncapped CSV.
-
-The CSV twin of ``report_excel.py``'s per-element-type sheets: one row per
-(element, rule) result -- pass, fail, or unable to verify, not just
-failures -- with the same blank Status/Assigned To/Resolved Date/Notes
-columns so it can double as a working punch-list. Unlike the workbook, which
-splits rows across one sheet per IFC element type, this is a single flat
-file, so it carries an added "Element Type" column to keep that context.
-
-This is deliberately not the same export as ``/api/analyze/export?fmt=csv``
-(``app.modules.pipeline_io.analysis_result_exporter``), which serves an
-unscoped, whole-project asset register built from ``audit_issues``. This one
-is built from the same ``ReportModel`` as the PDF/XLSX report, so it can be
-ruleset-scoped the same way they are.
-"""
-
 from __future__ import annotations
 
 import csv

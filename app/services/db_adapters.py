@@ -340,17 +340,18 @@ class SupabaseTableAdapter(DatabaseAdapter):
         else:
             _USE_MEMORY_FALLBACK_TABLES.discard(self._table_name)
 
-    def _degrade_to_memory(self, action: str, error: Exception) -> None:
-        """Use this process's own copy of the table from now on, and log that once."""
-        if self._use_memory_fallback:
-            return
-        self._use_memory_fallback = True
-        logger.warning(
-            "%s failed on %s (%s). Using memory only; its data is no longer reliable.",
-            action,
-            self._table_name,
-            error,
-        )
+    def _lost_table(self, action: str, error: APIError, *also: str) -> bool:
+        """Whether *error* means the table cannot be used. If so, switch to this process's own copy.
+
+        ``also`` names further database error codes to treat the same way.
+        """
+        if not self._is_missing_table_error(error) and getattr(error, "code", None) not in also:
+            return False
+        if not self._use_memory_fallback:
+            self._use_memory_fallback = True
+            message = "%s: %s failed (%s). Using memory only, so its data is no longer reliable."
+            logger.warning(message, self._table_name, action, error)
+        return True
 
     @property
     def columns_dict(self) -> dict[str, Any]:
@@ -394,8 +395,7 @@ class SupabaseTableAdapter(DatabaseAdapter):
             adapter_cache_service.set(cache_key, rows)
             return rows[0] if rows else None
         except APIError as exc:
-            if self._is_missing_table_error(exc):
-                self._degrade_to_memory("get", exc)
+            if self._lost_table("get", exc):
                 return self.get(pk_value)
             raise
 
@@ -416,8 +416,7 @@ class SupabaseTableAdapter(DatabaseAdapter):
             self._invalidate_cache()
             return rows[0] if rows else payload
         except APIError as exc:
-            if self._is_missing_table_error(exc) or getattr(exc, "code", None) == "23503":
-                self._degrade_to_memory("insert", exc)
+            if self._lost_table("insert", exc, "23503"):
                 return self.insert(payload)
             if self._should_retry_insert_with_pk(exc, payload):
                 return self._insert_with_next_pk(payload, exc)
@@ -471,8 +470,7 @@ class SupabaseTableAdapter(DatabaseAdapter):
             self._invalidate_cache()
             return inserted
         except APIError as exc:
-            if self._is_missing_table_error(exc):
-                self._degrade_to_memory("insert_many", exc)
+            if self._lost_table("insert_many", exc):
                 return [self.insert(payload) for payload in payloads]
             raise
 
@@ -504,8 +502,7 @@ class SupabaseTableAdapter(DatabaseAdapter):
             )
             self._invalidate_cache()
         except APIError as exc:
-            if self._is_missing_table_error(exc):
-                self._degrade_to_memory("update", exc)
+            if self._lost_table("update", exc):
                 self.update(updates=target_payload, pk_values=target_pk)
                 return
             raise
@@ -525,8 +522,7 @@ class SupabaseTableAdapter(DatabaseAdapter):
             )
             self._invalidate_cache()
         except APIError as exc:
-            if self._is_missing_table_error(exc):
-                self._degrade_to_memory("delete", exc)
+            if self._lost_table("delete", exc):
                 self.delete(pk_value)
                 return
             raise
@@ -553,8 +549,7 @@ class SupabaseTableAdapter(DatabaseAdapter):
                 )
             self._invalidate_cache()
         except APIError as exc:
-            if self._is_missing_table_error(exc):
-                self._degrade_to_memory("delete_many", exc)
+            if self._lost_table("delete_many", exc):
                 pk_set = set(pk_values)
                 pk_str_set = {str(pk) for pk in pk_values}
                 self._memory_rows[:] = [
@@ -596,8 +591,7 @@ class SupabaseTableAdapter(DatabaseAdapter):
             adapter_cache_service.set(cache_key, result)
             return result
         except APIError as exc:
-            if self._is_missing_table_error(exc):
-                self._degrade_to_memory("rows_where", exc)
+            if self._lost_table("rows_where", exc):
                 return self.rows_where(where_sql, params, limit)
             raise
 
@@ -616,8 +610,7 @@ class SupabaseTableAdapter(DatabaseAdapter):
             adapter_cache_service.set(cache_key, rows)
             return rows
         except APIError as exc:
-            if self._is_missing_table_error(exc):
-                self._degrade_to_memory("select_all", exc)
+            if self._lost_table("select_all", exc):
                 return list(self._memory_rows)
             raise
 
@@ -761,8 +754,7 @@ class SupabaseTableAdapter(DatabaseAdapter):
             )
             self._invalidate_cache()
         except APIError as exc:
-            if self._is_missing_table_error(exc):
-                self._degrade_to_memory("update_where", exc)
+            if self._lost_table("update_where", exc):
                 self.update_where(updates=updates, where_sql=where_sql, params=params)
                 return
             raise

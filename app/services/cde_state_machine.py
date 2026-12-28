@@ -1,20 +1,9 @@
-"""
-CDE State Machine Enforcement Engine.
-
-Controls transitions across standard ISO 19650 CDE workflow states:
-- WIP -> SHARED: Requires 0 critical compliance/clash violations and 100% IDS check pass.
-  ISO container naming is checked but only reported as a warning.
-- SHARED -> PUBLISHED: Requires explicit lead appointed party approval.
-- PUBLISHED -> ARCHIVED: Standard archival lifecycle.
-"""
-
 from __future__ import annotations
 
 from typing import Any, NamedTuple
 
 from app.logging_config import get_logger
 from app.modules.contracts import CDEState
-from app.modules.document_parsing.iso_validator import ISO19650Validator
 from app.services.model_lineage import SupabaseModelLineageRepository
 from app.services.projects_service import ProjectsService
 from app.utils import invalidate_cache, now_iso_utc
@@ -26,9 +15,6 @@ class TransitionResult(NamedTuple):
     allowed: bool
     reason: str
     target_state: CDEState
-    #: Non-blocking findings, e.g. a container name outside the naming
-    #: convention. They never change ``allowed``.
-    warnings: tuple[str, ...] = ()
 
 
 class CDEStateMachine:
@@ -65,34 +51,19 @@ class CDEStateMachine:
 
         # WIP -> SHARED Gateway
         if cur == CDEState.WIP and tgt == CDEState.SHARED:
-            # Container naming is reported, not enforced: the parsed fields are
-            # metadata only, and BIM-Guard's own outputs do not follow the
-            # convention either, so a non-compliant name must not block sharing.
-            warnings: tuple[str, ...] = ()
-            if filename:
-                result = ISO19650Validator.validate_filename(filename)
-                if not result.is_valid:
-                    warnings = (f"ISO 19650 container naming not followed: {'; '.join(result.errors)}",)
             if critical_issues_count > 0:
                 return TransitionResult(
                     allowed=False,
                     reason=f"Cannot transition to SHARED: {critical_issues_count} critical compliance issues unresolved.",
                     target_state=tgt,
-                    warnings=warnings,
                 )
             if not ids_check_passed:
                 return TransitionResult(
                     allowed=False,
                     reason="Cannot transition to SHARED: buildingSMART IDS / LOIN verification failed.",
                     target_state=tgt,
-                    warnings=warnings,
                 )
-            return TransitionResult(
-                allowed=True,
-                reason="WIP to SHARED requirements satisfied.",
-                target_state=tgt,
-                warnings=warnings,
-            )
+            return TransitionResult(True, "Ready to share.", tgt)
 
         # SHARED -> PUBLISHED Gateway
         if cur == CDEState.SHARED and tgt == CDEState.PUBLISHED:
@@ -161,8 +132,6 @@ class CDEStateMachine:
 
         if not res.allowed:
             raise ValueError(res.reason)
-        for warning in res.warnings:
-            logger.warning("CDE transition warning project_id=%d: %s", project_id, warning)
 
         tgt = res.target_state.value
         audit_meta = {
@@ -173,7 +142,6 @@ class CDEStateMachine:
             "critical_issues_count": critical_issues_count,
             "ids_check_passed": ids_check_passed,
             "reason": res.reason,
-            "warnings": list(res.warnings),
         }
 
         if not self._try_atomic_rpc(
@@ -221,7 +189,6 @@ class CDEStateMachine:
                 "approved_by": approved_by,
                 "approver_label": approver_label,
                 "reason": res.reason,
-                "warnings": list(res.warnings),
             },
         )
 

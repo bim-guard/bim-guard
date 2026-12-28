@@ -1,9 +1,3 @@
-"""Embedding service for Graph-RAG and Neo4j vector search.
-
-Provides asynchronous embedding generation with in-memory caching, batching,
-and graceful offline fallback.
-"""
-
 from __future__ import annotations
 
 import asyncio

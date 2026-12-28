@@ -644,21 +644,6 @@ def download_model(
     project: Annotated[dict, Depends(get_authorized_project_flexible)],
     service: Annotated[ModelsService, Depends(get_models_service)],
 ):
-    """Retrieve the bytes of one attached model, by ``project_ifc_files.id``.
-
-    ``GET /api/projects/{project_id}/ifc`` resolves through
-    ``projects.ifc_file_path`` and so always serves the primary. A viewer
-    offering the project's models as a list needs to fetch the one the user
-    picked, which is what this addresses.
-
-    Args:
-        model_id: ``project_ifc_files.id`` of the model to download.
-        project_id: Project owning the model.
-
-    Raises:
-        HTTPException: 404 if the project does not exist or holds no such model;
-            502 if the row names bytes that storage cannot produce.
-    """
     try:
         row, local_path = service.resolve_model_path(project_id, model_id)
     except Exception:
@@ -673,8 +658,6 @@ def download_model(
         )
     if row is None:
         raise _not_found(project_id, model_id)
-    # Separated so "storage is down" does not read to the caller as "you asked
-    # for a model this project never had".
     if local_path is None:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,

@@ -1,22 +1,11 @@
-"""
-app/modules/comparator/issue_adapter.py
-
-Lifts a SHACL validation report, or a registered engine's
-``RuleEvaluationResult``, into the shared ``Issue`` contract
-(``issue_schema.py``) so BCF/dashboard consumers don't need to know which
-evaluator produced a finding.
-"""
-
 from __future__ import annotations
 
 from bimguard_core.ifc_reader.bot_graph import BIMGUARD
 from rdflib import RDF, Graph
 from rdflib.namespace import SH
 
-from app.modules.comparator.issue_schema import Issue, RiskBand, make_issue
+from app.modules.comparator.issue_schema import Issue, RiskBand
 
-#: Mechanism string marking an Issue as a data gap rather than a verdict.
-DATA_QUALITY = "data_quality"
 
 
 # ── SHACL validation report lift ──────────────────────────────────────────
@@ -80,7 +69,7 @@ def lift_shacl_report(
         band = _SEVERITY_TO_BAND.get(severity, RiskBand.HIGH)
 
         issues.append(
-            make_issue(
+            Issue(
                 id=f"SHACL-{rule_id}-{element_id}",
                 element_id=element_id,
                 rule_id=rule_id,
@@ -126,7 +115,7 @@ def lift_engine_result(result, *, mechanism: str) -> Issue | None:
     rule_id = str((result.details or {}).get("code_reference") or result.rule_type)
     title = str(result.action or f"{rule_id} violated")
 
-    return make_issue(
+    return Issue(
         id=f"{result.rule_type}-{result.element_id}",
         element_id=str(result.element_id or "UNKNOWN"),
         rule_id=rule_id,

@@ -82,27 +82,14 @@ export async function refreshAuthToken(): Promise<string | null> {
 }
 
 /**
- * Add the current access token to a URL the browser will navigate to itself.
- *
- * A plain `<a href>` or `window.location.href` download and an `EventSource`
- * cannot carry an `Authorization` header, so the token rides as `?token=`
- * instead. `app/auth.py`'s `get_current_user_flexible` accepts either, and
- * prefers the header when both are present, so adding this to a URL that is
- * also fetched with `authHeaders()` changes nothing.
- *
- * Use this for every authenticated URL handed to the browser rather than to
- * `fetch`. Without it the navigation lands on
- * `{"detail":"Missing bearer token"}` instead of a file, which is what the
- * report exports did from 47cf29b until 2026-09-09.
- *
- * Returns the URL unchanged when there is no token: the caller is not signed
- * in, and an empty `token=` would only turn a 401 into a different 401.
+ * Adds the token to an address the browser opens by itself (a download link,
+ * an event stream), because those requests cannot carry our headers.
  */
-export function withAuthToken(url: string): string {
-  if (!currentToken) return url;
-  const separator = url.includes("?") ? "&" : "?";
-  return `${url}${separator}token=${encodeURIComponent(currentToken)}`;
-}
+export const withAuthToken = (address: string): string => {
+  if (currentToken === null) return address;
+  const joiner = address.includes("?") ? "&" : "?";
+  return address + joiner + new URLSearchParams({ token: currentToken });
+};
 
 /** `Authorization` and tenant headers for an authenticated fetch. */
 export function authHeaders(): Record<string, string> {

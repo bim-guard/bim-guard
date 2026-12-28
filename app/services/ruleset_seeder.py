@@ -13,7 +13,7 @@ from app.services.static_data_service import StaticDataService
 
 logger = get_logger(__name__)
 
-_RULESET_DIR = Path(__file__).resolve().parents[2] / "data" / "rulesets"
+_BUNDLED_RULESETS = Path("data/rulesets")
 
 _DEFAULT_CODE_RULESET_FILES = (
     "building_code_part9_ruleset.json",
@@ -37,13 +37,11 @@ def _load(filename: str) -> dict:
             return payload
 
     # Database-primary, repository fallback.
-    local_path = _RULESET_DIR / filename
-    if local_path.is_file():
-        payload = json.loads(local_path.read_text(encoding="utf-8"))
-        if isinstance(payload, dict):
-            return payload
-
-    raise RuntimeError(f"Missing static ruleset asset: {filename}")
+    root = Path(__file__).parents[2]
+    try:
+        return json.loads((root / _BUNDLED_RULESETS / filename).read_bytes())
+    except FileNotFoundError as exc:
+        raise RuntimeError(f"The ruleset file {filename} is missing.") from exc
 
 
 def _create(svc: RuleService, **kwargs) -> None:

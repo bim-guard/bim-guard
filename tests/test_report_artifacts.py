@@ -76,9 +76,6 @@ def test_persist_bcf_uploads_zip_and_records_metadata() -> None:
     assert service.get_bcf(999) is None
     with zipfile.ZipFile(BytesIO(storage.content)) as archive:
         assert "bcf.version" in archive.namelist()
-        # "topic-guid" is not a BCF 2.1 Guid (hyphenated UUID), so the
-        # generator files the topic under the deterministic UUID5 it derives
-        # from that id and records the original in the comment body.
         (name,) = [n for n in archive.namelist() if n.endswith("markup.bcf")]
         markup = ET.fromstring(archive.read(name).decode())
         assert "Source finding id: topic-guid" in markup.find("./Comment/Comment").text

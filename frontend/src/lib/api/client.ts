@@ -7,9 +7,10 @@ import {
 
 export const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
-/** An `Error` from a non-OK response, carrying the HTTP status that caused it. */
-export interface ApiError extends Error {
-  status?: number;
+/** A request that failed, with what is needed to report it. */
+export class ApiError extends Error {
+  /** HTTP status, when the server answered at all. */
+  readonly status?: number;
   /** The request URL that produced this failure, for copyable diagnostic logs. */
   url?: string;
   /** When this failure was observed client-side, for copyable diagnostic logs. */
@@ -21,6 +22,12 @@ export interface ApiError extends Error {
    * response to read one from.
    */
   isNetworkError?: boolean;
+
+  constructor(message: string, facts: Partial<Pick<ApiError, "status" | "url" | "isNetworkError">> = {}) {
+    super(message);
+    this.name = "ApiError";
+    Object.assign(this, facts, { timestamp: new Date().toISOString() });
+  }
 }
 
 /**
@@ -37,21 +44,15 @@ export interface ApiError extends Error {
  */
 export function toNetworkError(err: unknown, url: string): ApiError {
   if (err instanceof DOMException && err.name === "AbortError") {
-    const failure = new Error("Request was cancelled.") as ApiError;
-    failure.url = url;
-    failure.timestamp = new Date().toISOString();
-    return failure;
+    return new ApiError("Request was cancelled.", { url });
   }
   const offline = typeof navigator !== "undefined" && navigator.onLine === false;
-  const failure = new Error(
+  return new ApiError(
     offline
       ? "You appear to be offline. Check your connection and try again."
       : "Couldn't reach the BIM-Guard server. Check your connection and try again.",
-  ) as ApiError;
-  failure.url = url;
-  failure.timestamp = new Date().toISOString();
-  failure.isNetworkError = true;
-  return failure;
+    { url, isNetworkError: true },
+  );
 }
 
 export async function handleResponse<T>(res: Response): Promise<T> {
@@ -86,14 +87,7 @@ export async function handleResponse<T>(res: Response): Promise<T> {
     } else if (res.status === 504 && errorDetail.startsWith("HTTP 504")) {
       errorDetail = "Gateway timeout (HTTP 504). The server took too long to process the request.";
     }
-    // The status rides along so a caller can tell a rejected request apart
-    // from a failed one — a 422 means the query this client built was wrong,
-    // which is a bug to report rather than a condition to show the user.
-    const failure = new Error(errorDetail) as ApiError;
-    failure.status = res.status;
-    failure.url = res.url;
-    failure.timestamp = new Date().toISOString();
-    throw failure;
+    throw new ApiError(errorDetail, { status: res.status, url: res.url });
   }
   if (res.status === 204) {
     return {} as T;

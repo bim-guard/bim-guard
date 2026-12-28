@@ -1,8 +1,3 @@
-"""Run a compliance analysis for the report and results endpoints.
-
-Every call runs the analysis again. Stored results are part of spec 06.
-"""
-
 from typing import Any
 
 from app.logging_config import get_logger

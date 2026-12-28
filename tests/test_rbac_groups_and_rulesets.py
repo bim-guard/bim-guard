@@ -2,7 +2,7 @@
 
 Groups, group -> project grants, and organization/project ruleset grants.
 
-NO LIVE DATABASE. Repositories are in-memory FakeTables, so these tests never
+NO LIVE DATABASE. Repositories are in-memory tables, so these tests never
 touch Supabase and can freely create/delete organizations, groups, and grants
 without any cleanup risk to real data.
 
@@ -21,64 +21,24 @@ import pytest
 from app.services.arch_analysis_service import ArchAnalysisService
 from app.services.membership_service import MembershipService
 from app.services.ruleset_access_service import RulesetAccessService
-
-
-class FakeTable:
-    """In-memory table.
-
-    Supports the single-predicate ``col = ?`` queries every method under
-    test issues.
-    """
-
-    def __init__(self, rows: list[dict[str, Any]] | None = None) -> None:
-        self._rows = [dict(row) for row in (rows or [])]
-
-    @property
-    def rows(self) -> list[dict[str, Any]]:
-        return [dict(r) for r in self._rows]
-
-    def get(self, pk_value: Any) -> dict[str, Any] | None:
-        return next((dict(r) for r in self._rows if r.get("id") == pk_value), None)
-
-    def insert(self, payload: dict[str, Any]) -> dict[str, Any]:
-        row = dict(payload)
-        row.setdefault("id", max((int(r.get("id", 0)) for r in self._rows), default=0) + 1)
-        self._rows.append(row)
-        return dict(row)
-
-    def update(self, *, updates: dict[str, Any], pk_values: Any) -> None:
-        for row in self._rows:
-            if row.get("id") == pk_values:
-                row.update(updates)
-
-    def delete(self, pk_value: Any) -> None:
-        self._rows = [r for r in self._rows if r.get("id") != pk_value]
-
-    def rows_where(
-        self, where_sql: str = "", params: list[Any] | None = None, limit: int | None = None
-    ) -> list[dict[str, Any]]:
-        rows = self.rows
-        if where_sql and params:
-            field = where_sql.split("=")[0].strip()
-            rows = [r for r in rows if r.get(field) == params[0]]
-        return rows[:limit] if limit else rows
+from tests.fakes import MemoryTable
 
 
 @pytest.fixture
 def memberships() -> MembershipService:
     return MembershipService(
-        memberships_repo=FakeTable(
+        memberships_repo=MemoryTable(
             [
                 {"id": 1, "organization_id": 10, "user_id": "owner-1", "role": "owner", "group_id": None},
                 {"id": 2, "organization_id": 10, "user_id": "member-1", "role": "member", "group_id": None},
                 {"id": 3, "organization_id": 10, "user_id": "member-2", "role": "member", "group_id": None},
             ]
         ),
-        organizations_repo=FakeTable([{"id": 10, "name": "Acme", "slug": "acme"}]),
-        invites_repo=FakeTable(),
-        groups_repo=FakeTable(),
-        group_project_grants_repo=FakeTable(),
-        organization_project_grants_repo=FakeTable(),
+        organizations_repo=MemoryTable([{"id": 10, "name": "Acme", "slug": "acme"}]),
+        invites_repo=MemoryTable(),
+        groups_repo=MemoryTable(),
+        group_project_grants_repo=MemoryTable(),
+        organization_project_grants_repo=MemoryTable(),
     )
 
 
@@ -143,8 +103,8 @@ def test_set_member_group_rejects_a_group_from_another_organization(
 @pytest.fixture
 def ruleset_access() -> RulesetAccessService:
     return RulesetAccessService(
-        organization_ruleset_grants_repo=FakeTable(),
-        project_ruleset_bindings_repo=FakeTable(),
+        organization_ruleset_grants_repo=MemoryTable(),
+        project_ruleset_bindings_repo=MemoryTable(),
     )
 
 
@@ -219,8 +179,8 @@ def test_arch_analysis_allows_any_ruleset_granted_to_the_org_even_when_unbound(m
     modules, so this only checks that the gate does not fire.
     """
     ruleset_access = RulesetAccessService(
-        organization_ruleset_grants_repo=FakeTable(),
-        project_ruleset_bindings_repo=FakeTable(),
+        organization_ruleset_grants_repo=MemoryTable(),
+        project_ruleset_bindings_repo=MemoryTable(),
     )
     ruleset_access.set_org_grants(10, ["BUILDING-CODE-PART9"])
     # Deliberately left unbound to project 1 -- proves the run is gated on
@@ -254,20 +214,20 @@ def test_arch_analysis_allows_any_ruleset_granted_to_the_org_even_when_unbound(m
 def two_org_memberships() -> MembershipService:
     """Two organizations: 10 owns project 1; 20 owns nothing but may be granted access."""
     return MembershipService(
-        memberships_repo=FakeTable(
+        memberships_repo=MemoryTable(
             [
                 {"id": 1, "organization_id": 10, "user_id": "owner-1", "role": "owner", "group_id": None},
                 {"id": 2, "organization_id": 20, "user_id": "owner-2", "role": "owner", "group_id": None},
                 {"id": 3, "organization_id": 20, "user_id": "member-2", "role": "member", "group_id": None},
             ]
         ),
-        organizations_repo=FakeTable(
+        organizations_repo=MemoryTable(
             [{"id": 10, "name": "Acme", "slug": "acme"}, {"id": 20, "name": "Consultancy", "slug": "consultancy"}]
         ),
-        invites_repo=FakeTable(),
-        groups_repo=FakeTable(),
-        group_project_grants_repo=FakeTable(),
-        organization_project_grants_repo=FakeTable(),
+        invites_repo=MemoryTable(),
+        groups_repo=MemoryTable(),
+        group_project_grants_repo=MemoryTable(),
+        organization_project_grants_repo=MemoryTable(),
     )
 
 

@@ -36,15 +36,6 @@ export interface AnalysisInputItem {
   file_path?: string;
 }
 
-/**
- * Window over a paginated `audit_issues` list.
- *
- * Only present when the request carried a pagination parameter; a call with
- * none returns the whole run and no `page`. `total_matching` counts the issues
- * left after the band/mechanism filters and before offset/limit, so a pager
- * can size itself from it. It is unrelated to `issue_stats`, which always
- * describes the whole run.
- */
 export interface ResultPage {
   limit?: number | null;
   offset: number;
@@ -82,22 +73,7 @@ export interface StageRecord {
 }
 
 export interface EngineRun {
-  /**
-   * `code` and `label` are not in the workflow payload — the code is the key
-   * in `WorkflowStatus.engines`, and the human name arrives as `engine_name`.
-   * Both stay declared and optional for callers that build an EngineRun by
-   * hand, but read `engine_name` when rendering one that came from the API.
-   */
-  code?: string;
   label?: string;
-  engine_name?: string;
-  /**
-   * Which concurrent run reported this engine — "default" (architecture),
-   * "graph" or "inspector" (Digital Inspector). Absent on an engine nothing
-   * has tracked yet; those are excluded from the progress average by their
-   * `pending` status, not by this field.
-   */
-  run_key?: string;
   status: "pending" | "running" | "complete" | "failed" | "not_implemented";
   current_stage?: number | null;
   stage_name?: string | null;
@@ -110,19 +86,7 @@ export interface EngineRun {
 
 export interface WorkflowStatus {
   project_id: number;
-  /**
-   * Overall run state: "idle" (nothing tracked), "running", or — once every
-   * engine of the run named by `run_key` has finished — "complete" / "failed".
-   * Carried by `/api/analyze/status/{id}` and every SSE `status` frame.
-   */
   status: string;
-  /**
-   * The run that reported most recently. A project can have its default
-   * analysis run and a graph run tracked at once (the backend keys trackers
-   * by project + run), so a progress average scoped to this reports the run
-   * the user is actually waiting on instead of blending the two.
-   */
-  run_key?: string;
   engines: Record<string, EngineRun>;
   timestamp?: string | null;
 }

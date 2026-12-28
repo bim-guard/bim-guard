@@ -1,14 +1,3 @@
-"""Append-only audit trail for sensitive mutations.
-
-Records who did what, to what, and when -- the queryable record SOC 2 and
-ISO 27001 both expect for access-control changes and destructive actions.
-Callers record events at the API route layer (where the authenticated actor
-and organization scope are already resolved) rather than inside domain
-services, so a service method doesn't need to know whether it was invoked in
-an auditable context. ``record`` never raises: a logging failure must not
-block the mutation it's describing.
-"""
-
 from __future__ import annotations
 
 from datetime import datetime, timezone

@@ -1,10 +1,3 @@
-"""One-off utility: dump every table exposed by PostgREST to JSON via the service-role key.
-
-Used as a fallback DB backup path when direct Postgres/pooler credentials in .env
-are unavailable or incorrect. Schema (DDL) is not captured here — it is already
-versioned in supabase/migrations/. This captures data only.
-"""
-
 from __future__ import annotations
 
 import json

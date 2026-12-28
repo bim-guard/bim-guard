@@ -1,18 +1,3 @@
-"""In-memory status for a background IFC model-attach job.
-
-Attaching several (or large) IFC models to a project means, per file, an IFC
-preflight parse plus a network upload to Supabase Storage. Doing that inline
-inside the request handler routinely ran past the Cloudflare Tunnel's ~100s
-idle timeout -- an HTTP 524 the browser reported as a failure even though the
-origin kept working and finished the attach anyway. ``POST
-/projects/{id}/models`` now hands that loop to a background task and returns
-immediately; the frontend polls this store to learn when it is actually done.
-
-Process-local and unpersisted, like ``pipeline_tracker`` and
-``analysis_cache``: this is progress about a run in flight, worthless once
-that run is over, and never worth a migration.
-"""
-
 from __future__ import annotations
 
 import threading

@@ -30,6 +30,34 @@ def is_enhancement_authorized(token: str = "") -> bool:
     return True
 
 
+#: Text columns a caller may set, with the value a new project starts with.
+_DETAIL_DEFAULTS = dict.fromkeys(
+    (
+        "short_name", "client_name", "description", "country", "ifc_file_path", "ifc_md5_hash",
+        "project_code", "originator", "volume_system", "level", "type", "role", "number",
+    ),
+    "",
+) | {"status": "Draft", "suitability_code": "S0", "revision_code": "P01.01", "cde_state": "WIP"}
+
+
+def _tidy(details: dict[str, str | None]) -> dict[str, str]:
+    """Trim the details that were given. A blank value falls back to its default."""
+    if unknown := details.keys() - _DETAIL_DEFAULTS.keys():
+        raise TypeError(f"Not a project detail: {', '.join(sorted(unknown))}")
+    tidy = {key: value.strip() or _DETAIL_DEFAULTS[key] for key, value in details.items() if value is not None}
+    if "project_code" in tidy:
+        tidy["project_code"] = tidy["project_code"].upper()
+    return tidy
+
+
+def _domain(analysis_type: str) -> str:
+    """The canonical analysis domain, or an error for one that does not exist."""
+    domain = normalize_analysis_type(analysis_type.strip())
+    if domain not in ANALYSIS_TYPES:
+        raise ValueError(f"There is no analysis domain called {analysis_type!r}.")
+    return domain
+
+
 class ProjectsService:
     """Encapsulates projects persistence and IFC file operations."""
 
@@ -178,183 +206,66 @@ class ProjectsService:
     def create_project(
         self,
         name: str,
-        short_name: str = "",
-        client_name: str = "",
-        description: str = "",
-        status: str = "Draft",
-        ifc_file_path: str = "",
-        ifc_md5_hash: str = "",
-        organization_id: int | None = None,
-        country: str = "",
+        *,
         analysis_type: str = "",
-        project_code: str = "",
-        originator: str = "",
-        volume_system: str = "",
-        level: str = "",
-        type: str = "",
-        role: str = "",
-        number: str = "",
-        suitability_code: str = "S0",
-        revision_code: str = "P01.01",
-        cde_state: str = "WIP",
+        organization_id: int | None = None,
         classification_standard: str | None = None,
+        **details: str,
     ):
         """Store a new project and return its row.
 
-        Raises:
-            ValueError: if the name is blank or the analysis type is unknown.
+        ``details`` are the text columns in ``_DETAIL_DEFAULTS``.
         """
-        name = name.strip()
-        short_name = short_name.strip()
-        client_name = client_name.strip()
-        country = country.strip()
-        project_code = project_code.strip().upper()
-        analysis_type = normalize_analysis_type(analysis_type.strip())
-        if not name:
-            raise ValueError("Project name is required")
-        if analysis_type not in ANALYSIS_TYPES:
-            raise ValueError(
-                f"analysis_type must be one of {ANALYSIS_TYPES!r}, got {analysis_type!r}"
-            )
-
-        now = now_iso_utc()
-        row = {
-            "name": name,
-            "short_name": short_name,
-            "description": description.strip(),
-            "status": status,
-            "country": country,
-            "analysis_type": analysis_type,
-            "ifc_file_path": ifc_file_path,
-            "ifc_md5_hash": ifc_md5_hash,
-            "created_at": now,
-            "updated_at": now,
-            "project_code": project_code,
-            "originator": originator,
-            "volume_system": volume_system,
-            "level": level,
-            "type": type,
-            "role": role,
-            "number": number,
-            "suitability_code": suitability_code or "S0",
-            "revision_code": revision_code or "P01.01",
-            "cde_state": cde_state or "WIP",
+        label = name.strip()
+        if not label:
+            raise ValueError("A project needs a name.")
+        stamp = now_iso_utc()
+        row = _DETAIL_DEFAULTS | _tidy(details)
+        row |= {"name": label, "analysis_type": _domain(analysis_type), "created_at": stamp, "updated_at": stamp}
+        extras = {
+            "organization_id": organization_id,
+            "classification_standard": classification_standard or None,
+            "client_name": row.pop("client_name") or None,
         }
-        if organization_id is not None:
-            row["organization_id"] = organization_id
-        optional = {"classification_standard": classification_standard, "client_name": client_name}
-        row |= {column: value for column, value in optional.items() if value}
+        row |= {column: value for column, value in extras.items() if value is not None}
 
         project = self._projects.insert(row)
         invalidate_cache("bimguard:projects:list")
-        if project and project.get("id"):
-            pid = project.get("id")
-            invalidate_cache(f"bimguard:projects:item:project_id={pid}")
-            invalidate_cache(f"bimguard:projects:docs:project_id={pid}")
-            invalidate_cache(f"bimguard:projects:inputs:project_id={pid}")
-        logger.info(
-            "Project created project_id=%s status=%s country=%s analysis_type=%s has_ifc=%s",
-            project.get("id"),
-            status,
-            country,
-            analysis_type,
-            bool(ifc_file_path),
-        )
+        logger.info("Created project %s (%s)", project.get("id"), row["status"])
         return project
 
     def update_project(
         self,
         project_id: int,
         name: str,
-        short_name: str | None = None,
+        *,
         description: str = "",
         status: str = "Draft",
         country: str = "",
         analysis_type: str = "",
-        project_code: str | None = None,
-        originator: str | None = None,
-        volume_system: str | None = None,
-        level: str | None = None,
-        type: str | None = None,
-        role: str | None = None,
-        number: str | None = None,
-        suitability_code: str | None = None,
-        revision_code: str | None = None,
-        cde_state: str | None = None,
         classification_standard: str | None = None,
+        **details: str | None,
     ):
-        """Update editable fields for an existing project."""
-        updates: dict = {
+        """Update an existing project. Details left out, or given as None, keep their value."""
+        updates = _tidy(details) | {
             "name": name.strip(),
             "description": description.strip(),
             "status": status,
-            "updated_at": now_iso_utc(),
         }
-        if short_name is not None:
-            updates["short_name"] = short_name.strip()
         if country:
             updates["country"] = country.strip()
         if analysis_type:
-            updates["analysis_type"] = normalize_analysis_type(analysis_type.strip())
-        if project_code is not None:
-            updates["project_code"] = project_code.strip().upper()
-        if originator is not None:
-            updates["originator"] = originator.strip()
-        if volume_system is not None:
-            updates["volume_system"] = volume_system.strip()
-        if level is not None:
-            updates["level"] = level.strip()
-        if type is not None:
-            updates["type"] = type.strip()
-        if role is not None:
-            updates["role"] = role.strip()
-        if number is not None:
-            updates["number"] = number.strip()
-        if suitability_code is not None:
-            updates["suitability_code"] = suitability_code.strip() or "S0"
-        if revision_code is not None:
-            updates["revision_code"] = revision_code.strip() or "P01.01"
-        if cde_state is not None:
-            updates["cde_state"] = cde_state.strip() or "WIP"
+            updates["analysis_type"] = _domain(analysis_type)
         if classification_standard is not None:
             updates["classification_standard"] = classification_standard.strip() or None
-        if analysis_type:
-            analysis_type = normalize_analysis_type(analysis_type.strip())
-            if analysis_type not in ANALYSIS_TYPES:
-                raise ValueError(
-                    f"analysis_type must be one of {ANALYSIS_TYPES!r}, got {analysis_type!r}"
-                )
-            updates["analysis_type"] = analysis_type
-
-        self._projects.update(
-            updates=updates,
-            pk_values=project_id,
-        )
-        invalidate_cache(f"bimguard:projects:item:project_id={project_id}")
-        invalidate_cache("bimguard:projects:list")
-        logger.info("Project updated project_id=%d status=%s", project_id, status)
+        self.save_fields(project_id, **updates)
         return self.get_project(project_id)
 
-    def attach_ifc(self, project_id: int, storage_ref: str) -> None:
-        """Point a project at an IFC object already in storage.
-
-        Used by the upload route, where ``FileUploadService`` has
-        already stored the bytes and recorded their SHA-256 in
-        ``uploaded_files``. Only the reference is written here: ``projects``
-        has no SHA-256 column, and putting one into ``ifc_md5_hash`` would make
-        the schema describe the wrong algorithm.
-
-        Args:
-            project_id: Project to update.
-            storage_ref: Reference returned by ``ObjectStorage.save_upload``.
-        """
-        self._projects.update(
-            updates={"ifc_file_path": storage_ref, "updated_at": now_iso_utc()},
-            pk_values=project_id,
-        )
-        invalidate_cache(f"bimguard:projects:item:project_id={project_id}")
-        invalidate_cache("bimguard:projects:list")
-        logger.info("Project IFC attached project_id=%d ref=%s", project_id, storage_ref)
+    def save_fields(self, project_id: int, **fields) -> None:
+        """Write the given columns of one project and forget its cached copies."""
+        self._projects.update(updates=fields | {"updated_at": now_iso_utc()}, pk_values=project_id)
+        for stale in (f"item:project_id={project_id}", "list"):
+            invalidate_cache(f"bimguard:projects:{stale}")
 
     def delete_project(self, project_id: int):
         """Delete a project row by primary key.
@@ -406,12 +317,7 @@ class ProjectsService:
         if country is not None and country.strip():
             updates["country"] = country.strip()
         if analysis_type is not None and analysis_type.strip():
-            norm_analysis = normalize_analysis_type(analysis_type.strip())
-            if norm_analysis not in ANALYSIS_TYPES:
-                raise ValueError(
-                    f"analysis_type must be one of {ANALYSIS_TYPES!r}, got {norm_analysis!r}"
-                )
-            updates["analysis_type"] = norm_analysis
+            updates["analysis_type"] = _domain(analysis_type)
 
         if len(updates) <= 1:
             return []
@@ -465,5 +371,3 @@ class ProjectsService:
         local_path = self._storage.materialize_local_path(ifc_file_path)
         logger.debug("Resolved project IFC project_id=%d available=%s", project_id, local_path is not None)
         return local_path
-
-

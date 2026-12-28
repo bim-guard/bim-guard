@@ -1,14 +1,7 @@
-"""Placeholder for progress reporting. See spec 07.
-
-Engines may call these functions at any time. Nothing is recorded yet.
-"""
-
 from contextlib import nullcontext
 from typing import Any
 
 GRAPH_ENGINE = "GRAPH-001"
-DIGITAL_INSPECTOR_ENGINE = "DIGITAL-INSPECTOR"
-INSPECTOR_RUN_KEY = "inspector"
 
 
 def tracking(project_id: int, **options: Any) -> nullcontext:

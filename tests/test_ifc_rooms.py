@@ -54,6 +54,7 @@ from ifcopenshell.api import run  # noqa: E402
 from ifcopenshell.guid import new as new_guid  # noqa: E402
 
 from app.modules.comparator import ComplianceComparator  # noqa: E402
+from tests.ifc_factory import Building  # noqa: E402
 
 BOX = {"min_y": 0.0, "max_y": 4000.0, "min_z": 0.0, "max_z": 2700.0}
 SPACE_BOXES = {
@@ -77,15 +78,9 @@ def _boundary(model, space, element) -> None:
 
 def _build_house() -> tuple[ifcopenshell.file, dict]:
     """Build the house; return the model and a name -> entity lookup."""
-    model = ifcopenshell.file(schema="IFC4")
-    project = run("root.create_entity", model, ifc_class="IfcProject", name="House")
-    run("unit.assign_unit", model)
-    site = run("root.create_entity", model, ifc_class="IfcSite", name="Site")
-    building = run("root.create_entity", model, ifc_class="IfcBuilding", name="Building")
-    storey = run("root.create_entity", model, ifc_class="IfcBuildingStorey", name="L01")
-    run("aggregate.assign_object", model, products=[site], relating_object=project)
-    run("aggregate.assign_object", model, products=[building], relating_object=site)
-    run("aggregate.assign_object", model, products=[storey], relating_object=building)
+    site = Building("House")
+    model, storey = site.model, site.storey
+    storey.Name = "L01"
 
     named: dict = {}
 
@@ -724,15 +719,9 @@ def _build_typo_house() -> ifcopenshell.file:
     Two rooms are both called "BADROOM 1" (a repeated flat), one "BADROOM 2",
     one is the perfectly ordinary but unlisted "WAITING", one a plain "Kitchen".
     """
-    model = ifcopenshell.file(schema="IFC4")
-    project = run("root.create_entity", model, ifc_class="IfcProject", name="Typos")
-    run("unit.assign_unit", model)
-    site = run("root.create_entity", model, ifc_class="IfcSite", name="Site")
-    building = run("root.create_entity", model, ifc_class="IfcBuilding", name="Building")
-    storey = run("root.create_entity", model, ifc_class="IfcBuildingStorey", name="L01")
-    run("aggregate.assign_object", model, products=[site], relating_object=project)
-    run("aggregate.assign_object", model, products=[building], relating_object=site)
-    run("aggregate.assign_object", model, products=[storey], relating_object=building)
+    site = Building("Typos")
+    model, storey = site.model, site.storey
+    storey.Name = "L01"
 
     def space(long_name: str):
         entity = run("root.create_entity", model, ifc_class="IfcSpace", name=long_name)

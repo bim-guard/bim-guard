@@ -1,19 +1,3 @@
-"""Injects stable per-element ids into DocLang XML, paired with their bounding boxes.
-
-Replaces positional (order-based) matching between the frontend's XML parse and
-the backend's Docling-provenance bbox list with an explicit id embedded directly
-in the DocLang XML at generation time. The id lives in the schema's documented
-`<custom>` extension point (see doclang.xsd's `element_head` group) as an
-attribute on a leaf child -- never as text content -- so it can never leak into
-`itertext()`/`textContent`-based text extraction (`DocLangChunker.chunk()` on the
-backend, `parseDoclangDocument()` on the frontend) the way a text node would.
-
-    <text>
-      <custom><bg_element_id value="elem-3"/></custom>
-      Actual paragraph text stays untouched.
-    </text>
-"""
-
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET

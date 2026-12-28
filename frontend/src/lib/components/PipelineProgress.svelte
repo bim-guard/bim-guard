@@ -212,7 +212,7 @@
                   >{code}</span
                 >
                 <span class="text-xs font-semibold text-fg-secondary"
-                  >{engine.engine_name || engine.label || code}</span
+                  >{engine.label ?? code}</span
                 >
               </div>
               <span

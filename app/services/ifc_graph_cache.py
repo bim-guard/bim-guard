@@ -1,35 +1,3 @@
-"""Per-process cache of IFC graph artifacts for the read-only graph endpoints.
-
-WHY THIS EXISTS
-
-    ``/api/graph/{project_id}/status``, ``/spatial-tree``,
-    ``/element/{guid}/relationships``, ``/code-to-ifc-trace`` and
-    ``/model-health`` each used to ``ifcopenshell.open`` the primary model,
-    rebuild the NetworkX relationship graph (a ``get_psets`` call per
-    product), and -- for some -- rebuild spatial adjacency and centrality, on
-    *every* request. Those are seconds of CPU per call on a large model, all
-    to derive data that only changes when the file does. The viewer calls the
-    relationships endpoint once per clicked element, so the same model was
-    re-parsed over and over.
-
-HOW IT STAYS CORRECT
-
-    Entries are keyed on ``(resolved path, size, mtime_ns)``: replacing or
-    re-uploading a model changes the key, so a stale artifact can never be
-    served -- it simply misses and is rebuilt. Each artifact is computed
-    lazily, once per model, under that model's lock (so concurrent first
-    requests do the work once and ifcopenshell is never driven from two
-    threads at once).
-
-    Cached artifacts are shared between requests: callers must treat them as
-    read-only. The NetworkX graph and the rdflib BOT graph hold only plain
-    data (GUID strings, dicts), not ifcopenshell entities.
-
-    The cache is per process and small (``_MAX_MODELS``) because each entry
-    keeps the opened model in memory; with several uvicorn workers each holds
-    its own copy, which is acceptable for a handful of recently viewed models.
-"""
-
 from __future__ import annotations
 
 import threading

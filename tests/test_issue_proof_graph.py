@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from app.modules.comparator.issue_schema import RiskBand, build_issue_proof_graph, make_issue
+from app.modules.comparator.issue_schema import Issue, RiskBand, build_issue_proof_graph
 from app.modules.contracts import IssueProofGraphContract
 
 
 def test_build_issue_proof_graph_from_dataclass():
-    issue = make_issue(
+    issue = Issue(
         id="BGR-0042",
         element_id="3Kf7q8XzR1pP2mN4gV8xQ",
         rule_id="ARCH-EGRESS-001.03",

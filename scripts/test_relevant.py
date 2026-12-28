@@ -1,17 +1,3 @@
-"""Test runner that automatically discovers and executes tests relevant to local git changes.
-
-Inspects git status (unstaged, staged, untracked) and maps modified source
-files (e.g. ``app/services/document_orchestrator_service.py`` or
-``app/api/documents.py``) or directly modified test files to their
-corresponding pytest targets.
-
-Usage:
-    uv run python scripts/test_relevant.py
-    uv run python scripts/test_relevant.py -v
-    uv run python scripts/test_relevant.py --dry-run
-    uv run python scripts/test_relevant.py --all-changed  # includes diff against main
-"""
-
 from __future__ import annotations
 
 import argparse

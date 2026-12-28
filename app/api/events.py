@@ -163,12 +163,6 @@ def get_workflow_snapshot(
     response: Response,
     project: Annotated[dict, Depends(get_authorized_project_for_sse)],
 ):
-    """Return every engine's current stage and metrics as JSON.
-
-    Merged across run keys, so a graph run -- which tracks under its own key
-    so it cannot reset the default analysis run -- is reported here rather
-    than reading as an engine that never started.
-    """
     response.headers["Cache-Control"] = "no-store"
     if project_id <= 0:
         return JSONResponse(
@@ -187,15 +181,6 @@ async def sse_pipeline_events(
     project: Annotated[dict, Depends(get_authorized_project_for_sse)],
     max_events: int | None = None,
 ) -> StreamingResponse:
-    """Stream real-time compliance pipeline progress and metrics via Server-Sent Events.
-
-    Clients receive:
-    - ``event: status``: Full snapshot of all engine stages and progress percentages,
-      with a top-level ``status`` (``idle`` / ``running`` / ``complete`` / ``failed``)
-      that reaches ``complete`` once every engine of the run has finished.
-    - ``event: pipeline_event``: Individual stage transition, metric increment, or completion.
-    - ``: keep-alive ping``: Periodic heartbeat every 15s to keep connections alive.
-    """
     if project_id <= 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

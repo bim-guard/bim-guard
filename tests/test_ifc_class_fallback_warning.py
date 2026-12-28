@@ -11,36 +11,23 @@ the BCF export read.
 
 from __future__ import annotations
 
-import pytest
 from bimguard_core.ifc_reader import IFCReader
 
 from app.modules.comparator import ComplianceComparator
 from app.modules.reporter import ComplianceReporter
 
-ifcopenshell = pytest.importorskip("ifcopenshell")
+from tests.ifc_factory import Building, api
 
 
 def _new_model():
-    from ifcopenshell.api import run
-
-    model = ifcopenshell.file(schema="IFC4")
-    run("root.create_entity", model, ifc_class="IfcProject", name="P")
-    run("unit.assign_unit", model, length={"is_metric": True, "raw": "MILLIMETERS"})
-    site = run("root.create_entity", model, ifc_class="IfcSite", name="Site")
-    building = run("root.create_entity", model, ifc_class="IfcBuilding", name="B")
-    storey = run("root.create_entity", model, ifc_class="IfcBuildingStorey", name="L1")
-    run("aggregate.assign_object", model, products=[site], relating_object=model.by_type("IfcProject")[0])
-    run("aggregate.assign_object", model, products=[building], relating_object=site)
-    run("aggregate.assign_object", model, products=[storey], relating_object=building)
-    return model, storey
+    site = Building()
+    return site.model, site.storey
 
 
 def _add(model, storey, ifc_class: str, name: str):
-    from ifcopenshell.api import run
-
-    element = run("root.create_entity", model, ifc_class=ifc_class, name=name)
-    run("spatial.assign_container", model, products=[element], relating_structure=storey)
-    return element
+    added = api("root.create_entity", model, ifc_class=ifc_class, name=name)
+    api("spatial.assign_container", model, relating_structure=storey, products=[added])
+    return added
 
 
 def _elements_by_name(tmp_path, model, target: str) -> dict[str, dict]:

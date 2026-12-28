@@ -19,6 +19,7 @@ one flows through the normal actual-is-None path below as MISSING_DATA/
 PARTIAL rather than an asserted FAIL.
 """
 
+import operator as op
 import re
 from typing import Any
 
@@ -34,6 +35,16 @@ from app.modules.property_confidence import classify_property_confidence
 # Case-insensitive string forms a rule's check_value might use for a boolean
 # IFC property (IsExternal, SelfClosing, SmokeStop, HandicapAccessible, …).
 _BOOL_ALIASES = {"true": True, "false": False, "yes": True, "no": False}
+
+#: Numeric operators: the test, and how a failure reads ("0.7 m < required 0.8 m").
+_ORDERINGS = {
+    ">=": (op.ge, "< required"),
+    "<=": (op.le, "> maximum"),
+    ">": (op.gt, "<= required"),
+    "<": (op.lt, ">= maximum"),
+    "==": (op.eq, "!="),
+    "!=": (op.ne, "equals excluded value"),
+}
 
 #: IFC's enumeration placeholder for "the model does not say". It is a
 #: value the exporter wrote, so it reads as present, but it states nothing.
@@ -196,11 +207,9 @@ class ComplianceComparator:
         if not elements:
             return self._result(item, "NO_ELEMENTS", 0, 0, 0, 0, [], [], [])
 
-        scope = item.get("applies_when") or {}
-
-        not_applicable_count = 0
+        outside = 0
+        open_questions: set[str] = set()
         pass_count = fail_count = missing_count = 0
-        undetermined_notes: list[str] = []
         failures: list[dict] = []
         missing_elements: list[dict] = []
         all_elements: list[dict] = []
@@ -212,16 +221,12 @@ class ComplianceComparator:
 
         for el in elements:
             actual = el.get("actual_value")
-            scope_notes: list[str] = []
-            if scope:
-                in_scope, scope_notes = self._in_room_scope(scope, el)
-                if not in_scope:
-                    not_applicable_count += 1
-                    all_elements.append(
-                        self._entry(el, actual, "NOT_APPLICABLE", "outside rule scope", [])
-                    )
-                    continue
-                undetermined_notes += scope_notes
+            covered, scope_notes = self._in_room_scope(item.get("applies_when") or {}, el)
+            if not covered:
+                outside += 1
+                all_elements.append(self._entry(el, actual, "NOT_APPLICABLE", "outside rule scope", []))
+                continue
+            open_questions.update(scope_notes)
 
             outcome_tag, actual, reason = self._evaluate_element(
                 el,
@@ -247,9 +252,7 @@ class ComplianceComparator:
 
             all_elements.append(self._entry(el, actual, outcome_tag, reason, scope_notes))
 
-        status = self._rollup_rule_status(
-            fail_count, missing_count, pass_count, not_applicable_count
-        )
+        status = self._rollup_rule_status(fail_count, missing_count, pass_count, outside)
         result = self._result(
             item,
             status,
@@ -261,17 +264,14 @@ class ComplianceComparator:
             missing_elements,
             all_elements,
         )
-        result["not_applicable_count"] = not_applicable_count
-        result["undetermined_predicates"] = sorted(set(undetermined_notes))
-        return result
+        return result | {
+            "not_applicable_count": outside,
+            "undetermined_predicates": sorted(open_questions),
+        }
 
     # ── Room scope ────────────────────────────────────────────────────────────
 
     def _in_room_scope(self, scope: dict, el: dict) -> tuple[bool, list[str]]:
-        """Whether a rule covers this element, with a note for anything undecided.
-
-        Placeholder: only room conditions are supported. See specs 02 and 04.
-        """
         notes = []
         for key, wanted in scope.items():
             if key not in ROOM_SCOPE_KEYS:
@@ -302,8 +302,8 @@ class ComplianceComparator:
         not NO_MATCH -- an untyped room must never silently take an element out
         of scope, nor silently keep it out of a ``none_of``.
         """
-        wanted = expected if isinstance(expected, list) else [expected]
-        wanted_cf = {str(w).strip().casefold() for w in wanted if str(w).strip()}
+        listed = expected if isinstance(expected, list) else (expected,)
+        wanted_cf = {text for text in (str(entry).strip().casefold() for entry in listed) if text}
         reason = el.get("room_link_note") or "connected rooms not resolved on element"
         if not wanted_cf:
             return UNDETERMINED, f"{key} names no room"
@@ -312,11 +312,8 @@ class ComplianceComparator:
             names = el.get("connected_rooms")
             if names is None:
                 return UNDETERMINED, f"{key}: {reason}"
-            for name in names:
-                text = str(name).strip().casefold()
-                if text in wanted_cf or any(w in text for w in wanted_cf):
-                    return MATCH, ""
-            return NO_MATCH, ""
+            spoken = " | ".join(str(name).casefold() for name in names)
+            return (MATCH if any(entry in spoken for entry in wanted_cf) else NO_MATCH), ""
 
         types = el.get("connected_room_types")
         if types is None:
@@ -502,27 +499,13 @@ class ComplianceComparator:
 
         u = f" {unit}" if unit else ""
         try:
-            if operator == ">=":
-                ok, reason = check_val is not None and a >= check_val, \
-                             f"{a}{u} < required {check_val}{u}"
-            elif operator == "<=":
-                ok, reason = check_val is not None and a <= check_val, \
-                             f"{a}{u} > maximum {check_val}{u}"
-            elif operator == ">":
-                ok, reason = check_val is not None and a > check_val, \
-                             f"{a}{u} <= required {check_val}{u}"
-            elif operator == "<":
-                ok, reason = check_val is not None and a < check_val, \
-                             f"{a}{u} >= maximum {check_val}{u}"
-            elif operator == "==":
-                ok, reason = check_val is not None and a == check_val, \
-                             f"{a}{u} != {check_val}{u}"
-            elif operator == "!=":
-                ok, reason = check_val is not None and a != check_val, \
-                             f"{a}{u} equals excluded value {check_val}{u}"
+            if operator in _ORDERINGS:
+                holds, wording = _ORDERINGS[operator]
+                ok = check_val is not None and holds(a, check_val)
+                reason = f"{a}{u} {wording} {check_val}{u}"
             elif operator == "between":
                 ok = val_min is not None and val_max is not None and val_min <= a <= val_max
-                reason = f"{a}{u} outside [{val_min}{u} - {val_max}{u}]"
+                reason = f"{a}{u} is not between {val_min}{u} and {val_max}{u}"
             else:
                 ok, reason = True, ""
         except TypeError:

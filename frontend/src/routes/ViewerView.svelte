@@ -25,35 +25,24 @@
   let selectedElementGuid: string | null = $state(untrack(() => initialElementGuid));
   let selectedBcfArtifactId: number | null = $state(untrack(() => initialBcfArtifactId));
 
-  /** Filled by IfcViewer when a deep-linked element could not be highlighted. */
-  let elementNotFound: string | null = $state(null);
-
   let ifcFiles: Model[] = $state([]);
   let selectedFileId: number | null = $state(null);
-  let filesProjectId: number | null = null;
-  // Wait for the list, so the wrong model is never loaded first.
-  let filesReady = $state(false);
+  /** The project whose models are listed. The viewer waits for it, so it never opens the wrong model. */
+  let listedProjectId: number | null = $state(null);
 
   let selectedFile = $derived(ifcFiles.find((f) => f.id === selectedFileId) ?? ifcFiles[0] ?? null);
 
-  async function loadIfcFiles(projectId: number) {
-    if (filesProjectId === projectId) return;
-    filesProjectId = projectId;
-    ifcFiles = [];
-    selectedFileId = null;
-    filesReady = false;
-    try {
-      ifcFiles = await modelsApi.list(projectId);
-      const preferred =
-        initialFileId !== null ? ifcFiles.find((f) => f.id === initialFileId) : undefined;
-      selectedFileId = preferred?.id ?? ifcFiles.find((f) => f.is_primary)?.id ?? ifcFiles[0]?.id ?? null;
-    } catch (err) {
-      console.error("Failed to load project IFC files:", err);
-      ifcFiles = [];
-      selectedFileId = null;
-    } finally {
-      filesReady = true;
-    }
+  async function listModels(projectId: number) {
+    const models = await modelsApi.list(projectId).catch((reason): Model[] => {
+      console.error(`Could not list the models of project ${projectId}`, reason);
+      return [];
+    });
+    if (projectId !== selectedProjectId) return; // another project was picked meanwhile
+    const opening =
+      models.find((m) => m.id === initialFileId) ?? models.find((m) => m.is_primary) ?? models[0];
+    ifcFiles = models;
+    selectedFileId = opening?.id ?? null;
+    listedProjectId = projectId;
   }
 
   // Reflects the user's model pick in the URL (?file_id=...) so a deep link
@@ -90,13 +79,9 @@
   });
 
   $effect(() => {
-    if (selectedProjectId) {
-      loadIfcFiles(selectedProjectId);
-    } else {
-      ifcFiles = [];
-      selectedFileId = null;
-      filesReady = true;
-    }
+    listedProjectId = null;
+    ifcFiles = [];
+    if (selectedProjectId) void listModels(selectedProjectId);
   });
 
   $effect(() => {
@@ -137,17 +122,6 @@
     </div>
   {/if}
 
-  {#if elementNotFound}
-    <div
-      class="flex items-center justify-between rounded-xl border border-warning-border bg-warning-bg p-3 text-xs text-warning"
-    >
-      <div class="flex items-center gap-2">
-        <ScanEye class="h-4 w-4 shrink-0 text-warning" />
-        <span>{elementNotFound}</span>
-      </div>
-    </div>
-  {/if}
-
   {#if !selectedProjectId && projects.length > 0}
     <div
       class="flex items-center justify-between rounded-xl border border-border-default bg-surface-card p-4 text-xs text-fg-muted"
@@ -168,13 +142,12 @@
   {/if}
 
   <IfcViewer
-    projectId={filesReady ? selectedProjectId : null}
+    projectId={listedProjectId}
     fileId={selectedFile?.id ?? null}
     fileName={selectedFile?.file_name ?? ""}
     elementGuid={selectedElementGuid}
     bcfArtifactId={selectedBcfArtifactId}
     {ifcFiles}
     onSelectFile={selectFile}
-    bind:notFoundMessage={elementNotFound}
   />
 </div>

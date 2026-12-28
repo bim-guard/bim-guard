@@ -1,6 +1,9 @@
 """Environment loading contracts."""
 
+import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import app.environment as environment
@@ -53,19 +56,15 @@ def test_load_env_file_returns_none_for_missing_file(tmp_path):
     assert environment.load_env_file(Path(tmp_path / "missing.env")) is None
 
 
-def test_module_config_reads_environment_without_database(run_probe):
-    result = run_probe(
-        _MODULE_CONFIG_PROBE,
-        {
-            "SUPABASE_URL": "",
-            "SUPABASE_SERVICE_ROLE_KEY": "",
-            "SUPABASE_KEY": "",
-            "BIM_GUARD_LLM_MODEL": "openai/test-model",
-            "OPENAI_MODEL": "test-openai-model",
-        },
+def test_module_config_reads_environment_without_database():
+    """The settings are read at import, so this needs an interpreter of its own."""
+    chosen = {"BIM_GUARD_LLM_MODEL": "openai/test-model", "OPENAI_MODEL": "test-openai-model"}
+    offline = {name: value for name, value in os.environ.items() if not name.startswith("SUPABASE_")}
+    printed = subprocess.check_output(
+        [sys.executable, "-c", _MODULE_CONFIG_PROBE], env=offline | chosen, text=True, timeout=120
     )
 
-    assert result == {
+    assert json.loads(printed.splitlines()[-1]) == {
         "model": "openai/test-model",
         "openai_model": "test-openai-model",
     }

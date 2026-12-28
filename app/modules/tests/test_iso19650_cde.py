@@ -1,5 +1,3 @@
-"""Unit and integration tests for ISO 19650 compliance and the CDE state machine workflow."""
-
 from app.modules.comparator.ids_verification import run_ids_loin_verification
 from app.modules.contracts import CDEState
 from app.modules.document_parsing.iso_validator import ISO19650Validator
@@ -55,42 +53,6 @@ def test_cde_state_machine_wip_to_shared_success():
     )
     assert res.allowed is True
     assert res.target_state == CDEState.SHARED
-
-
-def test_cde_state_machine_wip_to_shared_warns_on_invalid_naming():
-    res = CDEStateMachine.evaluate_transition(
-        current_state="WIP",
-        target_state="SHARED",
-        filename="invalid_name.ifc",
-        critical_issues_count=0,
-        ids_check_passed=True,
-    )
-    assert res.allowed is True
-    assert len(res.warnings) == 1
-    assert "container naming not followed" in res.warnings[0]
-
-
-def test_cde_state_machine_compliant_naming_has_no_warning():
-    res = CDEStateMachine.evaluate_transition(
-        current_state="WIP",
-        target_state="SHARED",
-        filename="PRJ1-BIMG-01-00-M3-A-0001.ifc",
-    )
-    assert res.allowed is True
-    assert res.warnings == ()
-
-
-def test_cde_state_machine_naming_warning_survives_a_real_block():
-    """A non-compliant name is still reported when something else blocks the transition."""
-    res = CDEStateMachine.evaluate_transition(
-        current_state="WIP",
-        target_state="SHARED",
-        filename="west_riverside_hospital_arc_ifc4.ifc",
-        critical_issues_count=2,
-    )
-    assert res.allowed is False
-    assert "critical compliance issues" in res.reason
-    assert res.warnings
 
 
 def test_cde_state_machine_wip_to_shared_blocked_on_critical_issues():

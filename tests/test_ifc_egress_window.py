@@ -25,7 +25,7 @@ from bimguard_core.ifc_reader.ifc_spatial import (
     compute_egress_clear_opening,
 )
 
-ifcopenshell = pytest.importorskip("ifcopenshell")
+from tests.ifc_factory import Building
 
 
 # ── Pure layer ────────────────────────────────────────────────────────────────
@@ -135,36 +135,15 @@ def _build_space_and_window(
     storey_elevation_mm: float = 0.0,
     storey_placement_z_mm: float | None = None,
 ):
-    from ifcopenshell.api import run
-
-    model = ifcopenshell.file(schema="IFC4")
-    _KEEP_MODELS_ALIVE.append(model)
-    run("root.create_entity", model, ifc_class="IfcProject", name="P")
-    run("unit.assign_unit", model, length={"is_metric": True, "raw": "MILLIMETERS"})
-    site = run("root.create_entity", model, ifc_class="IfcSite", name="Site")
-    building = run("root.create_entity", model, ifc_class="IfcBuilding", name="B")
-    storey = run("root.create_entity", model, ifc_class="IfcBuildingStorey", name="L1")
-    storey.Elevation = storey_elevation_mm
+    site = Building()
+    _KEEP_MODELS_ALIVE.append(site.model)
+    site.storey.Elevation = storey_elevation_mm
     if storey_placement_z_mm is not None:
-        import numpy as np
-
-        matrix = np.eye(4)
-        matrix[2][3] = storey_placement_z_mm
-        run("geometry.edit_object_placement", model, product=storey, matrix=matrix, is_si=False)
-    run("aggregate.assign_object", model, products=[site], relating_object=model.by_type("IfcProject")[0])
-    run("aggregate.assign_object", model, products=[building], relating_object=site)
-    run("aggregate.assign_object", model, products=[storey], relating_object=building)
-
-    space = run("root.create_entity", model, ifc_class="IfcSpace", name=space_name)
-    run("aggregate.assign_object", model, products=[space], relating_object=storey)
-
-    window = run("root.create_entity", model, ifc_class="IfcWindow", name="W1")
-    run("spatial.assign_container", model, products=[window], relating_structure=storey)
+        site.place(site.storey, up=storey_placement_z_mm)
+    window = site.element("IfcWindow", "W1")
     if operation_type is not None:
-        pset = run("pset.add_pset", model, product=window, name="Pset_WindowPanelProperties")
-        run("pset.edit_pset", model, pset=pset, properties={"OperationType": operation_type})
-
-    return space, window
+        site.describe(window, "Pset_WindowPanelProperties", {"OperationType": operation_type})
+    return site.room(space_name), window
 
 
 def _adjacency_for(space, window):

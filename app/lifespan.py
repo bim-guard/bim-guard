@@ -53,18 +53,14 @@ def _backfill_code_metadata(svc) -> None:
 
 
 def _seed_library() -> None:
-    """Populate the rule library with engine rulesets and building-code rulesets."""
     try:
         from app.bootstrap import get_container
-        from app.services.ruleset_seeder import (
-            seed_default_code_rulesets,
-            seed_engine_rulesets,
-        )
+        from app.services import ruleset_seeder
 
         svc = get_container().rules_service
         _backfill_code_metadata(svc)
-        seed_engine_rulesets(svc)
-        seed_default_code_rulesets(svc)
+        ruleset_seeder.seed_engine_rulesets(svc)
+        ruleset_seeder.seed_default_code_rulesets(svc)
     except Exception:
         logger.warning("Rule library seeding failed; continuing startup", exc_info=True)
 

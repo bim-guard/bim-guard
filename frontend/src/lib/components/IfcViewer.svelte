@@ -26,8 +26,6 @@
     ifcFiles?: Model[];
     /** Called with the id the user picked from the ribbon's model switcher. */
     onSelectFile?: (id: number) => void;
-    /** A message for the page to show when a linked element cannot be highlighted. */
-    notFoundMessage?: string | null;
   }
 
   let {
@@ -38,7 +36,6 @@
     fileName = "",
     ifcFiles = [],
     onSelectFile,
-    notFoundMessage = $bindable(null),
   }: Props = $props();
 
   let viewportHost: HTMLDivElement = $state();
@@ -82,6 +79,8 @@
   let loading = $state(false);
   let loadingMessage = $state("Initializing OpenBIM 3D Viewport...");
   let error: string | null = $state(null);
+  /** Something the reader should know that is not an error. */
+  let notice: string | null = $state(null);
   let errorLog: ErrorLogEntry[] = $state([]);
   let errorLogCopied = $state(false);
   let loadedProjectId: number | null = $state(null);
@@ -104,21 +103,12 @@
       const mod = await import(/* @vite-ignore */ viewerModuleUrl);
 
       // The viewer takes its host element, with the panels attached as properties.
-      const mounts = Object.assign(viewportHost, {
-        viewport: viewportHost,
-        details: detailsHost,
-        drawings: null,
-      });
-
-      viewerAPI = await mod.initViewer(mounts);
-      if (!viewerAPI) {
-        throw new Error("The 3D viewer could not start. Reload the page to try again.");
-      }
+      const engine = await mod.initViewer(
+        Object.assign(viewportHost, { viewport: viewportHost, details: detailsHost, drawings: null }),
+      );
+      if (!engine) throw new Error("The 3D viewer could not start. Reload the page to try again.");
       isInitialized = true;
-
-      if (projectId) {
-        await loadProjectModel(projectId, fileId);
-      }
+      viewerAPI = engine; // the effect below now opens the project's model
     } catch (err: any) {
       console.error("Failed to initialize 3D viewer:", err);
       error = err?.message || "Failed to initialize 3D viewer engine";
@@ -165,15 +155,15 @@
         } catch (bcfErr: any) {
           console.warn("[bimguard-3d] Failed to load BCF viewpoints:", bcfErr);
           if (elementGuid) {
-            notFoundMessage = FOCUS_UNAVAILABLE;
+            notice = FOCUS_UNAVAILABLE;
           } else {
-            notFoundMessage = `BCF viewpoints could not be loaded for artifact #${bcfArtifactId}. Showing 3D model without viewpoints.`;
+            notice = `BCF viewpoints could not be loaded for artifact #${bcfArtifactId}. Showing 3D model without viewpoints.`;
           }
         } finally {
           loadedBcfArtifactId = bcfArtifactId;
         }
       } else if (elementGuid) {
-        notFoundMessage = FOCUS_UNAVAILABLE;
+        notice = FOCUS_UNAVAILABLE;
       }
     } catch (err: any) {
       console.error("Failed to load project IFC:", err);
@@ -245,16 +235,16 @@
       viewerAPI.loadBcf(sources, elementGuid, authHeaders).catch((bcfErr: any) => {
         console.warn("[bimguard-3d] Failed to load BCF viewpoints overlay:", bcfErr);
         if (elementGuid) {
-          notFoundMessage = FOCUS_UNAVAILABLE;
+          notice = FOCUS_UNAVAILABLE;
         } else {
-          notFoundMessage = `BCF viewpoints could not be loaded for artifact #${targetBcfId}. Showing 3D model without viewpoints.`;
+          notice = `BCF viewpoints could not be loaded for artifact #${targetBcfId}. Showing 3D model without viewpoints.`;
         }
       });
     }
   });
 
   $effect(() => {
-    if (!elementGuid) notFoundMessage = null;
+    if (!elementGuid) notice = null;
   });
 
   $effect(() => {
@@ -276,6 +266,12 @@
       <Loader2 class="h-3.5 w-3.5 animate-spin text-accent" />
       <span class="font-medium">{loadingMessage}</span>
     </div>
+  {/if}
+
+  {#if notice}
+    <p role="status" class="shrink-0 border-b border-warning-border bg-warning-bg px-4 py-2 text-xs text-warning">
+      {notice}
+    </p>
   {/if}
 
   <!-- Error Alert Banner -->

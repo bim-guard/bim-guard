@@ -1,27 +1,3 @@
-"""Generate BIM Guard's crawlable public pages and ``sitemap.xml``.
-
-The Svelte app is a hash-routed SPA behind login, so search engines cannot index
-anything inside it. These pages are plain, server-rendered-equivalent HTML served
-at clean paths (``/features``, ``/docs`` ...) by ``serve_spa`` in ``app/main.py``,
-which resolves ``/<name>`` to ``<name>.html`` inside ``frontend/dist``.
-
-This script is the single source of truth for the pages and the sitemap. Edit the
-``PAGES`` data below and rerun it -- never hand-edit the generated HTML:
-
-    uv run python scripts/generate_public_pages.py          # write files
-    uv run python scripts/generate_public_pages.py --check  # exit 1 if stale
-
-Output goes to ``frontend/public/`` (copied into ``frontend/dist`` by Vite). The
-sitemap is also mirrored to ``static/`` because ``_resolve_public_html`` falls back
-to that folder when the frontend has not been built.
-
-Agent-facing outputs are generated from the same data: a ``<slug>.md`` twin per page
-(served for ``Accept: text/markdown``), ``llms.txt`` / ``llms-full.txt`` (llmstxt.org),
-and the user-facing manual under ``docs/manual`` mirrored to ``/docs/manual/*.md``.
-
-Copy must stay factual: describe only capabilities documented in README.md.
-"""
-
 from __future__ import annotations
 
 import argparse

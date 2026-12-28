@@ -12,26 +12,15 @@ from __future__ import annotations
 
 import pytest
 
-ifcopenshell = pytest.importorskip("ifcopenshell")
+from tests.ifc_factory import Building
 
 
 def _build_model(ifc_class: str, *, authored: dict | None = None):
-    from ifcopenshell.api import run
-
-    model = ifcopenshell.file(schema="IFC4")
-    run("root.create_entity", model, ifc_class="IfcProject", name="P")
-    run("unit.assign_unit", model, length={"is_metric": True, "raw": "MILLIMETERS"})
-    storey = run("root.create_entity", model, ifc_class="IfcBuildingStorey", name="L1")
-    run("aggregate.assign_object", model, products=[storey], relating_object=model.by_type("IfcProject")[0])
-
-    element = run("root.create_entity", model, ifc_class=ifc_class, name="E1")
-    element.OverallWidth = 1045.0
-    element.OverallHeight = 2100.0
-    run("spatial.assign_container", model, products=[element], relating_structure=storey)
+    site = Building()
+    element = site.element(ifc_class, "E1", OverallWidth=1045.0, OverallHeight=2100.0)
     if authored:
-        pset = run("pset.add_pset", model, product=element, name="Pset_BIMGuardOpening")
-        run("pset.edit_pset", model, pset=pset, properties=authored)
-    return model
+        site.describe(element, "Pset_BIMGuardOpening", authored)
+    return site.model
 
 
 def _element_result(tmp_path, model, ifc_class: str, property_name: str) -> dict:

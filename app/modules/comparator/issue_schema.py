@@ -1,8 +1,3 @@
-"""The one shape used for every compliance finding.
-
-Field names are fixed by the API and by stored reports. See spec 05.
-"""
-
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field, fields
@@ -52,8 +47,6 @@ class Issue:
         return cls(**values)
 
 
-#: Findings are created with keyword arguments only.
-make_issue = Issue
 
 
 def to_dict(issue: Issue) -> dict[str, Any]:
@@ -198,8 +191,3 @@ def build_issue_proof_graph(issue: Issue | dict[str, Any]) -> dict[str, Any]:
         "edges": edges,
         "explanation": explanation,
     }
-
-
-# ---------------------------------------------------------------------------
-# Smoke test
-# ---------------------------------------------------------------------------

@@ -6,40 +6,20 @@ tessellation, world coordinates and unit scaling are ifcopenshell's own.
 
 import pytest
 
-ifcopenshell = pytest.importorskip("ifcopenshell")
-pytest.importorskip("ifcopenshell.geom")
-pytest.importorskip("ifcopenshell.api")
 pytest.importorskip("scipy")
 
 from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor  # noqa: E402
 
+from tests.ifc_factory import Building, ifcopenshell  # noqa: E402
+
 
 def _model(boxes: list[tuple[float, float, float, float, float, float]]):
     """Return (file, walls): one IfcWall per (x, y, z, dx, dy, dz) box, in mm."""
-    f = ifcopenshell.api.run("project.create_file", version="IFC4")
-    ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcProject", name="MeshTest")
-    ifcopenshell.api.run("unit.assign_unit", f, length={"is_metric": True, "raw": "MILLIMETERS"})
-    ctx = ifcopenshell.api.run("context.add_context", f, context_type="Model")
-    body = ifcopenshell.api.run(
-        "context.add_context", f,
-        context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=ctx,
-    )
-    walls = []
-    for x, y, z, dx, dy, dz in boxes:
-        wall = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcWall")
-        ifcopenshell.api.run("geometry.edit_object_placement", f, product=wall)
-        pts = [(x, y), (x + dx, y), (x + dx, y + dy), (x, y + dy), (x, y)]
-        poly = f.createIfcPolyline([f.createIfcCartesianPoint(p) for p in pts])
-        solid = f.createIfcExtrudedAreaSolid(
-            f.createIfcArbitraryClosedProfileDef("AREA", None, poly),
-            f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0.0, 0.0, z))),
-            f.createIfcDirection((0.0, 0.0, 1.0)),
-            dz,
-        )
-        rep = f.createIfcShapeRepresentation(body, "Body", "SweptSolid", [solid])
-        ifcopenshell.api.run("geometry.assign_representation", f, product=wall, representation=rep)
-        walls.append(wall)
-    return f, walls
+    site = Building("Meshes")
+    walls = [site.element("IfcWall", f"Wall {number}") for number, _ in enumerate(boxes)]
+    for wall, box in zip(walls, boxes):
+        site.place(wall, site.block(box[:3], box[3:]))
+    return site.model, walls
 
 
 @pytest.mark.skip(reason="Waiting for spec 01")

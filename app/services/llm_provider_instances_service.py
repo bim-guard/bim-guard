@@ -1,17 +1,3 @@
-"""Service layer for managing an organization's configured LLM provider instances.
-
-Each row names one addressable LLM provider — which "kind" (a registered
-LLMProviderDriver — see app/modules/llm_providers) it is, and its
-credentials — scoped to one organization_id. This service owns persistence,
-per-org uniqueness, and per-org single-default enforcement only; it
-validates a `kind` by asking LLMProviderRegistry whether it's registered, and
-asks the matching driver whether an API key is required — it never
-hardcodes the set of valid kinds itself, so a new provider kind never
-requires editing this file (Open/Closed). Mirrors
-ParsingEngineInstancesService (app/services/parsing_engine_instances_service.py),
-the platform-wide equivalent for document parsing.
-"""
-
 from __future__ import annotations
 
 from datetime import datetime, timezone

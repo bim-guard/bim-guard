@@ -9,55 +9,17 @@ tests/test_arch_engine_di.py, which only exercises them directly).
 
 from app.application.orchestrator import BIMGuard_App
 from app.services.cache import clear_cache
-from app.services.db_adapters import DatabaseAdapter
 from app.services.rules_service import RuleService
+from tests.fakes import MemoryTable
 
 
 def _noop_log_progress(*_args, **_kwargs) -> None:
     return None
 
 
-class _MockTableAdapter(DatabaseAdapter):
-    """Minimal in-memory adapter, mirroring tests/test_arch_engine_di.py's."""
-
-    def __init__(self, rows):
-        self._rows = [dict(r) for r in rows]
-
-    @property
-    def columns_dict(self):
-        return {"id": int, "reference": str}
-
-    @property
-    def rows(self):
-        return list(self._rows)
-
-    def get(self, pk_value):
-        for r in self._rows:
-            if r.get("id") == pk_value or r.get("reference") == pk_value:
-                return dict(r)
-        return None
-
-    def insert(self, payload):
-        row = dict(payload)
-        row.setdefault("id", len(self._rows) + 1)
-        self._rows.append(row)
-        return row
-
-    def update(self, *, updates, pk_values):
-        for r in self._rows:
-            if r.get("id") == pk_values:
-                r.update(updates)
-
-    def delete(self, pk_value):
-        self._rows = [r for r in self._rows if r.get("id") != pk_value]
-
-    def rows_where(self, where_sql="", params=None):
-        return list(self._rows)
-
-
 def _rule_service_with(rows):
     clear_cache()
-    return RuleService(rules_repo=_MockTableAdapter(rows), folders_repo=_MockTableAdapter([]))
+    return RuleService(rules_repo=MemoryTable({"ruleset_id": "BUILDING-CODE-PART9"} | row for row in rows), folders_repo=MemoryTable([]))
 
 
 _EGRESS_CHECKS = {

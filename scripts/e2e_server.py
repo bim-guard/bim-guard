@@ -1,33 +1,3 @@
-"""Boot the real API with model retrieval pointed at local IFC files.
-
-WHY THIS EXISTS
-
-    ``/api/analyze/upload`` stores the model through Supabase Storage, which a
-    developer machine or CI runner without Supabase credentials cannot reach.
-    That blocks the *upload*, not the analysis: everything downstream of "give
-    me the bytes for project N" is the shipped code. This launcher patches that
-    one boundary -- :func:`app.services.analysis_runner.model_bytes` -- and
-    nothing else, so an end-to-end run over real IFC files stays honest about
-    what it proves.
-
-    ``--seed-db`` extends the same idea to the database. Rule packs served from
-    ``static_data_assets`` (GC-001, CC-001, MC-001, BUILDING-CODE-PART9 and its
-    extension) ship as rows of ``supabase/migrations/20260806180500_seed_static
-    _data_assets.sql``, so an environment without Supabase starts with an empty
-    table: the corrosion engines fall back to their built-in catalogs and the
-    architectural analysis cannot run at all. With the flag,
-    :mod:`scripts.e2e_static_seed` loads those rows through the shipped
-    ``StaticDataService`` write path and registers one project row per mapped
-    model, so both analyses run against database-resident rules. It proves the
-    rule packs parse, seed and evaluate; it does not prove the Supabase network
-    path. Without the flag the launcher behaves exactly as before.
-
-USAGE
-
-    BIMGUARD_E2E_MODELS='{"1": "path/to/model.ifc"}' uv run python
-    scripts/e2e_server.py --port 8010 [--seed-db]
-"""
-
 from __future__ import annotations
 
 import argparse

@@ -1,43 +1,9 @@
-"""Shared fixtures and defect registry for the BIMGUARD validation suite.
-
-This conftest is deliberately additive: it defines fixtures and constants and
-installs only a session-end cleanup hook, so the pre-existing tests under ``tests/`` behave exactly as
-they did before it existed.
-
-Two registries live here, and the difference between them is the point:
-
-``KNOWN_IMPORT_FAILURES``
-    Modules that have never imported in a plain checkout, each with the reason.
-    These are environmental or long-dead; they are not regressions and nobody
-    is expected to fix them for the thesis.
-
-``IMPORT_REGRESSIONS``
-    Modules that imported at ``4edba3a`` and stopped importing afterwards.
-    Every entry here is a bug introduced by this session's work. This dict must
-    shrink to empty. ``tests/test_imports.py`` holds a strict-xfail test per
-    entry, so the moment a module is repaired the test XPASSes and fails the
-    run until the entry is deleted — the registry cannot rot into an allowlist.
-
-Probes that sweep the whole ``app`` package run in a child interpreter rather
-than in-process. Importing 119 modules into the pytest session would leave
-module-level database clients and settings singletons behind for whatever test
-ran next; a subprocess throws that state away with the process.
-
-Run: uv run pytest tests/test_imports.py tests/test_feature_flags.py \
-     tests/test_orchestrator.py tests/test_integration.py -v
-"""
-
 from __future__ import annotations
 
-import json
 import os
-import subprocess
-import sys
-from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # The app's in-memory caches share invalidations across processes through a log
 # file in the temp dir (app.services.cache.SharedInvalidationLog). On a dev host
@@ -419,88 +385,3 @@ def reset_in_memory_cache():
         clear_cache()
     except ImportError:
         yield
-
-# The commit this suite treats as the last known-good state: the point before
-# the F-series (producer overload, issue adapter, band casing, MM/XM wiring).
-BASELINE_COMMIT = "4edba3a"
-
-KNOWN_IMPORT_FAILURES: dict[str, str] = {}
-
-IMPORT_REGRESSIONS: dict[str, str] = {}
-
-
-# ---------------------------------------------------------------------------
-# Subprocess probe plumbing
-# ---------------------------------------------------------------------------
-
-
-def _run_probe(
-    source: str,
-    env_extra: dict[str, str] | None = None,
-    timeout: int = 600,
-) -> dict:
-    """Execute a probe snippet in a child interpreter and parse its verdict.
-
-    The snippet must print exactly one JSON object as its final line. Anything
-    printed before it — import chatter, a swallowed traceback — is ignored, so
-    a noisy dependency cannot corrupt the result.
-
-    Args:
-        source: Python source to execute.
-        env_extra: Environment overrides layered onto the current environment.
-        timeout: Seconds before the child is killed.
-
-    Returns:
-        The decoded verdict object.
-
-    Raises:
-        AssertionError: If the child printed no JSON object.
-    """
-    env = dict(os.environ)
-    # Windows consoles default to cp1252 and this codebase prints em-dashes.
-    env["PYTHONIOENCODING"] = "utf-8"
-    if env_extra:
-        env.update(env_extra)
-
-    proc = subprocess.run(
-        [sys.executable, "-c", source],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=timeout,
-        check=False,
-        env=env,
-    )
-
-    for line in reversed(proc.stdout.strip().splitlines()):
-        line = line.strip()
-        if line.startswith("{"):
-            return json.loads(line)
-
-    raise AssertionError(
-        "probe printed no JSON verdict\n"
-        f"--- stdout ---\n{proc.stdout[-2000:]}\n"
-        f"--- stderr ---\n{proc.stderr[-2000:]}"
-    )
-
-
-@pytest.fixture(scope="session")
-def repo_root() -> Path:
-    """Absolute path to the repository root."""
-    return REPO_ROOT
-
-
-@pytest.fixture(scope="session")
-def run_probe():
-    """Return the child-interpreter probe runner.
-
-    Session-scoped because it is stateless; each call still gets a fresh
-    process, so tests cannot leak state into one another through it.
-    """
-    return _run_probe
-
-
-
-

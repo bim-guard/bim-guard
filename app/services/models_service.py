@@ -1,12 +1,3 @@
-"""Models service for IFC model CRUD, attachment, and lifecycle.
-
-Split out of ``ProjectsService``: a project can hold many IFC models, and each
-one has a lifecycle of its own (attach, become primary, get replaced, get
-deleted) independent of the project's. ``ProjectsService`` still owns the
-legacy ``projects.ifc_file_path``/``ifc_md5_hash`` mirror columns and the
-project row itself; this service owns everything about ``project_ifc_files``.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -40,7 +31,7 @@ class ProjectMirror(Protocol):
 
     def get_project(self, project_id: int) -> dict | None: ...
 
-    def attach_ifc(self, project_id: int, storage_ref: str) -> None: ...
+    def save_fields(self, project_id: int, **fields) -> None: ...
 
 
 class ModelsService:
@@ -84,7 +75,7 @@ class ModelsService:
 
     def _mirror_attach(self, project_id: int, storage_ref: str) -> None:
         if self._project_mirror is not None:
-            self._project_mirror.attach_ifc(project_id, storage_ref)
+            self._project_mirror.save_fields(project_id, ifc_file_path=storage_ref)
 
     def _read_rows(self, project_id: int) -> list[dict]:
         return self._ifc_files.rows_where("project_id = ?", [project_id])

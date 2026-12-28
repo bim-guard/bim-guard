@@ -1,15 +1,3 @@
-"""Service layer for an organization's per-task LLM model shortlists.
-
-Each row names one model shortlisted for one task within one organization —
-e.g. "org 3 may use claude-3.5-sonnet via provider instance 7 for
-rule_extraction, and it's the default choice". This service owns
-persistence and replace-the-whole-set semantics for a given
-(organization_id, task_key) pair, mirroring the existing PUT
-.../ruleset-grants convention in app/api/organizations.py. Task keys
-themselves are owned by LLM_TASKS (app/modules/llm_providers/tasks.py), not
-this service — a new task never requires editing this file.
-"""
-
 from __future__ import annotations
 
 from datetime import datetime, timezone
