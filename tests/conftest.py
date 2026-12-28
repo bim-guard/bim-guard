@@ -57,6 +57,14 @@ if os.environ.get("BIMGUARD_LIVE_TESTS") != "1":
 
 os.environ["BIMGUARD_CACHE_INVALIDATION_DIR"] = tempfile.mkdtemp(prefix=f"bimguard-cache-test-{os.getpid()}-")
 
+# Wire Digital Inspector's container provider to app.bootstrap.get_container so
+# standalone unit tests that monkeypatch app.bootstrap.get_container work without
+# needing build_default_container() to run first (W3).
+import importlib as _importlib  # noqa: E402
+from app.digital_inspector.tools import register_container_provider as _reg_di_container  # noqa: E402
+
+_reg_di_container(lambda: _importlib.import_module("app.bootstrap").get_container())
+
 # ---------------------------------------------------------------------------
 # Auth override
 # ---------------------------------------------------------------------------

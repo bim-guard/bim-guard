@@ -88,8 +88,8 @@ def test_engine_reports_an_undetermined_room_as_not_assessed():
     from app.engines.bimguard_arch_engine import SpatialDaylightEngine
 
     engine = SpatialDaylightEngine(rules_service=MagicMock())
-    engine._get_min_daylight_ratio = lambda: 0.1
-    engine._get_min_fire_rating = lambda: None
+    engine._get_min_daylight_ratio = lambda *_args: 0.1
+    engine._get_min_fire_rating = lambda *_args: None
 
     result = engine.evaluate({
         "space_guid": "SP-1",
