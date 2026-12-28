@@ -14,9 +14,11 @@ services:
       dockerfile: Dockerfile
       args:
         VENDOR_VIEWER: ${VENDOR_VIEWER:-false}
+        BIM_GUARD_COMMIT: ${BIM_GUARD_COMMIT:-unknown}
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-${SUPABASE_URL}}
         VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-${SUPABASE_PUBLISHABLE_KEY:-${SUPABASE_KEY:-}}}
-    image: bim-guard:latest
+    # scripts/deploy.sh sets the tag to the commit it deploys.
+    image: ${BIM_GUARD_IMAGE:-bim-guard:latest}
     container_name: bim-guard-app
     ports:
       - "${PORT:-8000}:8000"
@@ -231,7 +233,7 @@ services:
     restart: unless-stopped
 
   worker:
-    image: bim-guard:latest
+    image: ${BIM_GUARD_IMAGE:-bim-guard:latest}
     container_name: bim-guard-worker
     command: ["arq", "app.workers.arq_worker.WorkerSettings"]
     healthcheck:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Annotated
 
@@ -169,7 +170,11 @@ def health_check() -> HealthCheckResponse:
         pass
 
     return HealthCheckResponse(
-        status="ok", service="bim-guard-api", version="1.0.0", graph_backend=graph_backend
+        status="ok",
+        service="bim-guard-api",
+        version="1.0.0",
+        commit=os.environ.get("BIM_GUARD_COMMIT", "unknown"),
+        graph_backend=graph_backend,
     )
 
 

@@ -165,6 +165,7 @@ class HealthCheckResponse(BaseModel):
     status: str
     service: str
     version: str
+    commit: str = Field(default="unknown", description="Commit the running image was built from")
     graph_backend: str = Field(
         "none",
         description=(

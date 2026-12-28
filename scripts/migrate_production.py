@@ -217,7 +217,7 @@ def run_apply_direct_fallback() -> int:
 
         # Run within transaction
         apply_res = subprocess.run(
-            [docker, "exec", "-i", "supabase-db", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1"],
+            [docker, "exec", "-i", "supabase-db", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "--single-transaction"],
             input=sql_content,
             capture_output=True,
             text=True,

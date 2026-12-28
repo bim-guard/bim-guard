@@ -20,3 +20,6 @@ CREATE TABLE IF NOT EXISTS analysis_runs (
 
 CREATE INDEX IF NOT EXISTS idx_analysis_runs_project_created
     ON analysis_runs (project_id, created_at DESC);
+
+-- No policies: only the backend's service role may read or write runs.
+ALTER TABLE analysis_runs ENABLE ROW LEVEL SECURITY;

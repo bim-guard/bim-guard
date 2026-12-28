@@ -19,6 +19,7 @@ CREATE OR REPLACE FUNCTION transition_cde_state(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
     v_now TIMESTAMPTZ := NOW();
@@ -85,3 +86,10 @@ BEGIN
     );
 END;
 $$;
+
+-- Runs with the owner's rights and trusts its arguments, so only the backend may
+-- call it. Supabase otherwise lets anonymous visitors execute new functions.
+REVOKE EXECUTE ON FUNCTION transition_cde_state(TEXT, BIGINT, TEXT, TEXT, TEXT, TEXT, TEXT, BIGINT, JSONB)
+    FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION transition_cde_state(TEXT, BIGINT, TEXT, TEXT, TEXT, TEXT, TEXT, BIGINT, JSONB)
+    TO service_role;

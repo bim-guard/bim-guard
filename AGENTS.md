@@ -24,7 +24,7 @@ BIM-Guard uses a modern, decoupled architecture:
 - Run full dev stack (FastAPI + Svelte): `./run_server.sh` (macOS/Linux) or `run_server.bat` (Windows)
 - Run production stack (build + multi-worker): `./run_production_server.sh` (macOS/Linux) or `run_production_server.bat` (Windows)
 - Run Docker production stack at https://bim-guard.xyz: `docker compose --profile tunnel up -d --build`
-- Rebuild & re-serve app updates at https://bim-guard.xyz (fast path): `docker compose --profile tunnel up -d --build bim-guard`
+- Deploy to https://bim-guard.xyz: `scripts/deploy.sh` (clean build of `origin/main`, backup, migrations, health check). Undo with `scripts/deploy.sh rollback`
 - Check / apply self-hosted production DB migrations: `uv run python scripts/migrate_production.py --status` (or `--dry-run`, `--apply`)
 
 The backend is available at `http://127.0.0.1:8000` (OpenAPI interactive docs at `/api/docs`).
@@ -39,12 +39,12 @@ The platform is served in production at `https://bim-guard.xyz` via **OrbStack /
      ```bash
      docker compose --profile tunnel up -d --build
      ```
-   - **Fast iterative app redeployment** (recompiles Svelte 5 SPA and restarts FastAPI without restarting Neo4j, Docling, or Cloudflared):
+   - **Deploy a new version** (clean build of `origin/main`, backup, migrations, health check; replaces only the app, worker and Redis):
      ```bash
-     docker compose --profile tunnel up -d --build bim-guard
+     scripts/deploy.sh
      ```
    *(If `COMPOSE_PROFILES=tunnel` is set in `.env`, `docker compose up -d --build [bim-guard]` automatically includes the tunnel).*
-   - **Remote trigger & CI/CD deployment**: Triggered automatically on push to `main` or manually via GitHub Web/Mobile UI (**Actions &rarr; Deploy Production (bim-guard.xyz)**) via the host's background self-hosted runner daemon (`~/actions-runner`). See [docs/deployment_orbstack_cloudflare.md](docs/deployment_orbstack_cloudflare.md).
+   - **Remote trigger & CI/CD deployment**: Triggered manually via GitHub Web/Mobile UI (**Actions &rarr; Deploy Production (bim-guard.xyz)**) via the host's background self-hosted runner daemon (`~/actions-runner`). See [docs/deployment_orbstack_cloudflare.md](docs/deployment_orbstack_cloudflare.md).
 
 2. **Container services in `docker-compose.yml`**:
    - **`bim-guard` (`bim-guard-app`)**: Production 4-worker FastAPI gateway on port `8000` serving the compiled Svelte 5 SPA from `frontend/dist` and `/api` REST/SSE endpoints.

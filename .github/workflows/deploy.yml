@@ -13,15 +13,6 @@ on:
   #     - '.vscode/**'
   #     - '.antigravity/**'
   workflow_dispatch:
-    inputs:
-      target:
-        description: 'Deployment target (bim-guard for fast app rebuild, full-stack for all services)'
-        required: true
-        default: 'bim-guard'
-        type: choice
-        options:
-          - 'bim-guard'
-          - 'full-stack'
 
 permissions:
   contents: read
@@ -38,58 +29,12 @@ jobs:
       run:
         working-directory: /Users/sam/coding/projects/bim-guard/bim-guard
     steps:
-      - name: Sync Git Repository
+      # Builds from a clean export, so the checkout's own files are never touched.
+      - name: Deploy
         run: |
-          echo "==> Configuring safe.directory..."
-          git config --global --add safe.directory /Users/sam/coding/projects/bim-guard/bim-guard || true
-
-          echo "==> Fetching latest changes from origin..."
           git fetch "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" main:refs/remotes/origin/main
-
-          if [ -n "$(git status --porcelain)" ]; then
-            echo "Notice: Uncommitted changes detected in working tree; stashing..."
-            git stash push -u -m "Auto-stashed by deploy workflow $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
-          fi
-
-          echo "==> Updating working tree..."
-          git merge --ff-only origin/main || git reset --hard origin/main
-
-      - name: Apply Database Migrations
-        run: |
-          echo "==> Applying Supabase database migrations..."
-          uv run python scripts/migrate_production.py --apply
-
-      - name: Rebuild and Restart Services
-        run: |
-          TARGET="${{ github.event.inputs.target || 'bim-guard' }}"
-          echo "==> Deployment target: $TARGET"
-          if [ "$TARGET" = "full-stack" ]; then
-            echo "==> Rebuilding and starting full Compose stack with tunnel..."
-            docker compose --profile tunnel up -d --build
-          else
-            echo "==> Rebuilding and updating bim-guard application container..."
-            docker compose --profile tunnel up -d --build bim-guard
-          fi
-
-      - name: Verify Gateway Health
-        run: |
-          echo "==> Waiting for API gateway to report healthy..."
-          HEALTHY=0
-          for i in $(seq 1 30); do
-            RES=$(curl -s http://localhost:8000/api/health || true)
-            if echo "$RES" | grep -q '"status":"ok"'; then
-              echo "Local healthcheck passed: $RES"
-              HEALTHY=1
-              break
-            fi
-            echo "Waiting for gateway bootstrap... ($i/30)"
-            sleep 2
-          done
-          if [ "$HEALTHY" -ne 1 ]; then
-            echo "ERROR: Local healthcheck timed out after 60s"
-            docker compose logs --tail 50 bim-guard
-            exit 1
-          fi
+          git show origin/main:scripts/deploy.sh > "$RUNNER_TEMP/deploy.sh"
+          BIM_GUARD_REPO="$PWD" bash "$RUNNER_TEMP/deploy.sh" "${{ github.sha }}"
 
       - name: Verify Public Tunnel Connectivity
         run: |

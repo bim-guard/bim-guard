@@ -120,6 +120,10 @@ COPY --chown=bimguard:bimguard data/ ./data/
 COPY --chown=bimguard:bimguard app/ ./app/
 COPY --chown=bimguard:bimguard main.py ./
 
+# Reported by /api/health, so a deploy can be checked against its commit.
+ARG BIM_GUARD_COMMIT=unknown
+ENV BIM_GUARD_COMMIT=${BIM_GUARD_COMMIT}
+
 EXPOSE 8000
 
 USER bimguard

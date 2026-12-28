@@ -131,11 +131,9 @@ run_server.bat          # Windows
 ./run_production_server.sh  # macOS/Linux (or ./run_production_server.bat)
 run_production_server.bat   # Windows
 
-# Run Docker production stack at https://bim-guard.xyz (with Cloudflare Tunnel)
-docker compose --profile tunnel up -d --build
-
-# Fast iterative update of app container only (keeps Neo4j, Docling, Cloudflared running)
-docker compose --profile tunnel up -d --build bim-guard
+# Deploy origin/main to https://bim-guard.xyz (clean build, backup, migrations, health check)
+scripts/deploy.sh
+scripts/deploy.sh rollback   # Return to the previous image
 
 # Check or apply self-hosted production Supabase database migrations
 uv run python scripts/migrate_production.py --status     # Inspect local vs remote migration status
@@ -207,9 +205,8 @@ docker compose --profile tunnel up -d --build
 # Or set COMPOSE_PROFILES=tunnel in .env and run standard compose:
 docker compose up -d --build
 
-# Fast iterative redeploy: rebuild and re-serve only the app container
-# (keeps Supabase, Neo4j, Docling, and Cloudflared running with zero disruption):
-docker compose --profile tunnel up -d --build bim-guard
+# Deploy a pushed commit. Replaces only the app, worker and Redis:
+scripts/deploy.sh
 
 # Remote trigger & CI/CD deployment:
 # Push to main or trigger manually via GitHub Web/Mobile (Actions -> Deploy Production)
