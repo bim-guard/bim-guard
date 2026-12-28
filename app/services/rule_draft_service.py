@@ -280,9 +280,7 @@ class RuleDraftService:
         if not (payload.target_ifc_class or "").strip():
             raise ValueError(
                 f"Draft {draft_id} has no target_ifc_class -- promoting it would write a rule "
-                "that can never match any IFC element (see supabase/migrations/"
-                "the baseline migration for what that looked like "
-                "in practice). Edit the draft to set an IFC entity type before accepting."
+                "that can never match any IFC element. Edit the draft to set an IFC entity type before accepting."
             )
 
         alignment: AlignmentResult = self._alignment_service.check(payload)

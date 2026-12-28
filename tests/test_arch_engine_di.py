@@ -114,8 +114,7 @@ def test_egress_analysis_engine_implements_rule_evaluator():
         "travel_distance_m": None,
         "no_path": True,
     })
-    assert res_no_path.status == "FAIL"
-    assert res_no_path.band == "Critical"
+    assert res_no_path.status == "NOT_ASSESSED"
 
     # Exit count check
     res_exit_pass = engine.evaluate({

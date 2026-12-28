@@ -372,8 +372,8 @@
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
-  /** Fails first, then undetermined rooms, then passes. */
-  function daylightRank(r: DaylightResult): number {
+  /** Fails first, then rooms that could not be assessed, then passes. */
+  function outcomeRank(r: { passes: boolean; undetermined?: boolean }): number {
     return r.passes ? 2 : r.undetermined ? 1 : 0;
   }
 
@@ -540,7 +540,7 @@
     const eg = r.egress_checks || {};
     const exitResults = eg.exit_count?.results || [];
     const travel = eg.travel_distance || [];
-    if ([...exitResults, ...travel].some((x: any) => !x.passes)) openDomains["egress"] = true;
+    if ([...exitResults, ...travel].some((x: any) => !x.passes && !x.undetermined)) openDomains["egress"] = true;
     const fireSep = (r.spatial_checks || {}).fire_separation || [];
     if (fireSep.some((x: any) => !x.passes)) openDomains["fire"] = true;
   }
@@ -1119,7 +1119,8 @@
         {@const travel = result.egress_checks?.travel_distance || []}
         {@const exitResults = exitData.results || []}
         {@const allPasses = [...exitResults, ...travel]}
-        {@const eFail = allPasses.filter((x) => !x.passes).length}
+        {@const eUnknown = allPasses.filter((x) => x.undetermined).length}
+        {@const eFail = allPasses.filter((x) => !x.passes && !x.undetermined).length}
         {@const eBadge =
           allPasses.length === 0
             ? { label: "N/A", cls: "bg-surface-overlay text-fg-muted border-border-interactive" }
@@ -1128,7 +1129,9 @@
                   label: `${eFail} check(s) failed`,
                   cls: "bg-rose-950/80 text-rose-300 border-rose-800",
                 }
-              : { label: "All pass", cls: "bg-emerald-950/80 text-emerald-300 border-emerald-800" }}
+              : eUnknown > 0
+                ? { label: `${eUnknown} not assessed`, cls: "bg-caution-bg text-caution border-caution-border" }
+                : { label: "All pass", cls: "bg-emerald-950/80 text-emerald-300 border-emerald-800" }}
 
         <div class="overflow-hidden rounded-2xl border border-border-default bg-surface-card/40">
           <button
@@ -1218,6 +1221,7 @@
               <!-- Travel Distance table -->
               {#if travel.length}
                 {@const tdPass = travel.filter((r: TravelDistanceResult) => r.passes).length}
+                {@const tdUnknown = travel.filter((r: TravelDistanceResult) => r.undetermined)}
                 <div>
                   <button
                     type="button"
@@ -1229,10 +1233,14 @@
                       />{:else}<ChevronRight class="h-3.5 w-3.5" />{/if}
                     Travel Distance
                     <span class="font-mono text-micro text-fg-muted"
-                      >{tdPass}/{travel.length} pass</span
+                      >{tdPass}/{travel.length - tdUnknown.length} pass{#if tdUnknown.length}
+                          · {tdUnknown.length} not assessed{/if}</span
                     >
                   </button>
                   {#if openSections["travel-dist"]}
+                    {#if tdUnknown.length}
+                      <p class="mb-2 text-xs text-caution">{tdUnknown[0].undetermined_reason}</p>
+                    {/if}
                     <div class="max-h-64 overflow-auto rounded-lg border border-border-default">
                       <table aria-label="Travel distance by room" class="w-full text-xs">
                         <thead
@@ -1255,7 +1263,7 @@
                           </tr></thead
                         >
                         <tbody>
-                          {#each [...travel].sort( (a, b) => (a.passes === b.passes ? 0 : a.passes ? 1 : -1) ) as r (r)}
+                          {#each [...travel].sort((a, b) => outcomeRank(a) - outcomeRank(b)) as r (r)}
                             <tr class="border-b border-border-subtle last:border-0">
                               <td class="px-3 py-2 text-xs text-fg-muted"
                                 >{r.storey_name || "—"}</td
@@ -1266,7 +1274,7 @@
                               <td class="px-3 py-2 text-right font-mono text-xs text-fg-secondary">
                                 {r.travel_distance_m !== null && r.travel_distance_m !== undefined
                                   ? `${r.travel_distance_m.toFixed(1)} m`
-                                  : "No path"}
+                                  : "No route found"}
                               </td>
                               <td class="px-3 py-2 text-xs text-fg-secondary"
                                 >{r.nearest_exit || "—"}</td
@@ -1274,9 +1282,11 @@
                               <td
                                 class="px-3 py-2 text-xs font-semibold {r.passes
                                   ? 'text-emerald-400'
-                                  : 'text-rose-400'}"
+                                  : r.undetermined
+                                    ? 'text-caution'
+                                    : 'text-rose-400'}"
                               >
-                                {r.passes ? "✓ Pass" : r.no_path ? "✗ No path" : "✗ Exceeds"}
+                                {r.passes ? "✓ Pass" : r.undetermined ? "? Not assessed" : "✗ Exceeds"}
                               </td>
                             </tr>
                           {/each}
@@ -1525,7 +1535,7 @@
                             </tr></thead
                           >
                           <tbody>
-                            {#each [...daylight].sort((a, b) => daylightRank(a) - daylightRank(b)) as r (r)}
+                            {#each [...daylight].sort((a, b) => outcomeRank(a) - outcomeRank(b)) as r (r)}
                               <tr class="border-b border-border-subtle last:border-0">
                                 <td class="px-3 py-2 text-xs text-fg-muted"
                                   >{r.storey_name || "—"}</td

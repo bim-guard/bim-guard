@@ -143,7 +143,9 @@ def extract_ifc(
                     exit_checks=len(exit_count.get("results", [])),
                     travel_checks=len(travel_results),
                     travel_failures=sum(
-                        1 for item in travel_results if not item.get("passes")
+                        1
+                        for item in travel_results
+                        if not item.get("passes") and not item.get("undetermined")
                     ),
                 )
             except Exception as exc:

@@ -256,6 +256,9 @@ export interface TravelDistanceResult {
   nearest_exit?: string;
   passes: boolean;
   no_path?: boolean;
+  /** The model does not say enough to decide. `passes` is false. */
+  undetermined?: boolean;
+  undetermined_reason?: string | null;
   code_ref?: string;
 }
 
