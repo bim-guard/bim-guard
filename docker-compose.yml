@@ -238,10 +238,11 @@ services:
     command: ["arq", "app.workers.arq_worker.WorkerSettings"]
     healthcheck:
       test: ["CMD", "arq", "--check", "app.workers.arq_worker.WorkerSettings"]
-      interval: 15s
-      timeout: 5s
+      # The check loads the app first, which takes about 5 seconds.
+      interval: 60s
+      timeout: 30s
       retries: 3
-      start_period: 15s
+      start_period: 30s
     environment:
       - SUPABASE_URL=${SUPABASE_INTERNAL_URL:-${SUPABASE_URL}}
       - SUPABASE_KEY=${SUPABASE_KEY}
