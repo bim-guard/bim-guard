@@ -22,6 +22,7 @@ from app.modules.comparator import (
     UNDETERMINED,
     ComplianceComparator,
 )
+from tests.sample_rules import WORDS
 
 
 def _door(name: str, width, types, rooms=None, **extra) -> dict:
@@ -52,6 +53,7 @@ def _rule(elements, applies_when, **extra) -> dict:
         "check_value": 800.0,
         "unit": "mm",
         "applies_when": applies_when,
+        "known_room_types": list(WORDS.rooms.types),
         "elements": elements,
     }
     item.update(extra)
@@ -59,7 +61,7 @@ def _rule(elements, applies_when, **extra) -> dict:
 
 
 def _predicate(key, expected, element) -> str:
-    outcome, _ = ComplianceComparator._room_predicate(key, expected, element)
+    outcome, _ = ComplianceComparator._room_predicate(key, expected, element, set(WORDS.rooms.types))
     return outcome
 
 
@@ -222,7 +224,7 @@ class TestUnresolvedLinks:
         door = _door(
             "d", 700, None, room_link_note="room links were only inferred from bounding-box contact"
         )
-        _, detail = ComplianceComparator._room_predicate("room_type_any_of", ["bedroom"], door)
+        _, detail = ComplianceComparator._room_predicate("room_type_any_of", ["bedroom"], door, set(WORDS.rooms.types))
         assert "bounding-box contact" in detail
 
     def test_an_empty_list_of_rooms_never_narrows_scope(self):

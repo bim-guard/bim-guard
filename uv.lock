@@ -334,7 +334,7 @@ triplestore = [
 [package.metadata]
 requires-dist = [
     { name = "arq", specifier = ">=0.26" },
-    { name = "bimguard-core", git = "https://github.com/bim-guard/bimguard-core.git?rev=ad59de8" },
+    { name = "bimguard-core", git = "https://github.com/bim-guard/bimguard-core.git?rev=239d2495bc9a2ad63f1adcd9b2f0293075e8ef67" },
     { name = "cachetools", specifier = ">=5.5.0" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "doclang", extras = ["schematron-saxon"], specifier = ">=0.7.3" },
@@ -396,7 +396,7 @@ triplestore = [{ name = "pyoxigraph", specifier = ">=0.4.0" }]
 [[package]]
 name = "bimguard-core"
 version = "0.1.0"
-source = { git = "https://github.com/bim-guard/bimguard-core.git?rev=ad59de8#ad59de806e9fb276594ea5cf36c5220fc1456f13" }
+source = { git = "https://github.com/bim-guard/bimguard-core.git?rev=239d2495bc9a2ad63f1adcd9b2f0293075e8ef67#239d2495bc9a2ad63f1adcd9b2f0293075e8ef67" }
 dependencies = [
     { name = "defusedxml" },
     { name = "doclang" },

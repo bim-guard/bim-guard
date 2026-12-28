@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, Callable
 from langchain_core.tools import tool
 
 from app.logging_config import get_logger
+from app.services.rule_packs import active_ruleset
 
 if TYPE_CHECKING:
     from bimguard_core.ifc_reader import IFCReader
@@ -64,7 +65,7 @@ def _get_cached_reader(project_id: int) -> "IFCReader | None":
     path = _get_container().models_service.resolve_primary_path(project_id)
     if path is None:
         return None
-    reader = IFCReader(path)
+    reader = IFCReader(path, active_ruleset(_get_container().rules_service))
 
     _READER_CACHE[project_id] = (current_hash, reader)
     _READER_CACHE.move_to_end(project_id)

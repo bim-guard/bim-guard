@@ -8,18 +8,11 @@ tests/test_arch_engine_di.py, which only exercises them directly).
 """
 
 from app.application.orchestrator import BIMGuard_App
-from app.services.cache import clear_cache
-from app.services.rules_service import RuleService
-from tests.fakes import MemoryTable
+from tests.sample_rules import limits
 
 
 def _noop_log_progress(*_args, **_kwargs) -> None:
     return None
-
-
-def _rule_service_with(rows):
-    clear_cache()
-    return RuleService(rules_repo=MemoryTable({"ruleset_id": "BUILDING-CODE-PART9"} | row for row in rows), folders_repo=MemoryTable([]))
 
 
 _EGRESS_CHECKS = {
@@ -64,18 +57,11 @@ def test_disabled_by_default_returns_empty():
 
 
 def test_enabled_flags_failing_records_only():
-    from bimguard_core.engines.bimguard_arch_engine import (
-        EgressAnalysisEngine,
-        SpatialDaylightEngine,
-    )
-
-    rules_svc = _rule_service_with(
-        [
-            {"id": 1, "reference": "CODE 9.9.4.1", "check_value": 1},
-            {"id": 2, "reference": "CODE 9.9.10.1", "check_value": 25.0},
-            {"id": 3, "reference": "CODE 9.7.2.3", "check_value": 0.10, "unit": "ratio"},
-            {"id": 4, "reference": "CODE 9.10.9", "check_value": 45.0, "target_ifc_class": "IfcWall"},
-        ]
+    ruleset = limits(
+        egress__min_exits_per_floor=1,
+        egress__max_travel_distance=25.0,
+        spatial__min_daylight_ratio=0.10,
+        spatial__min_fire_rating=45.0,
     )
 
     issues, error = BIMGuard_App._run_arch_engine_compliance(
@@ -83,8 +69,7 @@ def test_enabled_flags_failing_records_only():
         ifc={"egress_checks": _EGRESS_CHECKS, "spatial_checks": _SPATIAL_CHECKS},
         project_id=1,
         log_progress=_noop_log_progress,
-        egress_engine=EgressAnalysisEngine(rules_service=rules_svc),
-        spatial_engine=SpatialDaylightEngine(rules_service=rules_svc),
+        ruleset=ruleset,
     )
 
     assert error is None

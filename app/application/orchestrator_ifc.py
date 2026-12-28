@@ -16,6 +16,7 @@ def extract_ifc(
     include_spaces: bool,
     include_type_definitions: bool,
     log_progress,
+    ruleset=None,
 ) -> dict:
     """Resolve, parse and summarise the project's IFC model.
 
@@ -47,7 +48,7 @@ def extract_ifc(
         try:
             # Open IFC once, then reuse the loaded model for both parsing paths.
             log_progress(20, "ifc-model-loading", source=ifc_path)
-            m2_reader = IFCReader(ifc_path)
+            m2_reader = IFCReader(ifc_path, ruleset)
             log_progress(30, "ifc-model-loaded")
             ifc_quality_report = m2_reader.quality_report or {}
             ifc_quality_warnings = m2_reader.quality_warnings or []

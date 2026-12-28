@@ -42,7 +42,7 @@ RUN npm run build
 
 
 # ── Stage 2: Python Backend Builder ───────────────────────────────────────────
-FROM python:3.12-slim-bookworm AS backend-builder
+FROM python:3.12-slim-trixie AS backend-builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
@@ -81,7 +81,7 @@ RUN node scripts/vendor_viewer.mjs --src src --out /out
 FROM viewer-${VENDOR_VIEWER} AS viewer
 
 # ── Stage 3: Production Runtime ───────────────────────────────────────────────
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.12-slim-trixie AS runtime
 
 # System dependencies:
 # - libgomp1: required by IfcOpenShell OpenCASCADE native bindings

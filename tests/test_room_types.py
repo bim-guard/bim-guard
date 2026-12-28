@@ -10,14 +10,30 @@ from __future__ import annotations
 import pytest
 from bimguard_core._helpers.room_types import (
     ROOM_SCOPE_KEYS,
-    ROOM_TYPES,
     UNKNOWN_ROOM_TYPE,
-    classify_room,
-    classify_room_text,
-    closest_room_types,
     name_mentions,
-    suggest_name_correction,
 )
+from bimguard_core._helpers import room_types
+
+from tests.sample_rules import WORDS
+
+ROOM_TYPES = WORDS.rooms.types
+
+
+def classify_room(candidates, words=ROOM_TYPES):
+    return room_types.classify_room(candidates, words)
+
+
+def classify_room_text(text, words=ROOM_TYPES):
+    return room_types.classify_room_text(text, words)
+
+
+def suggest_name_correction(name, words=ROOM_TYPES):
+    return room_types.suggest_name_correction(name, words)
+
+
+def closest_room_types(label):
+    return room_types.closest_room_types(label, ROOM_TYPES)
 
 
 class TestSingleNames:

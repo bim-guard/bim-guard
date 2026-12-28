@@ -55,6 +55,7 @@ from ifcopenshell.guid import new as new_guid  # noqa: E402
 
 from app.modules.comparator import ComplianceComparator  # noqa: E402
 from tests.ifc_factory import Building  # noqa: E402
+from tests.sample_rules import WORDS  # noqa: E402
 
 BOX = {"min_y": 0.0, "max_y": 4000.0, "min_z": 0.0, "max_z": 2700.0}
 SPACE_BOXES = {
@@ -173,7 +174,7 @@ def named(house):
 def linker(model):
     """Build a linker with no geometry, as for a model whose shapes did not resolve."""
     adjacency = IFCSpatialAdjacency(model, fallback_to_geometric=False).build()
-    return ElementRoomLinker(adjacency, model)
+    return ElementRoomLinker(adjacency, model, vocabulary=WORDS.rooms)
 
 
 class FakeExtractor:
@@ -195,22 +196,22 @@ def _names(links) -> list[str]:
 
 class TestRoomIndex:
     def test_every_space_is_read(self, model):
-        assert len(RoomIndex(model)) == 4
+        assert len(RoomIndex(model, WORDS.rooms)) == 4
 
     def test_rooms_are_typed_from_their_names(self, model):
-        rooms = {r.name: r for r in RoomIndex(model).all()}
+        rooms = {r.name: r for r in RoomIndex(model, WORDS.rooms).all()}
         assert rooms["Bedroom 1"].types == ("bedroom",)
         assert rooms["Hallway"].types == ("corridor",)
         assert rooms["Kitchen"].types == ("kitchen",)
         assert rooms["Bedroom 1"].type_source == "LongName"
 
     def test_an_untypable_room_is_unknown_not_dropped(self, model):
-        nook = next(r for r in RoomIndex(model).all() if r.name == "Nook")
+        nook = next(r for r in RoomIndex(model, WORDS.rooms).all() if r.name == "Nook")
         assert nook.types == (UNKNOWN_ROOM_TYPE,)
         assert not nook.is_classified
 
     def test_storey_is_recorded(self, model):
-        assert {r.storey for r in RoomIndex(model).all()} == {"L01"}
+        assert {r.storey for r in RoomIndex(model, WORDS.rooms).all()} == {"L01"}
 
 
 # ── Element -> rooms ──────────────────────────────────────────────────────────
@@ -272,7 +273,7 @@ class TestHostWall:
         # Bedroom 1 (which ends at 4000).
         door_box = {"min_x": 5900.0, "max_x": 6100.0, **BOX}
         extractor = FakeExtractor({**SPACE_BOXES, "door_far": door_box})
-        linker = ElementRoomLinker(adjacency, model, geometry_extractor=extractor)
+        linker = ElementRoomLinker(adjacency, model, geometry_extractor=extractor, vocabulary=WORDS.rooms)
 
         links = linker.links_for(named["door_far"])
         assert links.source == SOURCE_HOST_WALL
@@ -282,7 +283,7 @@ class TestHostWall:
         adjacency = IFCSpatialAdjacency(model, fallback_to_geometric=False).build()
         far_away = {"min_x": 90000.0, "max_x": 90100.0, **BOX}
         extractor = FakeExtractor({**SPACE_BOXES, "door_far": far_away})
-        linker = ElementRoomLinker(adjacency, model, geometry_extractor=extractor)
+        linker = ElementRoomLinker(adjacency, model, geometry_extractor=extractor, vocabulary=WORDS.rooms)
 
         assert linker.links_for(named["door_far"]).source == SOURCE_NONE
 
@@ -403,7 +404,7 @@ class TestHostLining:
     def test_no_geometry_means_no_lining_link(self, lined):
         model, named = lined
         adjacency = IFCSpatialAdjacency(model, fallback_to_geometric=False).build()
-        links = ElementRoomLinker(adjacency, model).links_for(named["win"])
+        links = ElementRoomLinker(adjacency, model, vocabulary=WORDS.rooms).links_for(named["win"])
         assert links.source == SOURCE_NONE
         assert "finish-layer" in links.note
 
@@ -458,7 +459,7 @@ class TestGeometricLinksAreNotUsable:
             }
         }
         adjacency._element_to_spaces = None
-        links = ElementRoomLinker(adjacency, model).links_for(named["door_orphan"])
+        links = ElementRoomLinker(adjacency, model, vocabulary=WORDS.rooms).links_for(named["door_orphan"])
 
         assert links.source == SOURCE_GEOMETRIC
         assert _names(links) == ["Bedroom 1"]  # recorded...
@@ -467,7 +468,7 @@ class TestGeometricLinksAreNotUsable:
 
     def test_context_reports_unusable_links_as_unresolved(self, model, named):
         adjacency = IFCSpatialAdjacency(model, fallback_to_geometric=False).build()
-        linker = ElementRoomLinker(adjacency, model)
+        linker = ElementRoomLinker(adjacency, model, vocabulary=WORDS.rooms)
         context = room_context(named["door_orphan"], linker)
         assert context["rooms"] is None
         assert context["room_types"] is None
@@ -510,7 +511,7 @@ class TestSpaceCounts:
             "IfcSpace", GlobalId=new_guid(), Name="Attic", LongName="Attic"
         )
         adjacency = IFCSpatialAdjacency(model, fallback_to_geometric=False).build()
-        linker = ElementRoomLinker(adjacency, model)
+        linker = ElementRoomLinker(adjacency, model, vocabulary=WORDS.rooms)
         try:
             assert linker.space_counts(attic.GlobalId) is None
         finally:
@@ -544,7 +545,7 @@ def house_path(model, tmp_path_factory) -> Path:
 
 def _evaluate(house_path: Path, rule: dict) -> tuple[dict, dict]:
     """Run one rule through Module 2 then Module 4; return (extraction, result)."""
-    extraction = IFCReader(house_path).extract_for_compliance([rule])
+    extraction = IFCReader(house_path, WORDS).extract_for_compliance([rule])
     return extraction[0], ComplianceComparator().validate_metadata(extraction)[0]
 
 
@@ -758,7 +759,7 @@ def typo_path(tmp_path_factory) -> Path:
 
 @pytest.fixture(scope="module")
 def typo_index(typo_path):
-    return RoomIndex(ifcopenshell.open(str(typo_path)))
+    return RoomIndex(ifcopenshell.open(str(typo_path)), WORDS.rooms)
 
 
 class TestRoomNamesAreKeptAsWritten:
@@ -804,7 +805,7 @@ class TestTypoWarnings:
         assert "rooms" not in message.split("looks like")[0]
 
     def test_a_model_with_no_typos_has_no_warnings(self, model):
-        assert RoomIndex(model).warning_messages() == []
+        assert RoomIndex(model, WORDS.rooms).warning_messages() == []
 
 
 class TestRuleScopeMissWarnings:
@@ -847,21 +848,21 @@ class TestWarningsReachTheUser:
     """Through the reader: model level, per rule, and per element."""
 
     def test_the_model_level_warnings_join_the_ifc_quality_warnings(self, typo_path):
-        reader = IFCReader(typo_path)
+        reader = IFCReader(typo_path, WORDS)
         joined = " ".join(reader.quality_warnings)
         assert "'BADROOM 1' (2 rooms: #" in joined
         assert "Suggested name: 'BEDROOM 1'" in joined
 
     def test_a_rule_naming_a_room_the_model_lacks_carries_the_explanation(self, typo_path):
         rule = {**BEDROOM_DOOR_RULE, "reference": "ROOM-T.01"}
-        extraction = IFCReader(typo_path).extract_for_compliance([rule])
+        extraction = IFCReader(typo_path, WORDS).extract_for_compliance([rule])
         result = ComplianceComparator().validate_metadata(extraction)[0]
         assert len(result["scope_warnings"]) == 1
         assert "misspellings of 'bedroom'" in result["scope_warnings"][0]
 
     def test_each_element_flags_the_typo_in_its_own_rooms(self, typo_path):
         rule = {**BEDROOM_DOOR_RULE, "reference": "ROOM-T.02"}
-        extraction = IFCReader(typo_path).extract_for_compliance([rule])
+        extraction = IFCReader(typo_path, WORDS).extract_for_compliance([rule])
         door = next(e for e in extraction[0]["elements"] if e["name"] == "door_c")
         assert any("'BADROOM 2'" in w and "BEDROOM 2" in w for w in door["data_quality_warnings"])
         # The room is shown exactly as the model spells it.
@@ -869,7 +870,7 @@ class TestWarningsReachTheUser:
 
     def test_a_typo_room_stays_in_scope_rather_than_being_dropped(self, typo_path):
         rule = {**BEDROOM_DOOR_RULE, "reference": "ROOM-T.03"}
-        extraction = IFCReader(typo_path).extract_for_compliance([rule])
+        extraction = IFCReader(typo_path, WORDS).extract_for_compliance([rule])
         result = ComplianceComparator().validate_metadata(extraction)[0]
         by_name = _by_name(result)
         for door in ("door_a", "door_b", "door_c"):
@@ -883,7 +884,7 @@ class TestWarningsReachTheUser:
             "description": "Doors to the waiting room are at least 800 mm wide",
             "applies_when": {"room_type_any_of": ["waiting"]},
         }
-        extraction = IFCReader(typo_path).extract_for_compliance([rule])
+        extraction = IFCReader(typo_path, WORDS).extract_for_compliance([rule])
         result = ComplianceComparator().validate_metadata(extraction)[0]
         by_name = _by_name(result)
 
@@ -939,7 +940,7 @@ class TestUniqueShortIds:
 class TestRoomIdsReachTheFindings:
     def test_a_finding_lists_each_connected_room_with_its_id(self, typo_path):
         rule = {**BEDROOM_DOOR_RULE, "reference": "ROOM-ID.01"}
-        extraction = IFCReader(typo_path).extract_for_compliance([rule])
+        extraction = IFCReader(typo_path, WORDS).extract_for_compliance([rule])
         result = ComplianceComparator().validate_metadata(extraction)[0]
         by_name = _by_name(result)
 
@@ -953,7 +954,7 @@ class TestRoomIdsReachTheFindings:
 
     def test_the_full_ids_are_the_ifc_guids_of_those_rooms(self, typo_path):
         rule = {**BEDROOM_DOOR_RULE, "reference": "ROOM-ID.02"}
-        extraction = IFCReader(typo_path).extract_for_compliance([rule])
+        extraction = IFCReader(typo_path, WORDS).extract_for_compliance([rule])
         result = ComplianceComparator().validate_metadata(extraction)[0]
         entry = _by_name(result)["door_a"]
 
@@ -968,14 +969,14 @@ class TestRoomIdsReachTheFindings:
         # The label is for display. Matching still runs on the bare name, so an
         # id can never make a rule match (or miss) a room.
         rule = {**BEDROOM_DOOR_RULE, "reference": "ROOM-ID.03", "applies_when": {"room_name_any_of": ["#"]}}
-        extraction = IFCReader(typo_path).extract_for_compliance([rule])
+        extraction = IFCReader(typo_path, WORDS).extract_for_compliance([rule])
         result = ComplianceComparator().validate_metadata(extraction)[0]
         assert all(e["status"] == "NOT_APPLICABLE" for e in result["all_elements"])
         assert not any("[#" in name for e in extraction[0]["elements"] for name in e["connected_rooms"])
 
     def test_the_typo_warning_on_an_element_names_the_room_by_id(self, typo_path):
         rule = {**BEDROOM_DOOR_RULE, "reference": "ROOM-ID.04"}
-        extraction = IFCReader(typo_path).extract_for_compliance([rule])
+        extraction = IFCReader(typo_path, WORDS).extract_for_compliance([rule])
         door = next(e for e in extraction[0]["elements"] if e["name"] == "door_c")
         (warning,) = [w for w in door["data_quality_warnings"] if "BADROOM 2" in w]
         guid = door["connected_room_ids"][door["connected_rooms"].index("BADROOM 2")]
@@ -990,7 +991,7 @@ class TestRoomIdsReachTheFindings:
             "operator": ">=",
             "check_value": 1,
         }
-        extraction = IFCReader(typo_path).extract_for_compliance([rule])
+        extraction = IFCReader(typo_path, WORDS).extract_for_compliance([rule])
         result = ComplianceComparator().validate_metadata(extraction)[0]
         labels = [e["connected_room_labels"][0] for e in result["all_elements"]]
         assert len(labels) == len(set(labels)) == 5  # five rooms, five distinct labels

@@ -108,7 +108,7 @@ class RuleCreateRequest(BaseModel):
             "app.modules.comparator against each element; an unrecognised or "
             "untestable key leaves scope UNDETERMINED, never silently narrowed. "
             "Room scope: room_type_any_of / room_type_all_of / room_type_none_of "
-            "(types from bimguard_core._helpers.room_types, e.g. {'room_type_any_of': "
+            "(types from the rule packs, e.g. {'room_type_any_of': "
             "['bedroom']}) and room_name_any_of match against the rooms the "
             "element connects to; an untyped or unlinked room leaves it "
             "UNDETERMINED."

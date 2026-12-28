@@ -56,7 +56,10 @@ ln -sf "$CONFIG_DIR/docker/supabase/.env" "$RELEASE/docker/supabase/.env"
 
 say "Building $BIM_GUARD_IMAGE"
 compose build bim-guard
-docker run --rm --entrypoint python "$BIM_GUARD_IMAGE" -c "import bimguard_core, arq"
+# Load the whole app and worker before the live site is touched. This catches a
+# missing package or a system library that is too old.
+docker run --rm -e SUPABASE_URL= -e SUPABASE_KEY= --entrypoint python "$BIM_GUARD_IMAGE" -c \
+  "import ifcopenshell.geom, app.main, app.workers.arq_worker; print('The image starts')"
 
 BACKUP="$BACKUPS/postgres-$(date -u +%Y%m%dT%H%M%SZ)-before-$SHORT.dump"
 say "Backing up the database to $BACKUP"

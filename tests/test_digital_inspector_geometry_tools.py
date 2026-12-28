@@ -127,9 +127,10 @@ class TestReaderCache:
         class FakeContainer:
             projects_service = FakeProjectsService()
             models_service = FakeModelsService()
+            rules_service = None
 
         monkeypatch.setattr("app.bootstrap.get_container", lambda: FakeContainer())
-        monkeypatch.setattr("bimguard_core.ifc_reader.IFCReader", lambda path: object())
+        monkeypatch.setattr("bimguard_core.ifc_reader.IFCReader", lambda path, ruleset: object())
 
         first = dit._get_cached_reader(project_id=7)
         second = dit._get_cached_reader(project_id=7)
@@ -152,9 +153,10 @@ class TestReaderCache:
         class FakeContainer:
             projects_service = FakeProjectsService()
             models_service = FakeModelsService()
+            rules_service = None
 
         monkeypatch.setattr("app.bootstrap.get_container", lambda: FakeContainer())
-        monkeypatch.setattr("bimguard_core.ifc_reader.IFCReader", lambda path: object())
+        monkeypatch.setattr("bimguard_core.ifc_reader.IFCReader", lambda path, ruleset: object())
 
         first = dit._get_cached_reader(project_id=9)
         second = dit._get_cached_reader(project_id=9)

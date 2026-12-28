@@ -27,7 +27,7 @@ pytestmark = pytest.mark.slow
 from app.services.arch_analysis_service import ArchAnalysisService
 from app.services.db_adapters import DatabaseAdapter
 from app.services.rules_service import RuleService
-from app.services.ruleset_seeder import seed_architectural_code_rules
+from tests.sample_rules import limits
 
 
 class MockTableAdapter(DatabaseAdapter):
@@ -69,64 +69,12 @@ class MockTableAdapter(DatabaseAdapter):
         return list(self._rows)
 
 
-def test_seed_architectural_code_rules():
-    """Verify that hardcoded architectural rules are seeded into the database table."""
-    mock_rules = MockTableAdapter()
-    mock_folders = MockTableAdapter()
-    rules_svc = RuleService(rules_repo=mock_rules, folders_repo=mock_folders)
-
-    count = seed_architectural_code_rules(rules_svc)
-    assert count == 14
-
-    refs = {r["reference"] for r in rules_svc.list_rules()}
-    assert "CODE 9.9.10.1" in refs
-    assert "CODE 9.9.4.1" in refs
-    assert "CODE 9.7.2.3" in refs
-    assert "CODE 9.10.9.14.PW" in refs
-    assert "BIMGUARD-WIN.FireRating" in refs
-    assert "BIMGUARD-WIN.AcousticRating" in refs
-    assert "BIMGUARD-WIN.SecurityRating" in refs
-    assert "BIMGUARD-WIN.ThermalTransmittance" in refs
-    assert "BIMGUARD-WIN.Infiltration" in refs
-    assert "BIMGUARD-WIN.IsExternal" in refs
-    assert "BIMGUARD-WIN.HandicapAccessible" in refs
-    assert "BIMGUARD-WIN.FireExit" in refs
-    assert "BIMGUARD-WIN.SelfClosing" in refs
-    assert "BIMGUARD-WIN.SmokeStop" in refs
-
-    # Verify idempotency
-    count_second_run = seed_architectural_code_rules(rules_svc)
-    assert count_second_run == 0
-
-
-def _rule_service_with_rows(rows: list[dict]) -> RuleService:
-    """Build a RuleService backed by an in-memory MockTableAdapter seeded with
-    *rows*. list_by_ruleset() is @cache_db_query-decorated against a GLOBAL
-    process-wide cache keyed only on the ruleset_id argument (not on which
-    RuleService/mock instance is asking) -- callers MUST clear_cache() first
-    or a stale result from a differently-seeded mock in an earlier test will
-    be returned instead of this one's.
-    """
-    from app.services.cache import clear_cache
-
-    clear_cache()
-    mock_rules = MockTableAdapter(rows)
-    mock_folders = MockTableAdapter()
-    return RuleService(rules_repo=mock_rules, folders_repo=mock_folders)
-
-
 def test_egress_analysis_engine_implements_rule_evaluator():
     """Verify EgressAnalysisEngine conforms to RuleEvaluator protocol and
-    handles records, given BUILDING-CODE-PART9 rules explicitly configured
-    for both thresholds it checks (9.9.10.1 travel distance, 9.9.4.1 min
-    exits) -- there is no hardcoded fallback to rely on any more, so the
-    DB state a PASS/FAIL verdict depends on must be seeded here.
-    """
-    rules_svc = _rule_service_with_rows([
-        {"id": 1, "reference": "CODE 9.9.10.1", "check_value": 25.0},
-        {"id": 2, "reference": "CODE 9.9.4.1", "check_value": 1},
-    ])
-    engine = EgressAnalysisEngine(rules_service=rules_svc)
+    handles records."""
+    engine = EgressAnalysisEngine(
+        rules=limits(egress__max_travel_distance=25.0, egress__min_exits_per_floor=1)
+    )
     assert isinstance(engine, RuleEvaluator)
     assert engine.rule_type == "ARCH-EGRESS-001"
 
@@ -188,14 +136,8 @@ def test_egress_analysis_engine_implements_rule_evaluator():
 
 
 def test_egress_analysis_engine_not_assessed_when_unconfigured():
-    """With no BUILDING-CODE-PART9 rule for either 9.9.10.1 or 9.9.4.1, the
-    engine must report NOT_ASSESSED rather than falling back to a hardcoded
-    residential default (25m travel distance, 1 min exit) -- that fallback
-    was removed on purpose so a check only ever reflects what's actually
-    configured.
-    """
-    rules_svc = _rule_service_with_rows([])  # nothing seeded
-    engine = EgressAnalysisEngine(rules_service=rules_svc)
+    """Without limits the engine reports NOT_ASSESSED; it has no defaults."""
+    engine = EgressAnalysisEngine()
 
     res_travel = engine.evaluate({
         "space_guid": "SP-099",
@@ -221,16 +163,10 @@ def test_egress_analysis_engine_not_assessed_when_unconfigured():
 
 def test_spatial_daylight_engine_implements_rule_evaluator():
     """Verify SpatialDaylightEngine conforms to RuleEvaluator protocol and
-    handles records, given BUILDING-CODE-PART9 rules explicitly configured
-    for both thresholds it checks (9.7.2.3 daylight ratio, 9.10.9/IfcWall
-    fire rating) -- there is no hardcoded fallback to rely on any more, so
-    the DB state a PASS/FAIL verdict depends on must be seeded here.
-    """
-    rules_svc = _rule_service_with_rows([
-        {"id": 3, "reference": "CODE 9.7.2.3", "check_value": 0.10, "unit": "ratio"},
-        {"id": 4, "reference": "CODE 9.10.9", "check_value": 45.0, "target_ifc_class": "IfcWall"},
-    ])
-    engine = SpatialDaylightEngine(rules_service=rules_svc)
+    handles records."""
+    engine = SpatialDaylightEngine(
+        rules=limits(spatial__min_daylight_ratio=0.10, spatial__min_fire_rating=45.0)
+    )
     assert isinstance(engine, RuleEvaluator)
     assert engine.rule_type == "ARCH-SPATIAL-001"
 
@@ -291,15 +227,11 @@ def test_spatial_daylight_engine_implements_rule_evaluator():
 
 
 def test_spatial_daylight_engine_not_assessed_when_unconfigured():
-    """With no BUILDING-CODE-PART9 rule for either 9.7.2.3 or 9.10.9/IfcWall,
-    the engine must report NOT_ASSESSED rather than falling back to a
-    hardcoded residential default (0.10 daylight ratio, 45 min fire rating)
-    -- that fallback was removed on purpose. A wall with NO rating declared
-    at all still FAILs regardless, since that's a data-completeness problem
-    independent of what threshold is configured.
+    """Without limits the engine reports NOT_ASSESSED; it has no defaults.
+
+    A wall that declares no rating still fails, because that is missing data.
     """
-    rules_svc = _rule_service_with_rows([])  # nothing seeded
-    engine = SpatialDaylightEngine(rules_service=rules_svc)
+    engine = SpatialDaylightEngine()
 
     res_daylight = engine.evaluate({
         "space_guid": "SP-77",

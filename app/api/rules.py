@@ -772,16 +772,16 @@ def seed_rules(
     service: Annotated[RuleService, Depends(get_rules_service)],
     profiles: Annotated[ProfileService, Depends(get_profile_service)],
 ) -> RuleSeedResponse:
-    """Seed the architectural building-code rules into the rule library.
+    """Add missing rules from the configured rule packs to the rule library.
 
     Superadmin only: this reseeds the platform's built-in engine rulesets
     (shared by every organization), not a per-org content ruleset, so a
     per-org grant check doesn't apply the way it does for the routes above.
     """
     _require_superadmin(current_user, profiles)
-    from app.services.ruleset_seeder import seed_engine_rulesets
+    from app.services.ruleset_seeder import seed_rule_packs
 
-    seeded = seed_engine_rulesets(service)
+    seeded = seed_rule_packs(service)
     total_rules = service.count()
     return RuleSeedResponse(
         success=True,

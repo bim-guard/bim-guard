@@ -20,12 +20,18 @@ from __future__ import annotations
 import pytest
 from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 from bimguard_core.ifc_reader.ifc_spatial import (
-    _is_sleeping_room,
     check_egress_window_openings,
-    compute_egress_clear_opening,
 )
+from bimguard_core.ifc_reader.ifc_spatial import compute_egress_clear_opening as _compute
 
 from tests.ifc_factory import Building
+from tests.sample_rules import WORDS
+
+_SLEEPING = WORDS.rooms.groups["sleeping"]
+
+
+def compute_egress_clear_opening(operation_type, width_mm, height_mm):
+    return _compute(operation_type, width_mm, height_mm, WORDS.window_openings)
 
 
 # ── Pure layer ────────────────────────────────────────────────────────────────
@@ -33,15 +39,15 @@ from tests.ifc_factory import Building
 
 class TestIsSleepingRoom:
     def test_bedroom_names_match(self):
-        assert _is_sleeping_room("Master Bedroom") is True
-        assert _is_sleeping_room("Guest Bedroom 2") is True
-        assert _is_sleeping_room("bedroom") is True
+        assert _SLEEPING.includes("Master Bedroom") is True
+        assert _SLEEPING.includes("Guest Bedroom 2") is True
+        assert _SLEEPING.includes("bedroom") is True
 
     def test_non_sleeping_rooms_do_not_match(self):
-        assert _is_sleeping_room("Living Room") is False
-        assert _is_sleeping_room("Kitchen") is False
-        assert _is_sleeping_room("") is False
-        assert _is_sleeping_room(None) is False
+        assert _SLEEPING.includes("Living Room") is False
+        assert _SLEEPING.includes("Kitchen") is False
+        assert _SLEEPING.includes("") is False
+        assert _SLEEPING.includes(None) is False
 
 
 class TestComputeEgressClearOpening:
@@ -156,6 +162,7 @@ def _adjacency_for(space, window):
 
 
 _THRESHOLDS = dict(
+    sleeping=_SLEEPING, openings=WORDS.window_openings,
     min_clear_area_m2=0.35, min_clear_width_mm=380.0,
     min_clear_height_mm=380.0, max_sill_height_mm=1100.0,
 )

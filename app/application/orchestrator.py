@@ -100,6 +100,7 @@ class BIMGuard_App:
         from app.services.models_service import ModelsService
         from app.services.pipeline_services import AnalysisService
         from app.services.projects_service import ProjectsService
+        from app.services.rule_packs import active_ruleset
         from app.services.rules_service import RuleService
 
         started_at = time.monotonic()
@@ -147,6 +148,7 @@ class BIMGuard_App:
 
         documents = self._load_documents(documents_svc, doc_ids, log_progress)
 
+        ruleset = active_ruleset(rules_svc, rule_folders)
         try:
             ifc = self._extract_ifc(
                 models_svc,
@@ -156,6 +158,7 @@ class BIMGuard_App:
                 include_spaces=include_spaces,
                 include_type_definitions=include_type_definitions,
                 log_progress=log_progress,
+                ruleset=ruleset,
             )
         except ValueError as exc:
             return {"error": str(exc)}
@@ -169,7 +172,7 @@ class BIMGuard_App:
             ifc=ifc,
             project_id=project_id,
             log_progress=log_progress,
-            rules_svc=rules_svc,
+            ruleset=ruleset,
         )
 
         graph_summary, graph_engine_issues, graph_engine_error = (
@@ -318,6 +321,7 @@ class BIMGuard_App:
         include_spaces: bool,
         include_type_definitions: bool,
         log_progress,
+        ruleset=None,
     ) -> dict:
         """Resolve, parse and summarise the project's IFC model."""
         from app.application.orchestrator_ifc import extract_ifc
@@ -330,6 +334,7 @@ class BIMGuard_App:
             include_spaces=include_spaces,
             include_type_definitions=include_type_definitions,
             log_progress=log_progress,
+            ruleset=ruleset,
         )
 
     @staticmethod
@@ -617,7 +622,7 @@ class BIMGuard_App:
         log_progress,
         egress_engine=None,
         spatial_engine=None,
-        rules_svc=None,
+        ruleset=None,
     ) -> tuple[list[dict], str | None]:
         """Opt-in engine_registry side-channel for the two existing ARCH engines.
 
@@ -643,8 +648,7 @@ class BIMGuard_App:
         and every other existing key are completely unaffected either way.
 
         `egress_engine`/`spatial_engine` are optional DI seams (tests inject
-        instances built with an explicit `rules_service`); omitted, each
-        engine constructs its own default `RuleService()`.
+        their own instances); omitted, each engine uses `ruleset`.
         """
         if not enable_arch_engines:
             return [], None
@@ -658,14 +662,8 @@ class BIMGuard_App:
             from app.modules.comparator.issue_adapter import lift_engine_result
             from app.modules.comparator.issue_schema import to_dict as issue_to_dict
 
-            compiled_ruleset = None
-            if rules_svc is not None and (egress_engine is None or spatial_engine is None):
-                from app.services.ruleset_compiler import compile_ruleset
-
-                compiled_ruleset = compile_ruleset(rules_svc, "BUILDING-CODE-PART9")
-
-            egress_engine = egress_engine or EgressAnalysisEngine(rules=compiled_ruleset)
-            spatial_engine = spatial_engine or SpatialDaylightEngine(rules=compiled_ruleset)
+            egress_engine = egress_engine or EgressAnalysisEngine(rules=ruleset)
+            spatial_engine = spatial_engine or SpatialDaylightEngine(rules=ruleset)
 
             egress_checks = ifc.get("egress_checks") or {}
             spatial_checks = ifc.get("spatial_checks") or {}

@@ -25,7 +25,6 @@ from typing import Any
 
 from bimguard_core._helpers.room_types import (
     ROOM_SCOPE_KEYS,
-    ROOM_TYPES,
     UNKNOWN_ROOM_TYPE,
     name_mentions,
 )
@@ -221,7 +220,9 @@ class ComplianceComparator:
 
         for el in elements:
             actual = el.get("actual_value")
-            covered, scope_notes = self._in_room_scope(item.get("applies_when") or {}, el)
+            covered, scope_notes = self._in_room_scope(
+                item.get("applies_when") or {}, el, set(item.get("known_room_types") or ())
+            )
             if not covered:
                 outside += 1
                 all_elements.append(self._entry(el, actual, "NOT_APPLICABLE", "outside rule scope", []))
@@ -271,13 +272,13 @@ class ComplianceComparator:
 
     # ── Room scope ────────────────────────────────────────────────────────────
 
-    def _in_room_scope(self, scope: dict, el: dict) -> tuple[bool, list[str]]:
+    def _in_room_scope(self, scope: dict, el: dict, known_types: set[str]) -> tuple[bool, list[str]]:
         notes = []
         for key, wanted in scope.items():
             if key not in ROOM_SCOPE_KEYS:
                 notes.append(f"Scope condition {key!r} is not supported yet.")
                 continue
-            answer, note = self._room_predicate(key, wanted, el)
+            answer, note = self._room_predicate(key, wanted, el, known_types)
             if answer == NO_MATCH:
                 return False, []
             if answer == UNDETERMINED:
@@ -285,7 +286,7 @@ class ComplianceComparator:
         return True, notes
 
     @staticmethod
-    def _room_predicate(key: str, expected, el: dict) -> tuple[str, str]:
+    def _room_predicate(key: str, expected, el: dict, known_types: set[str]) -> tuple[str, str]:
         """Evaluate a room-scope predicate against the rooms an element connects to.
 
         An element can bound several rooms (a door joins two), so the type
@@ -321,7 +322,7 @@ class ComplianceComparator:
         # A label in the vocabulary is a synonym-aware type. Any other label a
         # rule names is matched against the room names literally, so a model
         # may call its rooms anything and a rule may ask for any of them.
-        vocabulary = wanted_cf & ROOM_TYPES
+        vocabulary = wanted_cf & known_types
         custom = wanted_cf - vocabulary
         names = el.get("connected_rooms")
         if custom and names is None:
