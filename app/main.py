@@ -2,209 +2,72 @@
 
 from __future__ import annotations
 
-import logging
-import os
-import uuid
-from contextlib import asynccontextmanager
 from pathlib import Path
-from threading import Thread
-from time import perf_counter
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from httpx import TransportError
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.middleware.gzip import GZipMiddleware
 
-from app.api import (
-    analyze as api_analyze,
-)
-from app.api import (
-    audit_log as api_audit_log,
-)
-from app.api import (
-    auth as api_auth,
-)
-from app.api import (
-    bcf_routes as api_bcf,
-)
-from app.api import (
-    bsdd as api_bsdd,
-)
-from app.api import (
-    cde_integration as api_cde,
-)
-from app.api import (
-    copilot as api_copilot,
-)
-from app.api import (
-    dashboard as api_dashboard,
-)
-from app.api import (
-    digital_inspector as api_digital_inspector,
-)
-from app.api import (
-    documents as api_documents,
-)
-from app.api import (
-    evaluation as api_evaluation,
-)
-from app.api import (
-    events as api_events,
-)
-from app.api import (
-    graph_routes as api_graph,
-)
-from app.api import (
-    llm_calls as api_llm_calls,
-)
-from app.api import (
-    llm_provider_instances as api_llm_provider_instances,
-)
-from app.api import (
-    models as api_models,
-)
-from app.api import (
-    naming_config as api_naming_config,
-)
-from app.api import (
-    organizations as api_organizations,
-)
-from app.api import (
-    parsing_engine_instances as api_parsing_engine_instances,
-)
-from app.api import (
-    parsing_engines as api_parsing_engines,
-)
-from app.api import (
-    permissions as api_permissions,
-)
-from app.api import (
-    projects as api_projects,
-)
-from app.api import (
-    repositories as api_repositories,
-)
-from app.api import (
-    rules as api_rules,
-)
-from app.api import (
-    scim as api_scim,
-)
-from app.api import (
-    settings as api_settings,
-)
-from app.api import (
-    sparql_routes as api_sparql,
-)
+from app.api.projects import get_authorized_project
 from app.environment import load_env_file
-from app.logging_config import TRACE, configure_logging, get_logger, reset_request_id, set_request_id
-from app.mcp_server import mount_mcp
+from app.lifespan import (
+    _apply_persisted_log_level as _apply_persisted_log_level,
+)
+from app.lifespan import (
+    _backfill_code_metadata as _backfill_code_metadata,
+)
+from app.lifespan import (
+    _schedule_seed_library_once_per_host as _schedule_seed_library_once_per_host,
+)
+from app.lifespan import (
+    _seed_library as _seed_library,
+)
+from app.lifespan import (
+    _seed_library_once_per_host as _seed_library_once_per_host,
+)
+from app.lifespan import (
+    lifespan,
+)
+from app.logging_config import configure_logging, get_logger
+from app.middleware import (
+    AgentDiscoveryLinkMiddleware as AgentDiscoveryLinkMiddleware,
+)
+from app.middleware import (
+    RequestLoggingMiddleware as RequestLoggingMiddleware,
+)
+from app.middleware import (
+    SecurityHeadersMiddleware as SecurityHeadersMiddleware,
+)
+from app.middleware import (
+    _resolve_allowed_origins as _resolve_allowed_origins,
+)
+from app.middleware import (
+    register_exception_handlers,
+    register_middleware,
+)
+from app.middleware import (
+    request_validation_error_handler as request_validation_error_handler,
+)
+from app.middleware import (
+    supabase_transport_error_handler as supabase_transport_error_handler,
+)
+from app.middleware import (
+    unhandled_exception_handler as unhandled_exception_handler,
+)
+from app.modules.contracts import HealthCheckResponse
+from app.routers import register_routers
 from app.seo_routing import (
     SUFFIX_MEDIA_TYPES,
     WELL_KNOWN_MEDIA_TYPES,
     canonical_redirect,
     is_spa_path,
     prefers_markdown,
-    x_robots_for_api,
 )
-from app.modules.contracts import HealthCheckResponse
-
-try:
-    import fcntl
-except ImportError:  # pragma: no cover - non-POSIX platforms
-    fcntl = None
 
 load_env_file()
 configure_logging()
 logger = get_logger(__name__)
-
-
-
-def _apply_persisted_log_level() -> None:
-    """Let the DB-backed log level win when no env override is present."""
-    if (
-        os.environ.get("BIM_GUARD_LOG_LEVEL")
-        or os.environ.get("LOG_LEVEL")
-        or os.environ.get("BIM_GUARD_VERBOSITY")
-    ):
-        return
-    try:
-        from app.bootstrap import get_container
-        from app.logging_config import set_log_level
-
-        level = get_container().settings_service.get("BIM_GUARD_LOG_LEVEL", "")
-        if level:
-            set_log_level(level)
-    except Exception:
-        logger.debug("Could not load persisted log level", exc_info=True)
-
-
-_apply_persisted_log_level()
-
-
-# --- Database Seeding ---
-def _backfill_code_metadata(svc) -> None:
-    """Add mechanism/ruleset metadata to legacy seed rules that predate meta columns."""
-    for rule in svc.list_rules():
-        if rule.get("extraction_method") == "seed" and not rule.get("ruleset_id"):
-            svc._rules.update(
-                updates={
-                    "mechanism": "CODE",
-                    "ruleset_id": "BUILDING-CODE-PART9",
-                    "rule_category": "property_check",
-                },
-                pk_values=rule["id"],
-            )
-
-
-def _seed_library() -> None:
-    """Populate the rule library with engine rulesets and building-code rulesets."""
-    try:
-        from app.bootstrap import get_container
-        from app.services.ruleset_seeder import (
-            seed_default_code_rulesets,
-            seed_engine_rulesets,
-        )
-
-        svc = get_container().rules_service
-        _backfill_code_metadata(svc)
-        seed_engine_rulesets(svc)
-        # BUILDING-CODE-PART9 and its extension back the Architecture theme,
-        # which reads them through RuleService.list_code_rules(). The seeder
-        # existed but nothing called it, so the thresholds the theme checks
-        # against came from its hardcoded fallbacks on any database where the
-        # rules had not been loaded by hand. seed_default_code_rulesets() also
-        # calls seed_architectural_code_rules(), which this replaces.
-        seed_default_code_rulesets(svc)
-    except Exception:
-        logger.warning("Rule library seeding failed; continuing startup", exc_info=True)
-
-
-def _seed_library_once_per_host() -> None:
-    """Run startup seeding in only one process when multiple workers boot."""
-    lock_path = Path("data") / ".seed_library.lock"
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-
-    try:
-        with lock_path.open("a+") as lock_file:
-            if fcntl is not None:
-                try:
-                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except OSError:
-                    return
-            _seed_library()
-    except Exception:
-        logger.warning("Could not acquire seeding lock; skipping seed", exc_info=True)
-
-
-def _schedule_seed_library_once_per_host() -> None:
-    """Kick off library seeding in the background so startup can return quickly."""
-    Thread(target=_seed_library_once_per_host, daemon=True).start()
 
 
 # ==============================================================================
@@ -259,15 +122,6 @@ TAGS_METADATA = [
     },
 ]
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    _schedule_seed_library_once_per_host()
-    yield
-    from app.services.compute_pool import shutdown_compute_pool
-
-    shutdown_compute_pool()
-
-
 app = FastAPI(
     title="BIM Guard",
     summary="OpenBIM compliance gateway: IFC code checking, BCF issues and ISO 19650 CDE governance.",
@@ -290,287 +144,9 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-def _resolve_allowed_origins(env_str: str | None = None) -> list[str]:
-    """Resolve CORS origins by unioning default local origins with any custom domains."""
-    default_origins = [
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:8000",
-        "http://127.0.0.1:8000",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ]
-    raw = os.getenv("BIM_GUARD_ALLOWED_ORIGINS", "") if env_str is None else env_str
-    custom = [o.strip() for o in raw.split(",") if o.strip()]
-    if "*" in custom:
-        return ["*"]
-    return list(dict.fromkeys(default_origins + custom))
-
-
-allowed_origins = _resolve_allowed_origins()
-allow_creds = "*" not in allowed_origins
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=allowed_origins,
-    allow_credentials=allow_creds,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-app.add_middleware(GZipMiddleware, minimum_size=1024)
-
-
-class SecurityHeadersMiddleware(BaseHTTPMiddleware):
-    """Add standard defense-in-depth HTTP security headers to all responses."""
-
-    async def dispatch(self, request: Request, call_next):
-        response = await call_next(request)
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        response.headers.setdefault("Permissions-Policy", "geolocation=(), camera=(), microphone=()")
-        response.headers.setdefault(
-            "Content-Security-Policy",
-            # script-src keeps 'unsafe-inline' deliberately, not by default:
-            # frontend/index.html ships a small inline dark-mode bootstrap
-            # <script> (runs before Svelte hydrates, to avoid a flash of the
-            # wrong theme) and a `type="importmap"` block pinning the web-ifc
-            # CDN import, both of which CSP treats as inline script elements.
-            # Neither is user-controlled, so this doesn't open an injection
-            # vector for reflected/stored XSS payloads elsewhere on the page,
-            # but it does mean script-src doesn't block inline <script>
-            # injected by an XSS bug. Tightening this further would require
-            # moving both scripts to hashed/nonced sources tracked in lockstep
-            # with the built frontend/dist/index.html.
-            #
-            # esm.sh and unpkg.com are on script-src because
-            # static/js/viewer/ifc-viewer.js dynamically imports the ThatOpen
-            # viewer stack and three.js from esm.sh, and index.html's
-            # importmap pins web-ifc to unpkg.com -- both are CSP script
-            # sources even though nothing is a <script src> tag. fonts.
-            # googleapis.com/gstatic.com are on style-src/font-src for the
-            # Google Fonts stylesheet index.html links.
-            #
-            # static.cloudflareinsights.com is on script-src because
-            # Cloudflare Web Analytics automatically injects beacon.min.js
-            # when serving bim-guard.xyz through Cloudflare's edge network.
-            #
-            # worker-src and child-src include 'self' and blob: because
-            # @thatopen/fragments uses multithreading web workers instantiated
-            # dynamically from blob: URLs via URL.createObjectURL.
-            "default-src 'self'; "
-            "img-src 'self' data: blob: https:; "
-            "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://esm.sh https://unpkg.com https://static.cloudflareinsights.com; "
-            "worker-src 'self' blob:; "
-            "child-src 'self' blob:; "
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-            "connect-src 'self' ws: wss: https: http: blob:; "
-            "font-src 'self' data: https://fonts.gstatic.com; "
-            "frame-ancestors 'none'; "
-            "object-src 'none';",
-        )
-        return response
-
-
-app.add_middleware(SecurityHeadersMiddleware)
-
-
-_SLOW_REQUEST_MS = float(os.environ.get("BIM_GUARD_SLOW_REQUEST_MS", "2000") or 2000)
-_QUIET_PATHS = frozenset({"/api/health"})
-
-
-class RequestLoggingMiddleware(BaseHTTPMiddleware):
-    """Tag each request with an id and log its latency.
-
-    The id (an incoming ``X-Request-ID`` if the client or proxy sent a sane
-    one, else a fresh one) is bound to the log context so every record the
-    request produces carries it, and is echoed back in the response header.
-    Requests slower than ``BIM_GUARD_SLOW_REQUEST_MS`` (default 2000) and all
-    5xx responses are logged at WARNING; the rest at DEBUG. Health checks are
-    TRACE-only so they do not drown the log.
-    """
-
-    async def dispatch(self, request: Request, call_next):
-        incoming = request.headers.get("x-request-id", "")
-        request_id = incoming if 0 < len(incoming) <= 64 and incoming.isprintable() else uuid.uuid4().hex[:12]
-        token = set_request_id(request_id)
-        started = perf_counter()
-        path = request.url.path
-        try:
-            try:
-                response = await call_next(request)
-            except Exception:
-                logger.exception(
-                    "Request failed method=%s path=%s duration_ms=%.1f",
-                    request.method,
-                    path,
-                    (perf_counter() - started) * 1000,
-                )
-                raise
-            response.headers["X-Request-ID"] = request_id
-            if not path.startswith("/static/") and not path.startswith("/assets/"):
-                duration_ms = (perf_counter() - started) * 1000
-                if path in _QUIET_PATHS and response.status_code < 500:
-                    level = TRACE
-                elif response.status_code >= 500 or duration_ms >= _SLOW_REQUEST_MS:
-                    level = logging.WARNING
-                else:
-                    level = logging.DEBUG
-                logger.log(
-                    level,
-                    "Request method=%s path=%s status=%d duration_ms=%.1f%s",
-                    request.method,
-                    path,
-                    response.status_code,
-                    duration_ms,
-                    " SLOW" if duration_ms >= _SLOW_REQUEST_MS else "",
-                )
-            return response
-        finally:
-            reset_request_id(token)
-
-
-class AgentDiscoveryLinkMiddleware(BaseHTTPMiddleware):
-    """Advertise API discovery docs via the Link header and keep private API paths out of indexes."""
-
-    LINK_HEADER = (
-        '</api/openapi.json>; rel="service-desc", '
-        '</api/docs>; rel="service-doc", '
-        '</.well-known/api-catalog>; rel="api-catalog", '
-        '</auth.md>; rel="auth"'
-    )
-
-    async def dispatch(self, request: Request, call_next):
-        response = await call_next(request)
-        response.headers.setdefault("Link", self.LINK_HEADER)
-        # WHY a header rather than robots.txt Disallow alone: a disallowed URL can
-        # still be indexed from inbound links because the crawler never sees a noindex.
-        x_robots = x_robots_for_api(request.url.path)
-        if x_robots:
-            response.headers.setdefault("X-Robots-Tag", x_robots)
-        return response
-
-
-app.add_middleware(AgentDiscoveryLinkMiddleware)
-app.add_middleware(RequestLoggingMiddleware)
-
-
-@app.exception_handler(TransportError)
-async def supabase_transport_error_handler(request: Request, exc: TransportError) -> JSONResponse:
-    """Report an unreachable Supabase as a clean 503 instead of a bare 500.
-
-    Every Supabase/PostgREST call already retries transient transport
-    failures (``execute_with_retry`` in ``app.services.db_adapters``), so this
-    only fires once those retries are exhausted -- Supabase was unreachable
-    for the whole request, not a one-off blip. Without this handler the
-    exception falls through to Starlette's default error response, which is
-    plain text with no JSON body, so the frontend's error parsing
-    (``handleResponse`` in ``frontend/src/lib/api.ts``) has nothing to read
-    and falls back to a bare "Internal Server Error (500)".
-    """
-    logger.warning("Supabase unreachable on %s %s: %s", request.method, request.url.path, exc)
-    return JSONResponse(
-        status_code=503,
-        content={"detail": "Database temporarily unavailable. Please try again."},
-    )
-
-
-@app.exception_handler(RequestValidationError)
-async def request_validation_error_handler(
-    request: Request, exc: RequestValidationError
-) -> JSONResponse:
-    """Flatten FastAPI's default 422 body to the app-wide ``{"detail": str}`` shape.
-
-    Every other error response in this app (``HTTPException(detail=...)``) is a
-    plain string, but a 422 raised by Pydantic validation defaults to
-    ``{"detail": [{"loc": [...], "msg": ..., "type": ...}, ...]}`` instead. The
-    frontend's ``handleResponse`` (``frontend/src/lib/api.ts``) already flattens
-    that array client-side for display, so this mirrors the exact same
-    ``"field: message"`` joining here, making the wire format consistent for
-    any other consumer (a script, another client) that only expects a string.
-    """
-    parts: list[str] = []
-    for err in exc.errors():
-        loc = err.get("loc") or ()
-        field = ".".join(str(p) for p in loc[1:])
-        msg = err.get("msg", "Invalid value")
-        parts.append(f"{field}: {msg}" if field else str(msg))
-    detail = "; ".join(parts) or "Invalid request."
-    return JSONResponse(status_code=422, content={"detail": detail})
-
-
-@app.exception_handler(Exception)
-async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    """Turn an unhandled exception into a clean 500 JSON body instead of Starlette's blank one.
-
-    Without this, an exception with no matching handler above falls through to
-    Starlette's default error response -- plain text, no JSON body, and no
-    logging -- so the frontend's ``handleResponse`` has nothing to parse and
-    the failure is invisible in the logs. This must stay registered last: more
-    specific handlers (``TransportError``, ``RequestValidationError``) are
-    matched first by FastAPI regardless of source order, but keeping this one
-    last in the file makes that precedence obvious to a reader.
-    """
-    logger.exception("Unhandled exception on %s %s", request.method, request.url.path, exc_info=exc)
-    return JSONResponse(status_code=500, content={"detail": "Internal server error."})
-
-
-# Register API Gateway routers directly under /api prefix
-app.include_router(api_auth.router, prefix="/api/auth", tags=["Auth"])
-app.include_router(api_dashboard.router, prefix="/api/dashboard", tags=["Dashboard"])
-app.include_router(api_projects.router, prefix="/api/projects", tags=["Projects"])
-app.include_router(api_models.router, prefix="/api", tags=["Models"])
-app.include_router(
-    api_organizations.router, prefix="/api/organizations", tags=["Organizations"]
-)
-app.include_router(
-    api_digital_inspector.router, prefix="/api/projects", tags=["Digital Inspector"]
-)
-app.include_router(api_repositories.router, prefix="/api/repositories", tags=["Repositories"])
-app.include_router(api_rules.flexible_router, prefix="/api/rules", tags=["Rules"])
-app.include_router(api_rules.router, prefix="/api/rules", tags=["Rules"])
-app.include_router(api_analyze.router, prefix="/api/analyze", tags=["Analysis"])
-app.include_router(api_evaluation.router, prefix="/api/evaluation", tags=["Evaluation"])
-app.include_router(api_documents.router, prefix="/api/documents", tags=["Documents"])
-app.include_router(api_documents.flexible_router, prefix="/api/documents", tags=["Documents"])
-app.include_router(api_cde.router, prefix="/api/cde", tags=["OpenCDE"])
-app.include_router(api_bsdd.router, prefix="/api/bsdd", tags=["bSDD"])
-app.include_router(api_bcf.public_router, prefix="/api/bcf", tags=["BCF API"])
-app.include_router(api_bcf.router, prefix="/api/bcf", tags=["BCF API"])
-app.include_router(api_settings.router, prefix="/api/settings", tags=["Settings"])
-app.include_router(
-    api_naming_config.router, prefix="/api/naming-config", tags=["ISO 19650 Naming"]
-)
-app.include_router(
-    api_parsing_engines.router,
-    prefix="/api/parsing-engines",
-    tags=["Parsing Engines"],
-)
-app.include_router(
-    api_parsing_engine_instances.router,
-    prefix="/api/organizations",
-    tags=["Parsing Engines"],
-)
-app.include_router(
-    api_permissions.router,
-    prefix="/api/permissions",
-    tags=["Permissions"],
-)
-app.include_router(
-    api_llm_provider_instances.router,
-    prefix="/api/organizations",
-    tags=["LLM Providers"],
-)
-app.include_router(api_sparql.router, prefix="/api", tags=["sparql"])
-app.include_router(api_graph.router, prefix="/api", tags=["Graph & Spatial Intelligence"])
-app.include_router(api_copilot.router, prefix="/api", tags=["Graph-RAG Copilot"])
-app.include_router(api_events.router, prefix="/api", tags=["Events"])
-app.include_router(api_audit_log.router, prefix="/api/audit-log", tags=["Audit Log"])
-app.include_router(api_llm_calls.router, prefix="/api/llm-calls", tags=["LLM Call Log"])
-app.include_router(api_scim.router, prefix="/api/scim/v2", tags=["SCIM"])
-
-# MCP server for external agents; forwards to the /api routes registered above.
-mount_mcp(app)
+register_middleware(app)
+register_exception_handlers(app)
+register_routers(app)
 
 
 
@@ -602,7 +178,7 @@ def health_check() -> HealthCheckResponse:
 def download_report_alias(
     fmt: str,
     project_id: int,
-    project: Annotated[dict, Depends(api_projects.get_authorized_project)],
+    project: Annotated[dict, Depends(get_authorized_project)],
     slug: str = "architecture",
 ):
     """Download analysis report in CSV, JSON, or BCF format."""

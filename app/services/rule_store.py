@@ -19,17 +19,8 @@ the shared app database — see RuleStore.__init__.
 
 import json
 
-try:
-    from app.services.persistence import PersistenceService
-    from app.services.rules_service import RuleService
-except ImportError:
-    # Running as a bare CLI script from app/modules/ — adjust sys.path first
-    import sys
-    from pathlib import Path
-
-    sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
-    from app.services.persistence import PersistenceService
-    from app.services.rules_service import RuleService
+from app.services.persistence import PersistenceService
+from app.services.rules_service import RuleService
 
 
 def _jload(value):
@@ -203,48 +194,6 @@ class RuleStore:
 
     def get_rules_sample(self, limit: int = 3) -> list[dict]:
         return [_to_cli(r) for r in self._svc.get_rules_sample(limit)]
-
-    def fetch_all_as_dataframe(self):
-        try:
-            import pandas as pd
-        except ImportError:
-            raise RuntimeError("pandas is required for fetch_all_as_dataframe()")
-        rules = self.get_all_rules()
-        if not rules:
-            import pandas as pd
-
-            return pd.DataFrame(
-                columns=[
-                    "ref",
-                    "rule_type",
-                    "target",
-                    "property_name",
-                    "operator",
-                    "check_value",
-                    "value_min",
-                    "value_max",
-                    "unit",
-                    "severity",
-                    "desc",
-                ]
-            )
-        import pandas as pd
-
-        return pd.DataFrame(rules)[
-            [
-                "ref",
-                "rule_type",
-                "target",
-                "property_name",
-                "operator",
-                "check_value",
-                "value_min",
-                "value_max",
-                "unit",
-                "severity",
-                "desc",
-            ]
-        ]
 
     def count(self) -> int:
         return self._svc.count()
