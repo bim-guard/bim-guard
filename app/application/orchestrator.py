@@ -319,7 +319,7 @@ class BIMGuard_App:
         log_progress,
     ) -> dict:
         """Resolve, parse and summarise the project's IFC model."""
-        from app.modules.orchestrator_ifc import extract_ifc
+        from app.application.orchestrator_ifc import extract_ifc
 
         return extract_ifc(
             models_svc,
@@ -384,8 +384,8 @@ class BIMGuard_App:
         library_rules: list[dict] = []
 
         try:
-            from .comparator import ComplianceComparator
-            from .reporter import ComplianceReporter
+            from app.modules.comparator import ComplianceComparator
+            from app.modules.reporter import ComplianceReporter
 
             if rule_folders:
                 # Each selected ruleset is loaded and checked as-is; rules from

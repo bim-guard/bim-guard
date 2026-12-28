@@ -158,18 +158,12 @@ source_modules = [
 ]
 forbidden_modules = [
     "app.api",
+    "app.application",
     "app.services",
     "app.workers",
     "app.bootstrap",
 ]
 ignored_imports = [
-    "app.modules.orchestrator -> app.services.documents_service",
-    "app.modules.orchestrator -> app.services.models_service",
-    "app.modules.orchestrator -> app.services.pipeline_services",
-    "app.modules.orchestrator -> app.services.projects_service",
-    "app.modules.orchestrator -> app.services.rules_service",
-    "app.modules.orchestrator -> app.services.compliance_decision_graph",
-    "app.modules.orchestrator -> app.services.pipeline_tracker",
     "app.modules.pipeline_io.file_upload -> app.services.object_storage",
     "app.modules.pipeline_io.file_upload -> app.services.persistence",
     "app.modules.pipeline_io.file_upload -> app.services.ifc_validation_service",
@@ -178,15 +172,18 @@ ignored_imports = [
     "app.modules.rule_reliability -> app.services.bsdd_ontology_repository",
     "app.modules.document_parsing.llamaindex_ingestor -> app.services.document_pages_service",
     "app.modules.document_parsing.llamaindex_ingestor -> app.services.llm_call_context",
-    "app.modules.llm_providers.key_resolver -> app.bootstrap",
 ]
 
 [[tool.importlinter.contracts]]
-name = "Services must not import API routers"
+name = "Services must not import application or API layers"
 type = "forbidden"
 source_modules = [
     "app.services",
 ]
 forbidden_modules = [
     "app.api",
+    "app.application",
+]
+ignored_imports = [
+    "app.digital_inspector.tools -> app.bootstrap",
 ]

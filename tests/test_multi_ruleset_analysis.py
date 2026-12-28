@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from app.modules.orchestrator import BIMGuard_App
+from app.application.orchestrator import BIMGuard_App
 from app.services.arch_analysis_service import ArchAnalysisService
 from app.services.rules_service import RuleService
 

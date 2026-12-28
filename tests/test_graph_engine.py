@@ -133,7 +133,7 @@ def _clear_trackers():
 
 
 def test_run_graph_intelligence_lifts_orphans_into_issues(monkeypatch):
-    from app.modules.orchestrator import BIMGuard_App
+    from app.application.orchestrator import BIMGuard_App
 
     graph = _graph_with(
         nodes=[("wall-1", {"ifc_type": "IfcWall", "label": "Wall 1"})],
@@ -154,7 +154,7 @@ def test_run_graph_intelligence_lifts_orphans_into_issues(monkeypatch):
 
 
 def test_run_graph_intelligence_reports_progress_under_its_own_run_key(monkeypatch):
-    from app.modules.orchestrator import BIMGuard_App
+    from app.application.orchestrator import BIMGuard_App
 
     graph = _graph_with(nodes=[], edges=[])
     monkeypatch.setattr(
@@ -174,7 +174,7 @@ def test_run_graph_intelligence_reports_progress_under_its_own_run_key(monkeypat
 
 
 def test_run_graph_intelligence_returns_nothing_without_a_reader():
-    from app.modules.orchestrator import BIMGuard_App
+    from app.application.orchestrator import BIMGuard_App
 
     summary, issues, error = BIMGuard_App._run_graph_intelligence(None, project_id=1)
 
@@ -201,7 +201,7 @@ class _FakeGraphService:
 
 
 def test_run_graph_intelligence_persists_into_the_injected_graph_service(monkeypatch):
-    from app.modules.orchestrator import BIMGuard_App
+    from app.application.orchestrator import BIMGuard_App
 
     graph = _graph_with(
         nodes=[
@@ -228,7 +228,7 @@ def test_run_graph_intelligence_persists_into_the_injected_graph_service(monkeyp
 
 
 def test_graph_persistence_failure_does_not_break_orphan_findings(monkeypatch):
-    from app.modules.orchestrator import BIMGuard_App
+    from app.application.orchestrator import BIMGuard_App
 
     graph = _graph_with(
         nodes=[("wall-1", {"ifc_type": "IfcWall", "label": "Wall 1"})],

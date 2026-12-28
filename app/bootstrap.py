@@ -22,7 +22,7 @@ from app.modules.document_parsing.engines.docling_driver import (
     DoclingHostedDriver,
     DoclingLocalDriver,
 )
-from app.modules.orchestrator import BIMGuard_App
+from app.application.orchestrator import BIMGuard_App
 from app.services.arch_analysis_service import ArchAnalysisService
 from app.services.audit_log_service import AuditLogService
 from app.services.db_adapters import DatabaseAdapter
@@ -435,6 +435,7 @@ def build_default_container() -> ApplicationContainer:
         documents_service=documents_service,
         engine_registry=registry,
         ruleset_access_service=ruleset_access_service,
+        evaluation_findings_repo=repos.evaluation_findings_repo,
     )
 
     evaluation_service = EvaluationService(
@@ -465,6 +466,11 @@ def build_default_container() -> ApplicationContainer:
         triplestore_service=graph_triplestore_service,
         graph_service=graph_service,
     )
+    from app.modules.llm_providers.key_resolver import register_provider_instances_service
+    from app.services.pipeline_services import PipelineOrchestratorService
+
+    register_provider_instances_service(llm_provider_instances_service)
+    PipelineOrchestratorService.register_workflow(bimguard_app)
 
     _start_background_prewarm()
 

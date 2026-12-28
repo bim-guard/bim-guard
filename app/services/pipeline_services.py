@@ -308,23 +308,26 @@ class EnhancementService:
 class PipelineOrchestratorService:
     """Service facade wrapping workflow execution for UI routes."""
 
-    @staticmethod
+    _workflow_instance: Any = None
+
+    @classmethod
+    def register_workflow(cls, workflow: Any) -> None:
+        """Register the configured application workflow instance (set by bootstrap)."""
+        cls._workflow_instance = workflow
+
+    @classmethod
     def orchestrate_workflow(
+        cls,
         project_id: int = 1,
         doc_ids: list[int] | None = None,
         **kwargs: Any,
     ) -> dict[str, Any]:
-        """Execute complete application workflow and return summary payload.
-
-        Delegates to the container's ``BIMGuard_App`` singleton rather than
-        constructing one inline, so this reuses the same
-        ``ProjectsService``/``ModelsService``/etc. instances every other
-        caller does instead of building a second, unwired copy of each.
-        """
-        from app.bootstrap import get_container
-
-        workflow = get_container().bimguard_app
-        return workflow.orchestrate_workflow(
+        """Execute complete application workflow and return summary payload."""
+        if cls._workflow_instance is None:
+            raise RuntimeError(
+                "PipelineOrchestratorService workflow is not registered; initialize ApplicationContainer first."
+            )
+        return cls._workflow_instance.orchestrate_workflow(
             project_id=project_id, doc_ids=doc_ids or [], **kwargs
         )
 

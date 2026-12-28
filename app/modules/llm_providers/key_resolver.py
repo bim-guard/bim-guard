@@ -9,6 +9,16 @@ call and never consults `llm_provider_instances`.
 from __future__ import annotations
 
 import os
+from typing import Any
+
+_PROVIDER_INSTANCES_SERVICE: Any = None
+
+
+def register_provider_instances_service(service: Any) -> None:
+    """Register the org-scoped LLM provider instances service (set by bootstrap)."""
+    global _PROVIDER_INSTANCES_SERVICE
+    _PROVIDER_INSTANCES_SERVICE = service
+
 
 #: Mirrors app/services/llm_model_service.py's _PROVIDER_KEYS -- the env var
 #: each provider's key falls back to when no DB instance is configured.
@@ -29,10 +39,8 @@ def resolve_api_key(provider: str, organization_id: int | None) -> str | None:
     """
     provider = provider.strip().lower()
 
-    if organization_id is not None:
-        from app.bootstrap import get_container
-
-        service = get_container().llm_provider_instances_service
+    if organization_id is not None and _PROVIDER_INSTANCES_SERVICE is not None:
+        service = _PROVIDER_INSTANCES_SERVICE
         candidates = [
             row
             for row in service.list_instances(organization_id)

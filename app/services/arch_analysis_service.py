@@ -37,6 +37,7 @@ class ArchAnalysisService:
         engine_registry: RuleEngineRegistry | None = None,
         ruleset_access_service: RulesetAccessService | None = None,
         fp_classifier: ActiveLearningFPClassifier | None = None,
+        evaluation_findings_repo: Any | None = None,
     ) -> None:
         """Initialize architectural analysis service with explicit dependencies."""
         self._projects = projects_service if projects_service is not None else ProjectsService()
@@ -46,6 +47,7 @@ class ArchAnalysisService:
         self._registry = engine_registry if engine_registry is not None else DEFAULT_ENGINE_REGISTRY
         self._ruleset_access = ruleset_access_service
         self._fp_classifier = fp_classifier
+        self._evaluation_findings_repo = evaluation_findings_repo
 
     def _run_orchestrator(self, project_id: int, rule_folder: str | list[str]) -> dict:
         """Validate ruleset access and run the orchestrator, returning its raw payload.
@@ -184,16 +186,15 @@ class ArchAnalysisService:
             return self._fp_classifier
 
         clf = ActiveLearningFPClassifier()
-        try:
-            from app.bootstrap import get_container
-
-            rows = get_container().evaluation_findings_repo.rows_where(
-                "human_verdict IS NOT NULL", []
-            )
-            if rows:
-                clf.fit(rows)
-        except Exception:
-            logger.debug("Using prior-only FP classifier (no reviewed findings loaded)")
+        if self._evaluation_findings_repo is not None:
+            try:
+                rows = self._evaluation_findings_repo.rows_where(
+                    "human_verdict IS NOT NULL", []
+                )
+                if rows:
+                    clf.fit(rows)
+            except Exception:
+                logger.debug("Using prior-only FP classifier (no reviewed findings loaded)")
         self._fp_classifier = clf
         return clf
 

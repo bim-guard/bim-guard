@@ -13,7 +13,7 @@ enrichment step itself with a reader that *can* resolve a value.
 import ifcopenshell
 import ifcopenshell.api
 
-from app.modules.orchestrator import BIMGuard_App
+from app.application.orchestrator import BIMGuard_App
 
 
 def _noop_log_progress(*_args, **_kwargs) -> None:

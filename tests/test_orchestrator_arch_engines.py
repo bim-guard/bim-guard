@@ -7,7 +7,7 @@ registered `EgressAnalysisEngine`/`SpatialDaylightEngine` `RuleEvaluator`s
 tests/test_arch_engine_di.py, which only exercises them directly).
 """
 
-from app.modules.orchestrator import BIMGuard_App
+from app.application.orchestrator import BIMGuard_App
 from app.services.cache import clear_cache
 from app.services.db_adapters import DatabaseAdapter
 from app.services.rules_service import RuleService
