@@ -87,31 +87,18 @@ _SCOPE_CEILING_SUFFIXES = {
 }
 
 #: Predicate keys matched against a list-valued field of the element record.
-#: Matching is case-insensitive and accepts a substring, so "IfcWall" in a
-#: `penetrates` list also matches a host typed IfcWallStandardCase, and
-#: "gypsum" matches a material named "5/8in Type X Gypsum Board".
+#: Matching is case-insensitive and accepts a substring, so "gypsum" matches a material named "5/8in Type X Gypsum Board".
 _SCOPE_LIST_FIELDS = {
     "element_type_any_of": "element_type",
     "storey_any_of": "storey",
     "space_any_of": "space",
     "material_any_of": "materials",
-    # Host predicates. `host_*` describes what the element passes THROUGH, as
-    # resolved by ifc_reader.ifc_penetrations, and is a different
-    # question from `material_any_of`, which is the element's own material.
-    # Confusing the two is how a steel pipe in a gypsum wall looks like a
-    # gypsum pipe.
-    "penetrates": "host_classes",
-    "host_class_any_of": "host_classes",
-    "host_material_any_of": "host_materials",
-    "host_name_any_of": "host_names",
 }
 
 #: Predicate keys matched against a tri-state boolean field of the element
 #: record. None means the model did not say, which is UNDETERMINED -- never
-#: False. Treating "unknown" as "not breakaway" would be safe here by luck,
-#: but the same shortcut on an inverted predicate would waive silently.
+#: False, because that would let an inverted predicate waive silently.
 _SCOPE_BOOL_FIELDS = {
-    "host_is_breakaway": "host_is_breakaway",
     # True when at least one of the supports found is a hanger. None -- and so
     # UNDETERMINED -- when no supports were found at all, since an exporter
     # that writes no relationships looks exactly like a genuinely unsupported

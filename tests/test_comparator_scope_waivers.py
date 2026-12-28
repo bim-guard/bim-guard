@@ -231,85 +231,28 @@ class TestGatesCombined:
         assert result["not_applicable_count"] == 1
 
 
-class TestHostPredicates:
-    """`penetrates`, `host_material_any_of` and `host_is_breakaway`.
+class TestBooleanPredicates:
+    """A yes/no predicate must tell False apart from "the model did not say"."""
 
-    These describe what the element passes THROUGH, resolved by
-    ifc_reader.ifc_penetrations, and are a different question from
-    `material_any_of`, which is the element's own material.
-    """
-
-    SCOPE = {"penetrates": ["IfcWall", "IfcSlab"]}
-
-    def test_penetrating_a_listed_class_is_in_scope(self):
-        pipe = _element("pipe-a", 10.0, host_classes=["IfcWall"])
-        result = _evaluate(_rule([pipe], applies_when=self.SCOPE))
-        assert result["status"] == "FAIL"
-
-    def test_ifc_subtype_matches_its_supertype(self):
-        # IfcWallStandardCase is what most exporters actually write.
-        pipe = _element("pipe-a", 10.0, host_classes=["IfcWallStandardCase"])
-        result = _evaluate(_rule([pipe], applies_when=self.SCOPE))
-        assert result["status"] == "FAIL"
-
-    def test_penetrating_an_unlisted_class_is_not_applicable(self):
-        pipe = _element("pipe-a", 10.0, host_classes=["IfcBeam"])
-        result = _evaluate(_rule([pipe], applies_when=self.SCOPE))
-        assert result["status"] == "NOT_APPLICABLE"
-
-    def test_unresolved_host_keeps_the_element_in_scope(self):
-        # An exporter that omits IfcRelVoidsElement must not put every pipe in
-        # the model quietly out of scope.
-        pipe = _element("pipe-a", 10.0, host_classes=None)
-        result = _evaluate(_rule([pipe], applies_when=self.SCOPE))
-        assert result["status"] == "FAIL"
-        assert result["undetermined_predicates"]
-
-    def test_host_material_waives_independently_of_element_material(self):
-        # The steel pipe is not gypsum; its host wall is. Keying on the wrong
-        # one is how a steel pipe in a gypsum wall looks like a gypsum pipe.
-        exceptions = [
-            {
-                "reference": "PC-001.03",
-                "predicate": {"host_material_any_of": ["gypsum"], "host_is_breakaway": True},
-            }
-        ]
-        pipe = _element(
-            "pipe-a", 10.0,
-            materials=["Carbon Steel"],
-            host_materials=["Gypsum Board"],
-            host_is_breakaway=True,
+    @staticmethod
+    def _waived_when(expected, actual):
+        rule = _rule(
+            [_element("item", 10.0, is_suspended=actual)],
+            exceptions=[{"reference": "X", "predicate": {"is_suspended": expected}}],
         )
-        result = _evaluate(_rule([pipe], exceptions=exceptions))
-        assert result["status"] == "WAIVED"
+        return _evaluate(rule)
 
-    def test_rigid_host_does_not_waive(self):
-        exceptions = [
-            {"reference": "PC-001.03", "predicate": {"host_is_breakaway": True}}
-        ]
-        pipe = _element("pipe-a", 10.0, host_is_breakaway=False)
-        result = _evaluate(_rule([pipe], exceptions=exceptions))
-        assert result["status"] == "FAIL"
-        assert result["waived_count"] == 0
+    def test_opposite_value_does_not_waive(self):
+        assert self._waived_when(True, False)["status"] == "FAIL"
 
-    def test_unknown_host_does_not_waive(self):
-        exceptions = [
-            {"reference": "PC-001.03", "predicate": {"host_is_breakaway": True}}
-        ]
-        pipe = _element("pipe-a", 10.0, host_is_breakaway=None)
-        result = _evaluate(_rule([pipe], exceptions=exceptions))
-        assert result["status"] == "FAIL"
-        assert any("host_is_breakaway" in n for n in result["undetermined_predicates"])
+    def test_expected_false_matches_an_actual_false(self):
+        assert self._waived_when(False, False)["status"] == "WAIVED"
 
-    def test_false_predicate_is_honoured_not_treated_as_absent(self):
-        # A predicate asking for host_is_breakaway=False must match a rigid
-        # host, not be skipped because the expected value is falsy.
-        exceptions = [
-            {"reference": "X", "predicate": {"host_is_breakaway": False}}
-        ]
-        pipe = _element("pipe-a", 10.0, host_is_breakaway=False)
-        result = _evaluate(_rule([pipe], exceptions=exceptions))
-        assert result["status"] == "WAIVED"
+    def test_unknown_value_never_waives(self):
+        for expected in (True, False):
+            result = self._waived_when(expected, None)
+            assert result["status"] == "FAIL"
+            assert any("is_suspended" in note for note in result["undetermined_predicates"])
 
 
 class TestAnnotationKeys:
@@ -349,11 +292,11 @@ class TestAnnotationKeys:
                 "reference": "X",
                 "predicate": {
                     "measured_from": "each face",
-                    "host_is_breakaway": True,
+                    "material_any_of": ["gypsum"],
                 },
             }
         ]
-        pipe = _element("pipe-a", 10.0, host_is_breakaway=True)
+        pipe = _element("pipe-a", 10.0, materials=["Gypsum Board"])
         result = _evaluate(_rule([pipe], exceptions=exceptions))
         assert result["status"] == "WAIVED"
 
