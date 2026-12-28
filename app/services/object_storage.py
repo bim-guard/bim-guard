@@ -109,7 +109,9 @@ class ObjectStorage:
         cache_file.parent.mkdir(parents=True, exist_ok=True)
         partial = cache_file.with_name(f"{cache_file.name}.{uuid.uuid4().hex}.part")
         try:
-            with httpx.stream("GET", url, timeout=120.0) as response:
+            # The gateway wants the key even for a signed address.
+            headers = {"apikey": _server_key()}
+            with httpx.stream("GET", url, headers=headers, timeout=120.0) as response:
                 response.raise_for_status()
                 write_within_limit(response.iter_bytes(CHUNK), partial, max_bytes)
             partial.replace(cache_file)
@@ -310,10 +312,7 @@ class ObjectStorage:
             return self._client
 
         url = os.getenv("SUPABASE_URL", "").strip()
-        key = (
-            os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
-            or os.getenv("SUPABASE_KEY", "").strip()
-        )
+        key = _server_key()
         if not url or not key:
             raise RuntimeError(
                 "Supabase Storage requires SUPABASE_URL and a server-side API key"
@@ -321,6 +320,10 @@ class ObjectStorage:
 
         self._client = _shared_storage_client(url, key)
         return self._client
+
+
+def _server_key() -> str:
+    return os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip() or os.getenv("SUPABASE_KEY", "").strip()
 
 
 _storage_clients: dict[tuple[str, str], Client] = {}
