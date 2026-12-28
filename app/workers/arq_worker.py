@@ -1,11 +1,12 @@
 """ARQ async worker entrypoint for BIM-Guard background compute.
 
-Offloads CPU/memory-intensive IFC parsing, intermediate DuckDB caching,
+Offloads CPU/memory-intensive IFC parsing, intermediate cache warming,
 and architectural compliance runs from FastAPI request handlers.
 """
 
 from __future__ import annotations
 
+import asyncio
 import os
 from typing import Any
 
@@ -27,16 +28,25 @@ async def run_arch_analysis_job(
     ctx: dict[str, Any],
     *,
     project_id: int,
+    rule_folder: str | list[str] = "",
     rule_folders: list[str] | None = None,
+    created_by: str | None = None,
+    created_by_email: str | None = None,
 ) -> dict[str, Any]:
-    """Execute architectural compliance analysis in the background worker pool."""
+    """Execute synchronous architectural compliance analysis off the event loop."""
     from app.bootstrap import get_container
 
+    effective_folder: str | list[str] = (
+        rule_folder if rule_folder else (rule_folders if rule_folders is not None else "")
+    )
     logger.info("Starting background arch analysis job project_id=%s", project_id)
     container = get_container()
-    result = await container.arch_analysis_service.run_analysis(
+    result = await asyncio.to_thread(
+        container.arch_analysis_service.run_analysis,
         project_id=project_id,
-        rule_folders=rule_folders,
+        rule_folder=effective_folder,
+        created_by=created_by,
+        created_by_email=created_by_email,
     )
     return {
         "project_id": project_id,
