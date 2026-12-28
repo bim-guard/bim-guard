@@ -1,6 +1,6 @@
 """Tests for the theme-agnostic graph topology engine.
 
-Covers ``find_orphan_elements`` (app.modules.ifc_reader.ifc_graph) and
+Covers ``find_orphan_elements`` (bimguard_core.ifc_reader.ifc_graph) and
 ``GraphTopologyEngine`` (app.engines.bimguard_graph_engine) directly, plus the
 orchestrator's ``_run_graph_intelligence`` wiring that turns orphan records
 into ``AuditIssue`` dicts through the same ``RuleEvaluator``/``lift_engine_result``
@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import networkx as nx
 import pytest
-
 from bimguard_core.engines.bimguard_graph_engine import GraphTopologyEngine
-from app.modules.ifc_reader.ifc_graph import find_orphan_elements
+from bimguard_core.ifc_reader.ifc_graph import find_orphan_elements
+
 from app.services import pipeline_tracker as pt
 
 # ---------------------------------------------------------------------------
@@ -140,7 +140,7 @@ def test_run_graph_intelligence_lifts_orphans_into_issues(monkeypatch):
         edges=[],
     )
     monkeypatch.setattr(
-        "app.modules.ifc_reader.ifc_graph.build_ifc_graph", lambda model: graph
+        "bimguard_core.ifc_reader.ifc_graph.build_ifc_graph", lambda model: graph
     )
 
     reader = _FakeReader(ifc_file=object())
@@ -158,7 +158,7 @@ def test_run_graph_intelligence_reports_progress_under_its_own_run_key(monkeypat
 
     graph = _graph_with(nodes=[], edges=[])
     monkeypatch.setattr(
-        "app.modules.ifc_reader.ifc_graph.build_ifc_graph", lambda model: graph
+        "bimguard_core.ifc_reader.ifc_graph.build_ifc_graph", lambda model: graph
     )
 
     reader = _FakeReader(ifc_file=object())
@@ -211,7 +211,7 @@ def test_run_graph_intelligence_persists_into_the_injected_graph_service(monkeyp
         edges=[("storey-1", "wall-1")],
     )
     monkeypatch.setattr(
-        "app.modules.ifc_reader.ifc_graph.build_ifc_graph", lambda model: graph
+        "bimguard_core.ifc_reader.ifc_graph.build_ifc_graph", lambda model: graph
     )
 
     reader = _FakeReader(ifc_file=object())
@@ -235,7 +235,7 @@ def test_graph_persistence_failure_does_not_break_orphan_findings(monkeypatch):
         edges=[],
     )
     monkeypatch.setattr(
-        "app.modules.ifc_reader.ifc_graph.build_ifc_graph", lambda model: graph
+        "bimguard_core.ifc_reader.ifc_graph.build_ifc_graph", lambda model: graph
     )
 
     class _BrokenGraphService:

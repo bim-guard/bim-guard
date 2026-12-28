@@ -571,17 +571,16 @@ def delete_document(
 
 from app.api.documents_extraction import (  # noqa: E402
     extract_rule_drafts,
-    flexible_router as _extraction_flexible_router,
     get_document_draft_source_map,
     get_rule_extraction_progress,
     ingest_document,
     list_rule_drafts,
     preview_rule_drafts_ids,
-    router as _extraction_router,
 )
+from app.api.documents_extraction import flexible_router as _extraction_flexible_router
+from app.api.documents_extraction import router as _extraction_router
 from app.api.documents_sections import (  # noqa: E402
     export_document_sections_tree,
-    flexible_router as _sections_flexible_router,
     get_document_element_bboxes,
     get_document_rule_source_map,
     get_document_sections,
@@ -589,9 +588,9 @@ from app.api.documents_sections import (  # noqa: E402
     get_document_sections_tree,
     import_document_sections_tree,
     regenerate_document_sections_tree,
-    router as _sections_router,
 )
-
+from app.api.documents_sections import flexible_router as _sections_flexible_router
+from app.api.documents_sections import router as _sections_router
 from app.api.documents_upload import (  # noqa: E402
     _no_parsing_engine_detail,
     _resolve_parsing_instance,
@@ -599,8 +598,8 @@ from app.api.documents_upload import (  # noqa: E402
     generate_document_doclang,
     get_document_upload_url,
     import_from_google_drive,
-    router as _upload_router,
 )
+from app.api.documents_upload import router as _upload_router
 
 __all__ = [
     "router",

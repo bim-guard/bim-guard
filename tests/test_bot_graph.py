@@ -1,10 +1,7 @@
-"""Unit tests for app.modules.ifc_reader.bot_graph."""
+"""Unit tests for bimguard_core.ifc_reader.bot_graph."""
 
 import networkx as nx
-from rdflib import RDF, Literal
-from rdflib.namespace import XSD
-
-from app.modules.ifc_reader.bot_graph import (
+from bimguard_core.ifc_reader.bot_graph import (
     BIMGUARD,
     BOT,
     S4BLDG,
@@ -13,12 +10,14 @@ from app.modules.ifc_reader.bot_graph import (
     enrich_literal,
     get_element_relationships,
 )
+from rdflib import RDF, Literal
+from rdflib.namespace import XSD
 
 
 def _sample_ifc_graph() -> nx.DiGraph:
     """Build a tiny Storey -> Space -> Door containment graph.
 
-    Shaped like `app.modules.ifc_reader.ifc_graph.build_ifc_graph()`'s output.
+    Shaped like `bimguard_core.ifc_reader.ifc_graph.build_ifc_graph()`'s output.
     """
     graph = nx.DiGraph()
     graph.add_node("STOREY-1", label="Level 1", ifc_type="IfcBuildingStorey", psets={})

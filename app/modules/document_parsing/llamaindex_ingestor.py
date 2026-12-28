@@ -30,9 +30,9 @@ from __future__ import annotations
 
 import asyncio
 import re
+import uuid
 from contextlib import nullcontext
 from typing import Any, Callable
-import uuid
 
 from app.logging_config import get_logger
 from app.modules.contracts import (

@@ -64,7 +64,7 @@ class ModelGraphRetriever:
             if not local_path or not local_path.exists():
                 return
 
-            from app.modules.ifc_reader.ifc_graph import ingest_ifc_to_graph
+            from bimguard_core.ifc_reader.ifc_graph import ingest_ifc_to_graph
 
             logger.info("Auto-ingesting primary IFC model into graph for project %d: %s", project_id, local_path)
             ingest_ifc_to_graph(local_path, self.graph_service, project_id=project_id)

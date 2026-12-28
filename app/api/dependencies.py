@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from app.bootstrap import get_container
 from app.application.orchestrator import BIMGuard_App
+from app.bootstrap import get_container
 from app.services.arch_analysis_service import ArchAnalysisService
 from app.services.audit_log_service import AuditLogService
 from app.services.bsdd_client import DEFAULT_BSDD_CLIENT, BSDDClient

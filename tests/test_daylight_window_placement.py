@@ -10,8 +10,7 @@ from __future__ import annotations
 
 import ifcopenshell
 import ifcopenshell.api
-
-from app.modules.ifc_reader.ifc_spatial import (
+from bimguard_core.ifc_reader.ifc_spatial import (
     IFCSpatialAdjacency,
     _get_storey_name,
     check_daylight_ratios,

@@ -13,8 +13,9 @@ import hashlib
 from pathlib import Path
 from typing import Protocol
 
+from bimguard_core.ifc_reader.ifc_parser import IfcModelSummary, extract_ifc_summary_metadata
+
 from app.logging_config import get_logger
-from app.modules.ifc_reader.ifc_parser import IfcModelSummary, extract_ifc_summary_metadata
 from app.services.model_lineage import SupabaseModelLineageRepository
 from app.services.object_storage import ObjectStorage
 from app.services.persistence import PersistenceService

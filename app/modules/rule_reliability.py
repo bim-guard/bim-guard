@@ -22,10 +22,10 @@ the name suggests:
    defined attribute of a real building-element class?
 2. The local buildingSMART Data Dictionary (bSDD) -- is this a defined property
    of a real, named property set?
-3. ``app.modules.ifc_reader.ifc_geometry._GEOMETRY_PROPERTY_MAP`` -- the exact
+3. ``bimguard_core.ifc_reader.ifc_geometry._GEOMETRY_PROPERTY_MAP`` -- the exact
    list of property names BIMGuard's own geometry engine can compute when
    nothing stored resolves them (``get_geometry_value``, invoked by the property
-   resolver in ``app.modules.ifc_reader`` only as its last-resort pass, after
+   resolver in ``bimguard_core.ifc_reader`` only as its last-resort pass, after
    every stored-attribute and property-set lookup has failed).
 4. A short, explicit list of categories named in the project's own reliability
    reference image (clear-opening/clearance dimensions, escape/smoke compliance,
@@ -217,12 +217,12 @@ def _geometry_computed_names() -> frozenset[str]:
     """Normalised property names BIMGuard's geometry engine can compute (empty if the module can't be read).
 
     Reads the key set of ``_GEOMETRY_PROPERTY_MAP`` directly from
-    ``app.modules.ifc_reader.ifc_geometry`` -- the actual last-resort fallback table the property
-    resolver (``app.modules.ifc_reader``, Pass 7) consults, not a separate guess at the same list.
+    ``bimguard_core.ifc_reader.ifc_geometry`` -- the actual last-resort fallback table the property
+    resolver (``bimguard_core.ifc_reader``, Pass 7) consults, not a separate guess at the same list.
     Its keys are already normalised (lower-case, no separators).
     """
     try:
-        from app.modules.ifc_reader.ifc_geometry import _GEOMETRY_PROPERTY_MAP
+        from bimguard_core.ifc_reader.ifc_geometry import _GEOMETRY_PROPERTY_MAP
 
         return frozenset(_GEOMETRY_PROPERTY_MAP)
     except Exception:  # noqa: BLE001 - grading must never fail just because that module can't be read
@@ -288,7 +288,7 @@ _REASONS = {
 
 def _geometry_reason(name: str) -> str:
     try:
-        from app.modules.ifc_reader.ifc_geometry import _GEOMETRY_PROPERTY_MAP
+        from bimguard_core.ifc_reader.ifc_geometry import _GEOMETRY_PROPERTY_MAP
 
         method = _GEOMETRY_PROPERTY_MAP.get(name, "")
     except Exception:  # noqa: BLE001

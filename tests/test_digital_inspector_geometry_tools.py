@@ -65,13 +65,13 @@ def _build_two_wall_model(gap_mm: float = 500.0):
 @pytest.fixture
 def reader(monkeypatch):
     """Build a real IFCReader over the two-wall model, injected via the tools cache (no disk I/O)."""
-    from app.modules.ifc_reader import IFCReader
+    from bimguard_core.ifc_reader import IFCReader
 
     ifc_file, wall_a, wall_b = _build_two_wall_model(gap_mm=500.0)
     r = IFCReader.__new__(IFCReader)
     r.file_path = None
     r.ifc_file = ifc_file
-    from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
+    from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
     r.geometry_extractor = IFCGeometryExtractor(ifc_file)
 
@@ -166,7 +166,7 @@ class TestReaderCache:
             models_service = FakeModelsService()
 
         monkeypatch.setattr("app.bootstrap.get_container", lambda: FakeContainer())
-        monkeypatch.setattr("app.modules.ifc_reader.IFCReader", lambda path: object())
+        monkeypatch.setattr("bimguard_core.ifc_reader.IFCReader", lambda path: object())
 
         first = dit._get_cached_reader(project_id=7)
         second = dit._get_cached_reader(project_id=7)
@@ -191,7 +191,7 @@ class TestReaderCache:
             models_service = FakeModelsService()
 
         monkeypatch.setattr("app.bootstrap.get_container", lambda: FakeContainer())
-        monkeypatch.setattr("app.modules.ifc_reader.IFCReader", lambda path: object())
+        monkeypatch.setattr("bimguard_core.ifc_reader.IFCReader", lambda path: object())
 
         first = dit._get_cached_reader(project_id=9)
         second = dit._get_cached_reader(project_id=9)

@@ -17,7 +17,7 @@ drive every design decision here:
    on a sha256 of the source, so re-parses can be avoided with the existing
    mechanism rather than a second one.
 
-The element shape is :class:`~app.modules.ifc_reader.ifc_parser.ParsedElement`,
+The element shape is :class:`~bimguard_core.ifc_reader.ifc_parser.ParsedElement`,
 which already exists and is **not** redefined here — this module composes the
 IFC reader into the envelope the pipeline stages agreed on.
 """
@@ -29,12 +29,13 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, TypedDict
 
-from app.logging_config import get_logger
-from app.modules.ifc_reader.ifc_parser import (
+from bimguard_core.ifc_reader.ifc_parser import (
     ParsedElement,
     get_schema_compatibility_note,
     parse_ifc_model,
 )
+
+from app.logging_config import get_logger
 
 logger = get_logger(__name__)
 

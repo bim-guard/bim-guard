@@ -37,12 +37,12 @@ from app.modules.contracts import (
     ModelAttachStatusResponse,
     ModelConfirmRequest,
     ModelListResponse,
+    ModelReplaceConfirmRequest,
     ModelResponse,
     ModelUpdateRequest,
     ModelUploadResponse,
     UploadUrlRequest,
     UploadUrlResponse,
-    ModelReplaceConfirmRequest,
 )
 from app.services import model_attach_tracker
 from app.services.github_repo_service import GitHubRepoService

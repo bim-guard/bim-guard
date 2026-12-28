@@ -5,12 +5,11 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from bimguard_core.ifc_reader.bot_graph import BIMGUARD
+from bimguard_core.ifc_reader.ontology_namespaces import AEC3PO, ELI, ODRL
 from rdflib import BNode, Graph, Literal
 from rdflib.namespace import RDF
 from rdflib.term import Identifier
-
-from app.modules.ifc_reader.bot_graph import BIMGUARD
-from app.modules.ifc_reader.ontology_namespaces import AEC3PO, ELI, ODRL
 
 # Each RASE component becomes its own typed AEC3PO sub-statement, linked from
 # the CheckStatement via the ontology's own object property (see

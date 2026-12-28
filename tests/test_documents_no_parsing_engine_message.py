@@ -9,9 +9,9 @@ import pytest
 from fastapi import HTTPException
 
 from app.api.documents import _no_parsing_engine_detail, confirm_document_upload
+from app.modules.contracts import DocumentConfirmRequest
 from app.modules.document_parsing.document_extractor import NoParsingEngineConfiguredError
 from app.modules.permissions import Action
-from app.modules.contracts import DocumentConfirmRequest
 
 
 class _FakePermissions:

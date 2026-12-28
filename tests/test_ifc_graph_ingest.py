@@ -2,12 +2,13 @@
 
 from unittest.mock import MagicMock
 
-from app.modules.ifc_reader.ifc_graph import (
+from bimguard_core.ifc_reader.ifc_graph import (
     build_ifc_graph,
     build_ifc_graph_summary,
     ingest_ifc_to_graph,
     render_ifc_graph,
 )
+
 from app.services.graph_database import GraphService
 
 
@@ -187,7 +188,7 @@ def test_ingest_ifc_to_graph_with_class_bridging():
 def test_render_ifc_graph_returns_summary(monkeypatch):
     mock_open = MagicMock(return_value=MockIfcModel())
     monkeypatch.setattr("ifcopenshell.open", mock_open)
-    monkeypatch.setattr("app.modules.ifc_reader.ifc_graph._IFCOPENSHELL_AVAILABLE", True)
+    monkeypatch.setattr("bimguard_core.ifc_reader.ifc_graph._IFCOPENSHELL_AVAILABLE", True)
 
     result = render_ifc_graph("fake_model.ifc")
 

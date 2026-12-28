@@ -446,10 +446,9 @@ class RevitSyncResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-from bimguard_core.contracts import (  # noqa: F401
-    RuleEvaluationRequest as RuleEvaluationRequest,
-    RuleEvaluationResult as RuleEvaluationResult,
-)
+from bimguard_core.contracts import RuleEvaluationRequest as RuleEvaluationRequest  # noqa: F401
+from bimguard_core.contracts import RuleEvaluationResult as RuleEvaluationResult
+
 
 class AnalysisQueuedResponse(BaseModel):
     """Acknowledgement that a background analysis run was queued, not completed inline."""

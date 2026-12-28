@@ -41,7 +41,7 @@ def test_headroomclearance_is_not_a_real_ifc_attribute_or_bsdd_property():
 
 
 def test_the_geometry_table_is_read_from_ifc_geometry_not_duplicated():
-    from app.modules.ifc_reader.ifc_geometry import _GEOMETRY_PROPERTY_MAP
+    from bimguard_core.ifc_reader.ifc_geometry import _GEOMETRY_PROPERTY_MAP
 
     names = rule_reliability._geometry_computed_names()
     if not names:

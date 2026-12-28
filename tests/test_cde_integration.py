@@ -91,8 +91,10 @@ def test_opencde_project_documents_list_and_etags(cde_test_project):
     assert cached_response.status_code == 304
 
 
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
 import httpx
+
 
 def test_opencde_documents_sync(cde_test_project):
     proj_id = cde_test_project("OpenCDE Sync Project", "US", "Arch")

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
-from app.modules.ifc_reader.ifc_spatial import (
+from bimguard_core.ifc_reader.ifc_spatial import (
     IFCSpatialAdjacency,
     _element_matches_location,
     classify_envelope_elements,
@@ -96,7 +96,7 @@ def test_spatial_adjacency_geometric_fallback():
             return {"min_x": 20000.0, "max_x": 20200.0, "min_y": 0.0, "max_y": 5000.0, "min_z": 0.0, "max_z": 3000.0}
         return None
 
-    with patch("app.modules.ifc_reader.ifc_geometry.IFCGeometryExtractor") as mock_extractor_cls:
+    with patch("bimguard_core.ifc_reader.ifc_geometry.IFCGeometryExtractor") as mock_extractor_cls:
         mock_extractor = MagicMock()
         mock_extractor.get_bounding_box.side_effect = mock_get_bbox
         mock_extractor_cls.return_value = mock_extractor
@@ -123,7 +123,7 @@ def test_heal_spatial_boundaries():
             return {"min_x": 5000.0, "max_x": 5200.0, "min_y": 0.0, "max_y": 5000.0, "min_z": 0.0, "max_z": 3000.0}
         return None
 
-    with patch("app.modules.ifc_reader.ifc_geometry.IFCGeometryExtractor") as mock_extractor_cls:
+    with patch("bimguard_core.ifc_reader.ifc_geometry.IFCGeometryExtractor") as mock_extractor_cls:
         mock_extractor = MagicMock()
         mock_extractor.get_bounding_box.side_effect = mock_get_bbox
         mock_extractor_cls.return_value = mock_extractor
@@ -160,7 +160,7 @@ def test_classify_envelope_elements():
             return {"min_x": 5000.0, "max_x": 5200.0, "min_y": 2000.0, "max_y": 8000.0, "min_z": 0.0, "max_z": 3000.0}
         return None
 
-    with patch("app.modules.ifc_reader.ifc_geometry.IFCGeometryExtractor") as mock_extractor_cls:
+    with patch("bimguard_core.ifc_reader.ifc_geometry.IFCGeometryExtractor") as mock_extractor_cls:
         mock_extractor = MagicMock()
         mock_extractor.get_bounding_box.side_effect = mock_get_bbox
         mock_extractor_cls.return_value = mock_extractor

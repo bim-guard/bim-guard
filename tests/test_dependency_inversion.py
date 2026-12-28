@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from bimguard_core.engines.bimguard_arch_engine import EgressAnalysisEngine, SpatialDaylightEngine
+
 from app.bootstrap import (
     ApplicationContainer,
     build_default_container,
@@ -19,7 +21,6 @@ from app.bootstrap import (
     reset_container,
     set_container,
 )
-from bimguard_core.engines.bimguard_arch_engine import EgressAnalysisEngine, SpatialDaylightEngine
 from app.modules.comparator.engine_registry import (
     CallableRuleEvaluator,
     RuleEngineRegistry,

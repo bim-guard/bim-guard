@@ -12,9 +12,9 @@ the BCF export read.
 from __future__ import annotations
 
 import pytest
+from bimguard_core.ifc_reader import IFCReader
 
 from app.modules.comparator import ComplianceComparator
-from app.modules.ifc_reader import IFCReader
 from app.modules.reporter import ComplianceReporter
 
 ifcopenshell = pytest.importorskip("ifcopenshell")

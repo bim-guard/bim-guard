@@ -3,7 +3,6 @@
 import json
 from typing import Any
 
-
 from app.services.documents_service import DocumentService
 from app.services.persistence import PersistenceService
 from app.services.rule_check_category_service import RuleCheckCategoryService
@@ -120,6 +119,7 @@ _DEFAULT_CODE_MECHANISMS = {"", "IFC", "CODE"}
 
 
 from app.services.rules_folders import RuleFolderMixin
+
 
 class RuleService(RuleFolderMixin):
     """

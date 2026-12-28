@@ -15,7 +15,7 @@ from langchain_core.tools import tool
 from app.logging_config import get_logger
 
 if TYPE_CHECKING:
-    from app.modules.ifc_reader import IFCReader
+    from bimguard_core.ifc_reader import IFCReader
 
 logger = get_logger(__name__)
 
@@ -49,7 +49,7 @@ _READER_CACHE_MAX = 4
 
 def _get_cached_reader(project_id: int) -> "IFCReader | None":
     """Return the project's primary-model IFCReader, parsed once and reused across tool calls."""
-    from app.modules.ifc_reader import IFCReader
+    from bimguard_core.ifc_reader import IFCReader
 
     project = _get_container().projects_service.get_project(project_id)
     if project is None:

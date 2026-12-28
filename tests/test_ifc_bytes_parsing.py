@@ -26,8 +26,8 @@ from __future__ import annotations
 import hashlib
 
 import pytest
+from bimguard_core.ifc_reader.ifc_parser import ParsedElement
 
-from app.modules.ifc_reader.ifc_parser import ParsedElement
 from app.modules.pipeline_io.ifc_bytes_parser import (
     ParsedIFC,
     elements_by_guid,

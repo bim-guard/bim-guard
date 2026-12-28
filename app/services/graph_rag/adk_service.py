@@ -13,9 +13,9 @@ from app.services.embedding_service import EmbeddingService, get_shared_embeddin
 from app.services.graph_database import GraphService
 from app.services.graph_rag.document_retriever import DocumentGraphRetriever
 from app.services.graph_rag.model_retriever import ModelGraphRetriever
+from app.services.graph_rag.synthesizer import GraphRagSynthesizer
 from app.services.models_service import ModelsService
 from app.services.projects_service import ProjectsService
-from app.services.graph_rag.synthesizer import GraphRagSynthesizer
 
 logger = get_logger(__name__)
 

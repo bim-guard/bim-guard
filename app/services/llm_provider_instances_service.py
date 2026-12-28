@@ -21,7 +21,6 @@ from app.modules.llm_providers import LLMProviderRegistry
 from app.modules.llm_providers.base import LLMModelInfo
 from app.services.db_adapters import DatabaseAdapter
 
-
 _UNSAFE_BASE_MESSAGE = (
     "Unsafe or internal api_base URL '{url}'. Operators running a model server on a "
     "private network can set BIMGUARD_ALLOW_PRIVATE_LLM_HOSTS=true."

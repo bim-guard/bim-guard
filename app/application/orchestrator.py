@@ -554,14 +554,15 @@ class BIMGuard_App:
         with tracking(project_id, run_key="graph"):
             try:
                 from bimguard_core.engines.bimguard_graph_engine import GraphTopologyEngine
-                from app.modules.comparator.issue_adapter import lift_engine_result
-                from app.modules.comparator.issue_schema import to_dict as issue_to_dict
-                from app.modules.ifc_reader.ifc_graph import (
+                from bimguard_core.ifc_reader.ifc_graph import (
                     build_ifc_graph,
                     build_ifc_graph_summary,
                     find_orphan_elements,
                     ingest_ifc_to_graph,
                 )
+
+                from app.modules.comparator.issue_adapter import lift_engine_result
+                from app.modules.comparator.issue_schema import to_dict as issue_to_dict
 
                 track_emit(GRAPH_ENGINE, Stage.IFC_PARSING)
                 graph = build_ifc_graph(m2_reader.ifc_file)
@@ -653,6 +654,7 @@ class BIMGuard_App:
                 EgressAnalysisEngine,
                 SpatialDaylightEngine,
             )
+
             from app.modules.comparator.issue_adapter import lift_engine_result
             from app.modules.comparator.issue_schema import to_dict as issue_to_dict
 
@@ -719,9 +721,9 @@ class BIMGuard_App:
         `enable_shacl` defaults to False everywhere, so orchestrate_workflow's
         existing behaviour is completely unchanged unless a caller explicitly
         opts in. When enabled, it builds a BOT graph
-        (`app.modules.ifc_reader.bot_graph`) from the already-loaded IFC model,
+        (`bimguard_core.ifc_reader.bot_graph`) from the already-loaded IFC model,
         enriches it with already-computed engine outputs
-        (`app.modules.ifc_reader.bot_graph_enrichment`), compiles whichever
+        (`bimguard_core.ifc_reader.bot_graph_enrichment`), compiles whichever
         `library_rules` are SHACL-eligible
         (`app.modules.rule_builder.shacl_generator`), and returns findings as
         plain dicts via `issue_adapter.lift_shacl_report()` -- a separate
@@ -733,15 +735,16 @@ class BIMGuard_App:
 
         try:
             from bimguard_core.engines.bimguard_shacl_engine import ShaclComplianceEngine
+            from bimguard_core.ifc_reader.bot_graph import build_bot_graph
+            from bimguard_core.ifc_reader.bot_graph_enrichment import (
+                enrich_bot_graph_with_engine_outputs,
+            )
+            from bimguard_core.ifc_reader.ifc_graph import build_ifc_graph
+            from bimguard_core.ifc_reader.ifc_spatial import IFCSpatialAdjacency
+
             from app.modules.comparator.engine_registry import RuleEvaluationContext
             from app.modules.comparator.issue_adapter import lift_shacl_report
             from app.modules.comparator.issue_schema import to_dict as issue_to_dict
-            from app.modules.ifc_reader.bot_graph import build_bot_graph
-            from app.modules.ifc_reader.bot_graph_enrichment import (
-                enrich_bot_graph_with_engine_outputs,
-            )
-            from app.modules.ifc_reader.ifc_graph import build_ifc_graph
-            from app.modules.ifc_reader.ifc_spatial import IFCSpatialAdjacency
             from app.modules.rule_builder.shacl_generator import compile_shapes
 
             log_progress(91, "shacl-compliance-started", rules=len(library_rules))

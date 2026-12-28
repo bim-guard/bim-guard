@@ -186,9 +186,9 @@ def test_rule_without_room_scope_stays_eligible():
 
 
 def test_aec3po_is_operationalized_by_targets_shacl_check_method():
+    from bimguard_core.ifc_reader.bot_graph import BIMGUARD
+    from bimguard_core.ifc_reader.ontology_namespaces import AEC3PO
     from rdflib.namespace import RDFS
-    from app.modules.ifc_reader.bot_graph import BIMGUARD
-    from app.modules.ifc_reader.ontology_namespaces import AEC3PO
 
     rule = _door_width_rule(rase_requirement="Width >= 900 mm")
     shapes = compile_shapes([rule])

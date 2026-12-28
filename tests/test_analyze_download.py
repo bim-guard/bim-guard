@@ -24,6 +24,7 @@ from starlette.testclient import TestClient
 from app.main import app
 from app.services.analysis_cache import ANALYSIS_CACHE
 
+
 def _first_project_with_model() -> int:
     """Return the lowest-id live project in the default org that has an IFC model.
 

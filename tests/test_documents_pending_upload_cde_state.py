@@ -7,7 +7,6 @@ upload through POST /api/documents/confirm failed with a 500.
 
 from __future__ import annotations
 
-
 import pytest
 from fastapi import BackgroundTasks
 

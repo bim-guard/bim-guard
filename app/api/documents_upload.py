@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
 
+from app.api import documents as _documents_api
 from app.api.dependencies import (
     get_document_access_service,
     get_documents_service,
@@ -16,7 +17,6 @@ from app.api.dependencies import (
     get_permission_service,
     get_profile_service,
 )
-from app.api import documents as _documents_api
 from app.api.documents import (
     DocumentAccessChecker,
     get_document_access_checker,

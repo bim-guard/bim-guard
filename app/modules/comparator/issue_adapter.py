@@ -9,11 +9,11 @@ evaluator produced a finding.
 
 from __future__ import annotations
 
+from bimguard_core.ifc_reader.bot_graph import BIMGUARD
 from rdflib import RDF, Graph
 from rdflib.namespace import SH
 
 from app.modules.comparator.issue_schema import Issue, RiskBand, make_issue
-from app.modules.ifc_reader.bot_graph import BIMGUARD
 
 #: Mechanism string marking an Issue as a data gap rather than a verdict.
 DATA_QUALITY = "data_quality"

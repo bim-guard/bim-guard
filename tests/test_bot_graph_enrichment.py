@@ -1,11 +1,10 @@
-"""Unit tests for app.modules.ifc_reader.bot_graph_enrichment."""
+"""Unit tests for bimguard_core.ifc_reader.bot_graph_enrichment."""
 
 import networkx as nx
+from bimguard_core.ifc_reader.bot_graph import BIMGUARD, build_bot_graph, element_uri
+from bimguard_core.ifc_reader.bot_graph_enrichment import enrich_bot_graph_with_engine_outputs
 from rdflib import Literal
 from rdflib.namespace import XSD
-
-from app.modules.ifc_reader.bot_graph import BIMGUARD, build_bot_graph, element_uri
-from app.modules.ifc_reader.bot_graph_enrichment import enrich_bot_graph_with_engine_outputs
 
 
 def _sample_ifc_graph() -> nx.DiGraph:

@@ -361,10 +361,8 @@ def get_ruleset_source_map(
     return RulesetSourceMapResponse(ruleset_id=ruleset_id, documents=documents)
 
 
-from app.api.rules_io import (  # noqa: E402
-    flexible_router as _io_flexible_router,
-    router as _io_router,
-)
+from app.api.rules_io import flexible_router as _io_flexible_router  # noqa: E402
+from app.api.rules_io import router as _io_router
 
 router.include_router(_io_router)
 flexible_router.include_router(_io_flexible_router)

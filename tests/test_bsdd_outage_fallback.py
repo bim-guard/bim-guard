@@ -1,6 +1,7 @@
 import time
-import httpx
 from unittest.mock import MagicMock, patch
+
+import httpx
 
 from app.services.bsdd_client import BSDDClient
 from app.services.bsdd_ontology_repository import BSDDOntologyRepository

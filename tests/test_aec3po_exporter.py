@@ -1,7 +1,7 @@
+from bimguard_core.ifc_reader.bot_graph import BIMGUARD
+from bimguard_core.ifc_reader.ontology_namespaces import AEC3PO, ELI, ODRL
 from rdflib.namespace import RDF
 
-from app.modules.ifc_reader.bot_graph import BIMGUARD
-from app.modules.ifc_reader.ontology_namespaces import AEC3PO, ELI, ODRL
 from app.modules.rule_builder.aec3po_exporter import export_aec3po
 
 

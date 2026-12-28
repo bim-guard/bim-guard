@@ -42,6 +42,7 @@ from app.modules.rule_builder._extraction_prompts import (
     format_check_category_context,
     format_kg_context,
 )
+
 logger = get_logger(__name__)
 
 # Backward-compatibility alias for tests

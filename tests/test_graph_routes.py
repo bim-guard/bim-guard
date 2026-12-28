@@ -5,15 +5,15 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import networkx as nx
-from fastapi.testclient import TestClient
-
-from app.api.projects import get_project_access_checker
-from app.main import app
-from app.modules.ifc_reader.ifc_graph import (
+from bimguard_core.ifc_reader.ifc_graph import (
     build_spatial_tree,
     compute_graph_centrality,
     get_centrality_consequence_multiplier,
 )
+from fastapi.testclient import TestClient
+
+from app.api.projects import get_project_access_checker
+from app.main import app
 
 
 def test_compute_graph_centrality():

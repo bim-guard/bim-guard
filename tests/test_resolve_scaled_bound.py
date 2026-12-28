@@ -1,4 +1,4 @@
-"""Unit tests for app.modules.ifc_reader._resolve_scaled_bound.
+"""Unit tests for bimguard_core.ifc_reader._resolve_scaled_bound.
 
 The arithmetic behind value_min_property/value_max_property's per-element
 resolution (extract_for_compliance) -- lets a rule bound be expressed as
@@ -7,7 +7,7 @@ height <= 0.5 * tread going), not just "that property plus/minus a fixed
 amount" (scale always 1).
 """
 
-from app.modules.ifc_reader import _resolve_scaled_bound
+from bimguard_core.ifc_reader import _resolve_scaled_bound
 
 
 def test_scale_one_offset_zero_reproduces_the_raw_value():

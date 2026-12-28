@@ -102,7 +102,10 @@ def test_disabled_by_default_returns_empty():
 
 
 def test_enabled_flags_failing_records_only():
-    from bimguard_core.engines.bimguard_arch_engine import EgressAnalysisEngine, SpatialDaylightEngine
+    from bimguard_core.engines.bimguard_arch_engine import (
+        EgressAnalysisEngine,
+        SpatialDaylightEngine,
+    )
 
     rules_svc = _rule_service_with(
         [

@@ -5,23 +5,23 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from bimguard_core.engines.bimguard_arch_engine import EgressAnalysisEngine, SpatialDaylightEngine
+from bimguard_core.ifc_reader.ifc_egress import (
+    check_egress_travel_distance,
+    check_exit_count,
+)
+from bimguard_core.ifc_reader.ifc_spatial import (
+    check_daylight_ratios,
+    check_fire_separation,
+)
 
 from app.bootstrap import get_container, reset_container
-from bimguard_core.engines.bimguard_arch_engine import EgressAnalysisEngine, SpatialDaylightEngine
 from app.modules.comparator.engine_registry import (
     RuleEngineRegistry,
     RuleEvaluator,
     register_default_engines,
 )
 from app.modules.contracts import RuleEvaluationResult
-from app.modules.ifc_reader.ifc_egress import (
-    check_egress_travel_distance,
-    check_exit_count,
-)
-from app.modules.ifc_reader.ifc_spatial import (
-    check_daylight_ratios,
-    check_fire_separation,
-)
 
 pytestmark = pytest.mark.slow
 from app.services.arch_analysis_service import ArchAnalysisService

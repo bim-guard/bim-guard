@@ -5,6 +5,13 @@ from __future__ import annotations
 import logging
 from typing import Annotated, Any
 
+from bimguard_core.ifc_reader.bot_graph import get_element_relationships
+from bimguard_core.ifc_reader.ifc_graph import (
+    build_ifc_graph,
+    build_ifc_graph_summary,
+    ingest_ifc_to_graph,
+)
+from bimguard_core.ifc_reader.ifc_spatial import IFCSpatialAdjacency, heal_spatial_boundaries
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from fastapi.responses import StreamingResponse
 
@@ -43,13 +50,6 @@ from app.modules.contracts import (
     RuleImpactResponse,
     SpatialTreeResponse,
 )
-from app.modules.ifc_reader.bot_graph import get_element_relationships
-from app.modules.ifc_reader.ifc_graph import (
-    build_ifc_graph,
-    build_ifc_graph_summary,
-    ingest_ifc_to_graph,
-)
-from app.modules.ifc_reader.ifc_spatial import IFCSpatialAdjacency, heal_spatial_boundaries
 from app.services import ifc_graph_cache
 from app.services.graph_database import GraphService
 from app.services.graph_query_presets import GRAPH_QUERY_PRESETS, get_preset, run_preset

@@ -18,8 +18,7 @@ import math
 
 import numpy as np
 import pytest
-
-from app.modules.ifc_reader import ifc_stair as st
+from bimguard_core.ifc_reader import ifc_stair as st
 
 # ── Local frame (PCA) ──────────────────────────────────────────────────────────
 
@@ -620,7 +619,7 @@ def _build_winder_like_model(lateral_shift_per_tread: float):
 
 class TestCurvatureDetection:
     def test_straight_flight_is_not_flagged(self):
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         model, flight = _build_winder_like_model(lateral_shift_per_tread=0.0)
         analysis = st.analyze_stair_flight(flight, IFCGeometryExtractor(model))
@@ -628,7 +627,7 @@ class TestCurvatureDetection:
         assert not any("curvature" in w or "winder" in w for w in analysis["warnings"])
 
     def test_drifting_treads_are_flagged(self):
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         # 40mm lateral shift per tread x 5 gaps between 6 treads = 200mm
         # total drift -- well above DEFAULT_CURVATURE_DRIFT_MM (75mm).
@@ -643,7 +642,7 @@ class TestCurvatureDetection:
         assert analysis["tread_lateral_drift_mm"] > 150.0
 
     def test_small_drift_below_threshold_is_not_flagged(self):
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         # 5mm/tread x 5 gaps = 25mm total -- real-world noise territory,
         # well under the 75mm threshold.
@@ -654,14 +653,14 @@ class TestCurvatureDetection:
 
 class TestOpenRiserDetection:
     def test_closed_riser_stair_is_not_flagged(self):
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         model, flight = _build_stair_model_variant(include_risers=True)
         analysis = st.analyze_stair_flight(flight, IFCGeometryExtractor(model))
         assert analysis["open_riser"] is False
 
     def test_genuinely_open_riser_stair_is_flagged(self):
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         model, flight = _build_stair_model_variant(include_risers=False)
         analysis = st.analyze_stair_flight(flight, IFCGeometryExtractor(model))
@@ -747,9 +746,8 @@ def _base_model():
 
 class TestAnalyzeLanding:
     def test_clear_dimensions_match_footprint(self):
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
         from ifcopenshell.api import run
-
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         model, body, storey = _base_model()
         # A 2000 (long, run) x 1200 (short, lateral) x 200mm-thick landing slab.
@@ -770,9 +768,8 @@ class TestAnalyzeLanding:
 
 class TestAnalyzeRailing:
     def test_height_and_path_length(self):
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
         from ifcopenshell.api import run
-
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         model, body, storey = _base_model()
         # A straight 2000mm handrail, 40mm-square profile, top at z=920mm.
@@ -799,9 +796,8 @@ class TestAnalyzeRailing:
         assert not any("baluster" in w for w in analysis["warnings"])
 
     def test_gap_in_rail_produces_two_segments(self):
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
         from ifcopenshell.api import run
-
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         model, body, storey = _base_model()
         # Two separate rail sections with a 400mm gap between them.
@@ -822,9 +818,8 @@ class TestAnalyzeRailing:
         assert analysis["max_gap_length_mm"] == pytest.approx(400.0, abs=5.0)
 
     def test_no_gap_reports_zero_length_not_missing(self):
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
         from ifcopenshell.api import run
-
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         model, body, storey = _base_model()
         triangles = _box_triangles(0.0, 2000.0, 0.0, 40.0, 880.0, 920.0)
@@ -842,9 +837,8 @@ class TestAnalyzeRailing:
         assert "gap_locations_mm" not in analysis
 
     def test_guardrail_carries_the_not_yet_computed_warning(self):
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
         from ifcopenshell.api import run
-
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         model, body, storey = _base_model()
         triangles = _box_triangles(0.0, 2000.0, 0.0, 40.0, 900.0, 1100.0)
@@ -865,9 +859,8 @@ class TestAnalyzeRailing:
         assert analysis["max_top_elevation_mm"] == pytest.approx(1100.0, abs=5.0)
 
     def test_unset_predefined_type_is_treated_as_possibly_a_guard(self):
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
         from ifcopenshell.api import run
-
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         model, body, storey = _base_model()
         triangles = _box_triangles(0.0, 2000.0, 0.0, 40.0, 900.0, 1100.0)
@@ -882,9 +875,8 @@ class TestAnalyzeRailing:
         assert any("baluster" in w for w in analysis["warnings"])
 
     def test_baluster_spacing_measured_from_real_geometry(self):
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
         from ifcopenshell.api import run
-
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         model, body, storey = _base_model()
         # Top rail (z 980-1000) + bottom rail at floor (z 0-20), both
@@ -911,9 +903,8 @@ class TestAnalyzeRailing:
         assert analysis["guard_max_opening_mm"] == pytest.approx(90.0, abs=10.0)
 
     def test_bottom_clear_gap_when_bottom_rail_is_elevated(self):
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
         from ifcopenshell.api import run
-
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         model, body, storey = _base_model()
         # Top rail (z 980-1000) + bottom rail raised 100mm off the floor
@@ -934,9 +925,8 @@ class TestAnalyzeRailing:
         assert analysis["bottom_clear_gap_mm"] == pytest.approx(100.0, abs=5.0)
 
     def test_handrail_does_not_compute_opening_fields(self):
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
         from ifcopenshell.api import run
-
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         model, body, storey = _base_model()
         triangles = _box_triangles(0.0, 2000.0, 0.0, 40.0, 880.0, 920.0)
@@ -1100,7 +1090,7 @@ def _build_two_stacked_flights(vertical_offset: float):
 
 class TestHeadroomEndToEnd:
     def test_headroom_from_slab_above(self):
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         slab_bottom_z = N_TREADS * RISER_MM + 2000.0  # 1050 + 2000 = 3050
         parts = _build_flight_with_overhead_slab(slab_bottom_z)
@@ -1111,7 +1101,7 @@ class TestHeadroomEndToEnd:
         assert flight["min_headroom_limiting_guid"] == parts["slab"].GlobalId
 
     def test_headroom_from_flight_above_switchback(self):
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         vertical_offset = N_TREADS * RISER_MM + 2200.0  # flight B starts 2200mm above flight A's top
         parts = _build_two_stacked_flights(vertical_offset)
@@ -1135,7 +1125,7 @@ class TestHeadroomEndToEnd:
         assert any("headroom" in w for w in flight_b["warnings"])
 
     def test_no_overhead_elements_warns_not_silently_missing(self):
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         model, flight = _build_stair_model()  # a lone flight, nothing else in the model
         engine = st.IFCStairEngine(model, IFCGeometryExtractor(model)).build()
@@ -1145,8 +1135,9 @@ class TestHeadroomEndToEnd:
         assert any("headroom" in w for w in result["warnings"])
 
     def test_min_headroom_resolves_through_the_full_pipeline(self, tmp_path_factory):
+        from bimguard_core.ifc_reader import IFCReader
+
         from app.modules.comparator import ComplianceComparator
-        from app.modules.ifc_reader import IFCReader
 
         slab_bottom_z = N_TREADS * RISER_MM + 1800.0  # deliberately below a 1980mm code minimum
         parts = _build_flight_with_overhead_slab(slab_bottom_z)
@@ -1171,7 +1162,7 @@ class TestHeadroomEndToEnd:
 class TestCrossReferencing:
     @pytest.fixture(scope="class")
     def built(self):
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         parts = _build_two_flight_stair_with_landing_and_railings()
         engine = st.IFCStairEngine(parts["model"], IFCGeometryExtractor(parts["model"])).build()
@@ -1213,8 +1204,9 @@ class TestCrossReferencing:
         must resolve through the real pipeline, not just the engine's own
         cache.
         """
+        from bimguard_core.ifc_reader import IFCReader
+
         from app.modules.comparator import ComplianceComparator
-        from app.modules.ifc_reader import IFCReader
 
         parts, _engine = built
         path = tmp_path_factory.mktemp("xref") / "stair.ifc"
@@ -1250,8 +1242,9 @@ class TestEndToEndThroughIFCReader:
 
     @staticmethod
     def _evaluate(model_path, rules):
+        from bimguard_core.ifc_reader import IFCReader
+
         from app.modules.comparator import ComplianceComparator
-        from app.modules.ifc_reader import IFCReader
 
         extraction = IFCReader(model_path).extract_for_compliance(rules)
         results = ComplianceComparator().validate_metadata(extraction)
@@ -1532,7 +1525,7 @@ class TestHandrailExtension:
     """
 
     def test_extension_matches_known_overhang_on_both_ends(self):
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         parts = _build_flight_with_extended_handrail(
             bottom_extension_mm=300.0, top_extension_mm=450.0
@@ -1543,7 +1536,7 @@ class TestHandrailExtension:
         assert railing["extension_top_mm"] == pytest.approx(450.0, abs=10.0)
 
     def test_rail_flush_with_flight_reports_near_zero_extension(self):
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         parts = _build_flight_with_extended_handrail(
             bottom_extension_mm=0.0, top_extension_mm=0.0
@@ -1558,7 +1551,7 @@ class TestHandrailExtension:
         real, worse condition than merely 'no extension' -- it must report a
         NEGATIVE value, not clip to zero, so a rule can tell the two apart.
         """
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         parts = _build_flight_with_extended_handrail(
             bottom_extension_mm=-200.0, top_extension_mm=-150.0
@@ -1574,8 +1567,9 @@ class TestHandrailExtension:
         IFCReader.extract_for_compliance(), not just the engine's own
         cache.
         """
+        from bimguard_core.ifc_reader import IFCReader
+
         from app.modules.comparator import ComplianceComparator
-        from app.modules.ifc_reader import IFCReader
 
         parts = _build_flight_with_extended_handrail(
             bottom_extension_mm=300.0, top_extension_mm=300.0
@@ -1601,7 +1595,7 @@ class TestHandrailExtension:
 class TestAgainstModel:
     @pytest.fixture(scope="class")
     def analysis(self):
-        from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
+        from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
 
         model, flight = _build_stair_model()
         extractor = IFCGeometryExtractor(model)

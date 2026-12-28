@@ -21,8 +21,7 @@ Run: uv run pytest tests/test_ifc_parser_dedup.py -v
 from __future__ import annotations
 
 import pytest
-
-from app.modules.ifc_reader.ifc_parser import (
+from bimguard_core.ifc_reader.ifc_parser import (
     IFC_SERVICE_LABELS,
     parse_ifc_model,
 )

@@ -99,7 +99,7 @@ def _model(entry: _ModelEntry) -> Any:
 
 
 def _ifc_graph(entry: _ModelEntry) -> Any:
-    from app.modules.ifc_reader.ifc_graph import build_ifc_graph
+    from bimguard_core.ifc_reader.ifc_graph import build_ifc_graph
 
     return build_ifc_graph(_get_locked(entry, "model", _model))
 
@@ -112,14 +112,14 @@ def _get_locked(entry: _ModelEntry, name: str, compute: Callable[[_ModelEntry], 
 
 
 def _adjacency(entry: _ModelEntry) -> Any:
-    from app.modules.ifc_reader.ifc_spatial import IFCSpatialAdjacency
+    from bimguard_core.ifc_reader.ifc_spatial import IFCSpatialAdjacency
 
     model = _get_locked(entry, "model", _model)
     return IFCSpatialAdjacency(model, fallback_to_geometric=True).build()
 
 
 def _summary(entry: _ModelEntry) -> dict:
-    from app.modules.ifc_reader.ifc_graph import build_ifc_graph_summary
+    from bimguard_core.ifc_reader.ifc_graph import build_ifc_graph_summary
 
     return build_ifc_graph_summary(_get_locked(entry, "ifc_graph", _ifc_graph))
 
@@ -144,7 +144,7 @@ def adjacency_flags(path: Path) -> tuple[bool, bool]:
 
 def spatial_tree(path: Path) -> dict | None:
     """``build_spatial_tree`` for ``path``. Read-only."""
-    from app.modules.ifc_reader.ifc_graph import build_spatial_tree
+    from bimguard_core.ifc_reader.ifc_graph import build_spatial_tree
 
     return _entry_for(path).get(
         "spatial_tree", lambda e: build_spatial_tree(_get_locked(e, "ifc_graph", _ifc_graph))
@@ -153,7 +153,7 @@ def spatial_tree(path: Path) -> dict | None:
 
 def bot_graph(path: Path) -> Any:
     """The BOT/SAREF4BLDG rdflib graph for ``path``. Read-only."""
-    from app.modules.ifc_reader.bot_graph import build_bot_graph
+    from bimguard_core.ifc_reader.bot_graph import build_bot_graph
 
     def compute(entry: _ModelEntry) -> Any:
         return build_bot_graph(

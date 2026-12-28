@@ -35,8 +35,9 @@ def _build_model(ifc_class: str, *, authored: dict | None = None):
 
 
 def _element_result(tmp_path, model, ifc_class: str, property_name: str) -> dict:
+    from bimguard_core.ifc_reader import IFCReader
+
     from app.modules.comparator import ComplianceComparator
-    from app.modules.ifc_reader import IFCReader
 
     path = tmp_path / "model.ifc"
     model.write(str(path))

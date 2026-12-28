@@ -18,9 +18,8 @@ provable without an IFC model:
 from __future__ import annotations
 
 import pytest
-
-from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor
-from app.modules.ifc_reader.ifc_spatial import (
+from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor
+from bimguard_core.ifc_reader.ifc_spatial import (
     _is_sleeping_room,
     check_egress_window_openings,
     compute_egress_clear_opening,

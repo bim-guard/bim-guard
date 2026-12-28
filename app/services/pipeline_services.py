@@ -366,7 +366,7 @@ class PipelineOrchestratorService:
         ifc_file_path: str | Path, violations: list[dict[str, Any]] | None = None
     ) -> dict[str, Any]:
         """Generate element hierarchy graph payload."""
-        from app.modules.ifc_reader.ifc_graph import render_ifc_graph
+        from bimguard_core.ifc_reader.ifc_graph import render_ifc_graph
 
         return render_ifc_graph(ifc_file_path, violations=violations)
 
@@ -422,7 +422,8 @@ def execute_model_enhancement(
 ) -> dict[str, Any]:
     """Execute the production enhancement pipeline with repository dependencies."""
     if service is None:
-        from app.modules.ifc_reader.ifc_quality.improver import improve_ifc_file
+        from bimguard_core.ifc_reader.ifc_quality.improver import improve_ifc_file
+
         from app.services.model_lineage import SupabaseModelLineageRepository
         from app.services.object_storage import ObjectStorage
 

@@ -5,7 +5,7 @@ Mirrors `ids_exporter.py`'s role -- both read `RuleCreateRequest`-shaped rows
 declarative, standards-based validation artifact. Where `ids_exporter.py`
 emits buildingSMART IDS XML for authoring-tool round-tripping, this module
 emits SHACL shapes for `app.engines.bimguard_shacl_engine` to run with
-pyshacl against a BOT graph (`app.modules.ifc_reader.bot_graph`).
+pyshacl against a BOT graph (`bimguard_core.ifc_reader.bot_graph`).
 
 Per this repo's "Zero Hardcoded Logic" rule, shapes are compiled from `rules`
 rows at run time -- there is no static .ttl shape file checked in.
@@ -38,11 +38,11 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from bimguard_core.ifc_reader.bot_graph import BIMGUARD
+from bimguard_core.ifc_reader.ontology_namespaces import AEC3PO
 from rdflib import BNode, Graph, Literal
 from rdflib.namespace import RDF, RDFS, SH, XSD
 
-from app.modules.ifc_reader.bot_graph import BIMGUARD
-from app.modules.ifc_reader.ontology_namespaces import AEC3PO
 from app.modules.room_types import ROOM_SCOPE_KEYS
 
 #: `RuleCreateRequest.operator` -> SHACL constraint predicate for a single

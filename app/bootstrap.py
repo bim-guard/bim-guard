@@ -12,6 +12,7 @@ import os
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.application.orchestrator import BIMGuard_App
 from app.bootstrap_repos import RepositoryBundle, build_repositories
 from app.logging_config import get_logger
 from app.modules.comparator.engine_registry import (
@@ -22,7 +23,6 @@ from app.modules.document_parsing.engines.docling_driver import (
     DoclingHostedDriver,
     DoclingLocalDriver,
 )
-from app.application.orchestrator import BIMGuard_App
 from app.services.arch_analysis_service import ArchAnalysisService
 from app.services.audit_log_service import AuditLogService
 from app.services.db_adapters import DatabaseAdapter

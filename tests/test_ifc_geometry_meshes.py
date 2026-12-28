@@ -11,7 +11,7 @@ pytest.importorskip("ifcopenshell.geom")
 pytest.importorskip("ifcopenshell.api")
 pytest.importorskip("scipy")
 
-from app.modules.ifc_reader.ifc_geometry import IFCGeometryExtractor  # noqa: E402
+from bimguard_core.ifc_reader.ifc_geometry import IFCGeometryExtractor  # noqa: E402
 
 
 def _model(boxes: list[tuple[float, float, float, float, float, float]]):

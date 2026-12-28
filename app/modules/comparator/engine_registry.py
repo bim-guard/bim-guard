@@ -10,13 +10,12 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from bimguard_core.contracts import (  # noqa: F401
-    RuleEvaluationContext as RuleEvaluationContext,
+from bimguard_core.contracts import RuleEvaluationContext as RuleEvaluationContext  # noqa: F401
+from bimguard_core.contracts import (
     RuleEvaluationRequest,
     RuleEvaluationResult,
-    RuleEvaluator as RuleEvaluator,
 )
-
+from bimguard_core.contracts import RuleEvaluator as RuleEvaluator
 
 # RuleEvaluationContext & RuleEvaluator are imported from bimguard_core.contracts above.
 

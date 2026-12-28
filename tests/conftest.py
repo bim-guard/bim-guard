@@ -61,6 +61,7 @@ os.environ["BIMGUARD_CACHE_INVALIDATION_DIR"] = tempfile.mkdtemp(prefix=f"bimgua
 # standalone unit tests that monkeypatch app.bootstrap.get_container work without
 # needing build_default_container() to run first (W3).
 import importlib as _importlib  # noqa: E402
+
 from app.digital_inspector.tools import register_container_provider as _reg_di_container  # noqa: E402
 
 _reg_di_container(lambda: _importlib.import_module("app.bootstrap").get_container())

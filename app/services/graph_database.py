@@ -172,7 +172,7 @@ class GraphService:
 
         Used by project deletion to close the GDPR erasure gap: IFC element
         nodes are ingested with a ``project_id`` property
-        (see ``app.modules.ifc_reader.ifc_graph.ingest_ifc_to_graph``), but
+        (see ``bimguard_core.ifc_reader.ifc_graph.ingest_ifc_to_graph``), but
         deleting the project row alone left them behind. No-ops if no
         provider is configured, or if the configured provider doesn't
         implement project-scoped deletion.

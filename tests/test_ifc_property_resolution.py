@@ -18,8 +18,7 @@ import ifcopenshell
 import ifcopenshell.api
 import ifcopenshell.guid
 import pytest
-
-from app.modules.ifc_reader import IFCReader
+from bimguard_core.ifc_reader import IFCReader
 
 
 def _empty_reader(f) -> IFCReader:

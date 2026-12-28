@@ -521,7 +521,7 @@ class ProjectsService:
 
         Also cascades into the graph database (Neo4j) and RDF
         triplestore, if configured: IFC element nodes/triples are ingested
-        with a project_id tag (see app.modules.ifc_reader.ifc_graph and
+        with a project_id tag (see bimguard_core.ifc_reader.ifc_graph and
         app.services.graph_triplestore_service), and were previously left
         behind after the owning project row was gone -- a GDPR erasure gap.
         Best-effort: a graph/triplestore failure must not block deleting the

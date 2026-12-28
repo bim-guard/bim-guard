@@ -22,8 +22,8 @@ def extract_ifc(
     Falls back to synthetic demo elements when no IFC file is attached, so
     the UI still has something to render.
     """
-    from app.modules.ifc_reader import IFCReader
-    from app.modules.ifc_reader.ifc_parser import (
+    from bimguard_core.ifc_reader import IFCReader
+    from bimguard_core.ifc_reader.ifc_parser import (
         generate_synthetic_elements,
         get_schema_compatibility_note,
         parse_ifc_model,

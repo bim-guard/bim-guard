@@ -1,7 +1,8 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-import app.modules.ifc_reader as ifc_read_module
+import bimguard_core.ifc_reader as ifc_read_module
+
 from app.services.models_service import ModelsService
 from app.services.persistence import PersistenceService, _MemoryClient
 from app.services.pipeline_services import (

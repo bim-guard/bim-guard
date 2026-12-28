@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.modules.ifc_reader import IFCReader
+from bimguard_core.ifc_reader import IFCReader
 
 
 class _El:
