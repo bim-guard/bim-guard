@@ -53,7 +53,11 @@ def test_nodes_from_text_resolves_page_number_when_pages_given():
         },
     ]
 
-    nodes = LlamaIndexIngestor().nodes_from_text(SAMPLE_TEXT, source_document_id=1, pages=pages)
+    from app.services.document_pages_service import DocumentPagesService
+
+    nodes = LlamaIndexIngestor(
+        pages_matcher=DocumentPagesService.find_best_matching_pages
+    ).nodes_from_text(SAMPLE_TEXT, source_document_id=1, pages=pages)
 
     assert [n.metadata.page_number for n in nodes] == [5, 6, 6]
 

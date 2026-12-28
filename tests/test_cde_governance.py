@@ -85,6 +85,7 @@ def test_approve_cde_requires_permission_and_uses_authenticated_user() -> None:
     fake_audit_repo = MagicMock()
     audit_svc = AuditLogService(fake_audit_repo)
 
+    saved = app.dependency_overrides.copy()
     app.dependency_overrides[get_current_user] = lambda: fake_user
     app.dependency_overrides[get_authorized_project] = lambda: project
     app.dependency_overrides[get_permission_service] = lambda: fake_perms
@@ -102,3 +103,4 @@ def test_approve_cde_requires_permission_and_uses_authenticated_user() -> None:
         assert project["cde_approved_by"] == "approver@bim-guard.xyz"
     finally:
         app.dependency_overrides.clear()
+        app.dependency_overrides.update(saved)

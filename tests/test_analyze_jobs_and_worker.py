@@ -48,10 +48,14 @@ def test_run_arch_analysis_job_calls_sync_run_analysis_with_rule_folder() -> Non
 
 def test_get_analysis_job_status_requires_auth() -> None:
     """F10: GET /api/analyze/jobs/{job_id} returns 401 before touching Redis."""
+    saved = app.dependency_overrides.copy()
     app.dependency_overrides.clear()
-    client = TestClient(app)
-    resp = client.get("/api/analyze/jobs/job-123")
-    assert resp.status_code == 401
+    try:
+        client = TestClient(app)
+        resp = client.get("/api/analyze/jobs/job-123")
+        assert resp.status_code == 401
+    finally:
+        app.dependency_overrides.update(saved)
 
 
 def test_get_analysis_job_status_hides_unauthorized_project_with_404() -> None:
@@ -69,6 +73,7 @@ def test_get_analysis_job_status_hides_unauthorized_project_with_404() -> None:
         )
     )
 
+    saved = app.dependency_overrides.copy()
     app.dependency_overrides[get_current_user] = lambda: fake_user
     app.dependency_overrides[get_project_access_checker] = lambda: fake_checker
     try:
@@ -86,3 +91,4 @@ def test_get_analysis_job_status_hides_unauthorized_project_with_404() -> None:
             assert resp_ok.json()["project_id"] == 99
     finally:
         app.dependency_overrides.clear()
+        app.dependency_overrides.update(saved)

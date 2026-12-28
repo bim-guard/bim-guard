@@ -28,6 +28,7 @@ def test_load_env_file_prefers_project_root(monkeypatch, tmp_path):
 
     monkeypatch.setattr(environment, "__file__", str(app_dir / "environment.py"))
     monkeypatch.chdir(working_dir)
+    monkeypatch.delenv("BIM_GUARD_IGNORE_DOTENV", raising=False)
     monkeypatch.delenv("BIM_GUARD_ENV_PROBE", raising=False)
 
     loaded_path = environment.load_env_file()
@@ -39,6 +40,7 @@ def test_load_env_file_prefers_project_root(monkeypatch, tmp_path):
 def test_load_env_file_does_not_override_process_environment(monkeypatch, tmp_path):
     env_path = tmp_path / "custom.env"
     env_path.write_text("BIM_GUARD_ENV_PROBE=file\n", encoding="utf-8")
+    monkeypatch.delenv("BIM_GUARD_IGNORE_DOTENV", raising=False)
     monkeypatch.setenv("BIM_GUARD_ENV_PROBE", "process")
 
     loaded_path = environment.load_env_file(env_path)
