@@ -2,9 +2,7 @@
 
 ``AnalysisService.include_rule_results`` turns failing DB rules into findings.
 The ruleset each rule belongs to is stored on the rule itself, so it is carried
-into the finding's details and written by both BCF writers -- the persisted
-report artifact (``bcf_generator``) and the services-layer ``BCFExporter`` --
-as a ``Ruleset:`` line in the topic description and a ``Ruleset:<id>`` label.
+into the finding's details and written to the persisted report artifact as a ``Ruleset:`` line in the topic description and a ``Ruleset:<id>`` label.
 A rule with no ruleset gets neither, rather than a blank line.
 
 Run: uv run pytest tests/test_bcf_ruleset_id.py -v
@@ -17,10 +15,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from typing import Any
 
-from app.modules.comparator.issue_schema import Issue
-from app.modules.reporter.bcf_generator import bcf_topic_guid, generate_bcf
-from app.services.analysis_runner import as_issue
-from app.services.bcf_exporter import BCFExporter
+from app.modules.reporter.bcf_generator import generate_bcf
 from app.services.pipeline_services import AnalysisService
 from app.services.report_artifacts import ReportArtifactService
 
@@ -112,29 +107,3 @@ class TestPersistedArtifactWritesTheRuleset:
 
         assert not any(label.startswith("Ruleset:") for label in labels_of(bcf_topic))
         assert "Ruleset" not in bcf_topic.find("Description").text
-
-
-class TestExporterWritesTheRuleset:
-    """The services-layer BCFExporter reads it from Issue.metadata."""
-
-    @staticmethod
-    def exported_topic(issue: Issue) -> ET.Element:
-        archive = zipfile.ZipFile(io.BytesIO(BCFExporter().build_archive([issue])))
-        markup = archive.read(f"{bcf_topic_guid(issue.id)}/markup.bcf").decode()
-        return ET.fromstring(markup).find("Topic")
-
-    def test_ruleset_is_described_and_labelled(self):
-        (issue_dict,) = merged(rule_result())["issues"]
-
-        topic = self.exported_topic(as_issue(issue_dict))
-
-        assert "Ruleset: PART9-TEST" in topic.find("Description").text
-        assert "Ruleset:PART9-TEST" in labels_of(topic)
-
-    def test_finding_from_an_engine_without_a_rule_record_has_none(self):
-        (issue_dict,) = merged(rule_result(ruleset_id=None))["issues"]
-
-        topic = self.exported_topic(as_issue(issue_dict))
-
-        assert "Ruleset" not in topic.find("Description").text
-        assert not any(label.startswith("Ruleset:") for label in labels_of(topic))

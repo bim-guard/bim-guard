@@ -53,10 +53,6 @@ Performance benchmark results and summaries. (Note: no files currently exist
 under `docs/benchmarks/` — this section is a placeholder for when benchmark
 output is next generated for the current Architecture engines.)
 
-## Sample Exports (`bcf_exports/`)
-
-Sample BCF export output kept for reference — see `bcf_exports/README.md`.
-
 ## Project Tracking & Historical Updates (`planning/`)
 
 These files are useful context but are time-bound snapshots (e.g., enhancement

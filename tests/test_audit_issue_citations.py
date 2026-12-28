@@ -2,8 +2,7 @@
 
 ``AnalysisService.include_rule_results`` turns failing DB rules into
 ``AuditIssue`` records. Those used to carry no citations, so
-``BCFExporter._format_issue_details`` never wrote the "Standards References"
-block for them. The citation is built only from fields the rule itself stores;
+the BCF export had no source to show for them. The citation is built only from fields the rule itself stores;
 a rule with nothing to cite yields none rather than an invented one.
 
 Run: uv run pytest tests/test_audit_issue_citations.py -v
@@ -20,9 +19,8 @@ import pytest
 
 from app.modules.comparator import ComplianceComparator
 from app.modules.comparator.issue_schema import Issue
-from app.modules.reporter.bcf_generator import bcf_topic_guid
+from app.modules.pipeline_io.analysis_result_exporter import to_bcf
 from app.services.analysis_runner import as_issue
-from app.services.bcf_exporter import BCFExporter
 from app.services.pipeline_services import AnalysisService
 
 RUN_ID = "CITE-RUN"
@@ -54,11 +52,12 @@ def merged_issues(*rules: dict[str, Any]) -> list[dict[str, Any]]:
     return service.include_rule_results(audit, list(rules), run_id=RUN_ID)["issues"]
 
 
-def comment_body(issue: Issue) -> str:
-    """Export one issue to a BCF archive and return its topic comment text."""
-    archive = zipfile.ZipFile(io.BytesIO(BCFExporter().build_archive([issue])))
-    markup = archive.read(f"{bcf_topic_guid(issue.id)}/markup.bcf").decode()
-    return ET.fromstring(markup).find("./Comment/Comment").text
+def exported_markup(issue: Issue) -> str:
+    """Export one issue through the live BCF path and return its markup text."""
+    archive = zipfile.ZipFile(io.BytesIO(to_bcf({"audit_issues": [issue]})))
+    (name,) = [n for n in archive.namelist() if n.endswith("markup.bcf")]
+    root = ET.fromstring(archive.read(name))
+    return " ".join(" ".join(root.itertext()).split())
 
 
 class TestCitationBuiltFromTheRule:
@@ -161,22 +160,22 @@ class TestCitationOmittedWithoutASource:
         assert issue["description"] == "Width below 860 mm"
 
 
-class TestBcfStandardsReferences:
-    """The exporter writes the block from a citation-bearing finding."""
+class TestCitationReachesTheBcfFile:
+    """A finding's source is readable in the exported BCF."""
 
-    def test_bcf_comment_contains_the_standards_references_block(self):
+    def test_standard_clause_and_reason_are_written(self):
         (raw,) = merged_issues(rule_result())
 
-        body = comment_body(as_issue(raw))
+        text = exported_markup(as_issue(raw))
 
-        assert "Standards References:" in body
-        assert "- PART9-TEST Clause 9.8.2.1" in body
-        assert "Reason: The clear width of a door shall be not less than 860 mm. (page 41)" in body
+        assert "PART9-TEST" in text
+        assert "9.8.2.1" in text
+        assert "not less than 860 mm. (page 41)" in text
 
-    def test_bcf_comment_has_no_block_when_the_rule_has_no_source(self):
+    def test_nothing_is_written_when_the_rule_has_no_source(self):
         (raw,) = merged_issues(rule_result(rule_ref="", source_text=None))
 
-        assert "Standards References" not in comment_body(as_issue(raw))
+        assert "not less than 860 mm" not in exported_markup(as_issue(raw))
 
 
 class TestEndToEndThroughTheComparator:
@@ -204,7 +203,8 @@ class TestEndToEndThroughTheComparator:
         assert result["status"] == "FAIL"
 
         (raw,) = merged_issues(result)
-        body = comment_body(as_issue(raw))
+        text = exported_markup(as_issue(raw))
 
-        assert "- PART9-TEST Clause 9.8.2.1" in body
-        assert "Reason: Doors shall be at least 860 mm wide. (page 41)" in body
+        assert "PART9-TEST" in text
+        assert "9.8.2.1" in text
+        assert "Doors shall be at least 860 mm wide. (page 41)" in text
