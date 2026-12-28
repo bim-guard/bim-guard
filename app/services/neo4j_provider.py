@@ -13,15 +13,29 @@ import uuid
 from collections import defaultdict
 from typing import Any, Dict, List, Optional
 
-try:
-    import neo4j
-    from neo4j import Driver, GraphDatabase
-    from neo4j.exceptions import ServiceUnavailable, SessionExpired, TransientError
-except ImportError:
-    neo4j = None
-    Driver = None
-    GraphDatabase = None
-    ServiceUnavailable = SessionExpired = TransientError = Exception
+neo4j: Any = None
+Driver: Any = None
+GraphDatabase: Any = None
+_RETRYABLE_NEO4J_EXCEPTIONS: tuple[type[BaseException], ...] = ()
+
+
+def _ensure_neo4j() -> None:
+    """Lazily import neo4j driver and exceptions on first provider instantiation."""
+    global neo4j, Driver, GraphDatabase, _RETRYABLE_NEO4J_EXCEPTIONS
+    if GraphDatabase is not None:
+        return
+    try:
+        import neo4j as _neo4j
+        from neo4j import Driver as _Driver
+        from neo4j import GraphDatabase as _GraphDatabase
+        from neo4j.exceptions import ServiceUnavailable, SessionExpired, TransientError
+
+        neo4j = _neo4j
+        Driver = _Driver
+        GraphDatabase = _GraphDatabase
+        _RETRYABLE_NEO4J_EXCEPTIONS = (ServiceUnavailable, SessionExpired, TransientError)
+    except ImportError:
+        pass
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +43,6 @@ logger = logging.getLogger(__name__)
 #: code doesn't get, since queries run via session.run() rather than
 #: session.execute_read/execute_write) -- a leader election, a routing table
 #: refresh, or a dropped connection is transient, not a real query failure.
-_RETRYABLE_NEO4J_EXCEPTIONS = (ServiceUnavailable, SessionExpired, TransientError)
 _RETRY_ATTEMPTS = 3
 _RETRY_BASE_DELAY_S = 0.5
 
@@ -72,6 +85,7 @@ class Neo4jDatabaseProvider:
         Raises:
             ImportError: If the ``neo4j`` python package is not installed.
         """
+        _ensure_neo4j()
         if driver is not None:
             self.driver = driver
         else:
