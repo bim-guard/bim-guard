@@ -29,6 +29,8 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+from bimguard_core._helpers.rule_reliability import assess_rule
+
 from app.modules.contracts import (
     ReportCoverContract,
     ReportElementResultRowContract,
@@ -43,7 +45,6 @@ from app.modules.contracts import (
     ReportTopFailedRuleContract,
     ReportUnverifiedRowContract,
 )
-from app.modules.rule_reliability import assess_rule
 from app.services import report_charts
 from app.services.analysis_runner import run_analysis
 from app.services.models_service import ModelsService

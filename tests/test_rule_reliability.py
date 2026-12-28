@@ -1,6 +1,6 @@
 """Reliability grading: does the grade match a concrete source, not a guessed keyword.
 
-Every branch of app.modules.rule_reliability cites one of four sources -- the live IFC
+Every branch of bimguard_core._helpers.rule_reliability cites one of four sources -- the live IFC
 schema, the bSDD dictionary, BIMGuard's own geometry-computation table, or the project's
 reliability reference image. These tests stub each source to a small, known fixture so the
 logic is exercised in isolation from the size (and any future drift) of the real data; a
@@ -11,10 +11,14 @@ real IFC schema / bSDD dictionary / geometry table.
 from __future__ import annotations
 
 import pytest
+from bimguard_core._helpers.rule_reliability import (
+    assess_property,
+    assess_rule,
+    strip_property_namespace,
+)
 
-from app.modules import rule_reliability
+from bimguard_core._helpers import rule_reliability
 from app.modules.contracts import RuleCreateRequest, RuleExtractionDraft, RuleResponse
-from app.modules.rule_reliability import assess_property, assess_rule, strip_property_namespace
 
 _SCHEMA_ATTRIBUTES = frozenset({"globalid", "name", "overallwidth", "overallheight", "predefinedtype", "tag"})
 #: pset -> the properties it actually contains, mirroring app.services.bsdd_ontology_repository's

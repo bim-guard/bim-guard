@@ -1,6 +1,7 @@
 """Unit tests for app.engines.bimguard_shacl_engine.ShaclComplianceEngine."""
 
 import networkx as nx
+from bimguard_core._helpers.shacl_generator import compile_shapes
 from bimguard_core.engines.bimguard_shacl_engine import ShaclComplianceEngine
 from bimguard_core.ifc_reader.bot_graph import (
     BIMGUARD,
@@ -13,7 +14,6 @@ from rdflib.namespace import XSD
 
 from app.modules.comparator.engine_registry import RuleEvaluationContext
 from app.modules.comparator.issue_adapter import lift_shacl_report
-from app.modules.rule_builder.shacl_generator import compile_shapes
 
 
 def _context(**metadata) -> RuleEvaluationContext:

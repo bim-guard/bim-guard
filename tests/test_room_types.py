@@ -8,8 +8,7 @@ exercised on what authors actually type rather than on tidy examples.
 from __future__ import annotations
 
 import pytest
-
-from app.modules.room_types import (
+from bimguard_core._helpers.room_types import (
     ROOM_SCOPE_KEYS,
     ROOM_TYPES,
     UNKNOWN_ROOM_TYPE,

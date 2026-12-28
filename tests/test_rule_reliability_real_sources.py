@@ -9,9 +9,9 @@ do, and that a few properties the team has already reasoned about by hand come o
 from __future__ import annotations
 
 import pytest
+from bimguard_core._helpers.rule_reliability import assess_property
 
-from app.modules import rule_reliability
-from app.modules.rule_reliability import assess_property
+from bimguard_core._helpers import rule_reliability
 
 
 @pytest.fixture(scope="module", autouse=True)

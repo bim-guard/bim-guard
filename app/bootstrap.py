@@ -453,9 +453,10 @@ def build_default_container() -> ApplicationContainer:
         triplestore_service=graph_triplestore_service,
         graph_service=graph_service,
     )
+    from bimguard_core._helpers.rule_reliability import register_bsdd_ontology_provider
+
     from app.digital_inspector.tools import register_container_provider
     from app.modules.llm_providers.key_resolver import register_provider_instances_service
-    from app.modules.rule_reliability import register_bsdd_ontology_provider
     from app.services.bsdd_ontology_repository import get_bsdd_ontology_repository
     from app.services.pipeline_services import PipelineOrchestratorService
 

@@ -725,7 +725,7 @@ class BIMGuard_App:
         enriches it with already-computed engine outputs
         (`bimguard_core.ifc_reader.bot_graph_enrichment`), compiles whichever
         `library_rules` are SHACL-eligible
-        (`app.modules.rule_builder.shacl_generator`), and returns findings as
+        (`bimguard_core._helpers.shacl_generator`), and returns findings as
         plain dicts via `issue_adapter.lift_shacl_report()` -- a separate
         `shacl_issues` key on the result, not merged into `audit_issues`/
         `bcf_topics`, so it cannot regress the existing merge path.
@@ -734,6 +734,7 @@ class BIMGuard_App:
             return [], None
 
         try:
+            from bimguard_core._helpers.shacl_generator import compile_shapes
             from bimguard_core.engines.bimguard_shacl_engine import ShaclComplianceEngine
             from bimguard_core.ifc_reader.bot_graph import build_bot_graph
             from bimguard_core.ifc_reader.bot_graph_enrichment import (
@@ -745,7 +746,6 @@ class BIMGuard_App:
             from app.modules.comparator.engine_registry import RuleEvaluationContext
             from app.modules.comparator.issue_adapter import lift_shacl_report
             from app.modules.comparator.issue_schema import to_dict as issue_to_dict
-            from app.modules.rule_builder.shacl_generator import compile_shapes
 
             log_progress(91, "shacl-compliance-started", rules=len(library_rules))
             shapes = compile_shapes(library_rules)

@@ -1,5 +1,5 @@
 
-from app.services.qudt_normalizer import UNIT_NAMESPACE, normalize_to_qudt
+from bimguard_core._helpers.qudt_normalizer import UNIT_NAMESPACE, normalize_to_qudt
 
 
 def test_normalize_recognized_units():

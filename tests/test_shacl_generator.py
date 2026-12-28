@@ -1,12 +1,11 @@
-"""Unit tests for app.modules.rule_builder.shacl_generator."""
+"""Unit tests for bimguard_core._helpers.shacl_generator."""
 
-from rdflib.namespace import RDF, SH
-
-from app.modules.rule_builder.shacl_generator import (
+from bimguard_core._helpers.shacl_generator import (
     compile_shapes,
     rule_is_shacl_eligible,
     rule_row_to_shacl_input,
 )
+from rdflib.namespace import RDF, SH
 
 
 def _door_width_rule(**overrides) -> dict:

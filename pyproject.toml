@@ -10,7 +10,7 @@ authors = [
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "bimguard-core @ git+https://github.com/bim-guard/bimguard-core.git@6149da1",
+    "bimguard-core @ git+https://github.com/bim-guard/bimguard-core.git@ec7dd33",
     "litellm>=1.0.0",
     "ifcopenshell>=0.9.0",
     "networkx>=3.6.1",

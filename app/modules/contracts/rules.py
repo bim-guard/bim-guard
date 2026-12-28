@@ -6,11 +6,11 @@ import json
 from enum import Enum
 from typing import Any, Literal, Optional
 
+from bimguard_core._helpers.rule_reliability import assess_rule
 from pydantic import BaseModel, Field, computed_field, field_validator
 
 from app.modules.contracts.base import TimestampFields
 from app.modules.contracts.documents import ClauseMetadata, DocumentElementBbox
-from app.modules.rule_reliability import assess_rule
 
 __all__ = ['RuleReliability', 'build_rule_reliability', 'RuleReliabilityRequest', 'RuleReliabilityResponse', 'RuleCreateRequest', 'RuleUpdateRequest', 'RuleResponse', 'RuleDraftStatus', 'RuleExtractionDraft', 'RuleExtractionDraftListResponse', 'RuleAlignmentIssue', 'RuleConflictWarning', 'RuleDraftConflictDetectionRequest', 'RuleDraftConflictDetectionResponse', 'RulePromotionResponse', 'DraftSourceSummary', 'DocumentElementWithDrafts', 'DraftSourceMapResponse', 'RuleDraftExtractionRequest', 'RuleExtractionProgressResponse', 'RuleSourceResponse', 'RuleShaclShapeResponse', 'RuleDraftReviewRequest', 'DraftRelinkRequest', 'RuleFolderResponse', 'RuleFolderCreateRequest', 'RuleFolderUpdateRequest', 'RuleBulkUpdateRequest', 'RuleBulkDeleteRequest', 'RuleBulkActionResponse', 'RuleFolderBulkUpdateRequest', 'RuleFolderBulkDeleteRequest', 'RuleFolderBulkActionResponse', 'RuleSnapshotCreateRequest', 'RuleSnapshotResponse', 'IdsImportResponse', 'RuleExtractionResponse', 'RuleSeedResponse', 'RuleBulkCreateResponse', 'RuleFolderDeleteResponse']
 
@@ -22,7 +22,7 @@ __all__ = ['RuleReliability', 'build_rule_reliability', 'RuleReliabilityRequest'
 class RuleReliability(BaseModel):
     """How reliably a rule can be checked against a real IFC model, and why.
 
-    Graded from the IFC property the rule reads (see ``app.modules.rule_reliability``),
+    Graded from the IFC property the rule reads (see ``bimguard_core._helpers.rule_reliability``),
     not from the source document, so extracted and hand-written rules are treated alike.
     """
 
@@ -108,7 +108,7 @@ class RuleCreateRequest(BaseModel):
             "app.modules.comparator against each element; an unrecognised or "
             "untestable key leaves scope UNDETERMINED, never silently narrowed. "
             "Room scope: room_type_any_of / room_type_all_of / room_type_none_of "
-            "(types from app.modules.room_types, e.g. {'room_type_any_of': "
+            "(types from bimguard_core._helpers.room_types, e.g. {'room_type_any_of': "
             "['bedroom']}) and room_name_any_of match against the rooms the "
             "element connects to; an untyped or unlinked room leaves it "
             "UNDETERMINED."

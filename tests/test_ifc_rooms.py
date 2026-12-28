@@ -29,6 +29,7 @@ import pytest
 
 ifcopenshell = pytest.importorskip("ifcopenshell")
 
+from bimguard_core._helpers.room_types import UNKNOWN_ROOM_TYPE  # noqa: E402
 from bimguard_core.ifc_reader import IFCReader  # noqa: E402
 from bimguard_core.ifc_reader.ifc_rooms import (  # noqa: E402
     SOURCE_BOUNDARY,
@@ -53,7 +54,6 @@ from ifcopenshell.api import run  # noqa: E402
 from ifcopenshell.guid import new as new_guid  # noqa: E402
 
 from app.modules.comparator import ComplianceComparator  # noqa: E402
-from app.modules.room_types import UNKNOWN_ROOM_TYPE  # noqa: E402
 
 BOX = {"min_y": 0.0, "max_y": 4000.0, "min_z": 0.0, "max_z": 2700.0}
 SPACE_BOXES = {

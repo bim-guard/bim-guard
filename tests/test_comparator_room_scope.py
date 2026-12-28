@@ -14,6 +14,7 @@ suppress a check) and is reported on the result rather than discarded.
 from __future__ import annotations
 
 import pytest
+from bimguard_core._helpers.room_types import UNKNOWN_ROOM_TYPE
 
 from app.modules.comparator import (
     MATCH,
@@ -21,7 +22,6 @@ from app.modules.comparator import (
     UNDETERMINED,
     ComplianceComparator,
 )
-from app.modules.room_types import UNKNOWN_ROOM_TYPE
 
 
 def _door(name: str, width, types, rooms=None, **extra) -> dict:

@@ -2,7 +2,7 @@
 
 Closes a gap between BIM-Guard's LLM-based extraction pipeline
 (app.modules.rule_builder.llamaindex_rule_generator) and its ontology/SHACL
-layer (app.modules.rule_builder.shacl_generator): nothing today validates
+layer (bimguard_core._helpers.shacl_generator): nothing today validates
 that a promoted rule's `target_ifc_class`/`property_name` are real ontology
 terms, and nothing checks a newly promoted rule against the rules already in
 its ruleset for a direct numeric contradiction. Both checks reuse
@@ -19,11 +19,11 @@ from __future__ import annotations
 
 from typing import Any, Literal, Optional
 
+from bimguard_core._helpers.shacl_generator import rule_row_to_shacl_input
 from pydantic import BaseModel
 
 from app.logging_config import get_logger
 from app.modules.contracts import RuleCreateRequest
-from app.modules.rule_builder.shacl_generator import rule_row_to_shacl_input
 from app.services.bsdd_ontology_repository import (
     BSDDOntologyRepository,
     get_bsdd_ontology_repository,
@@ -129,7 +129,7 @@ def _scopes_can_overlap(a: dict[str, Any] | None, b: dict[str, Any] | None) -> b
 
     Matches the "an unresolvable or absent scope predicate never narrows"
     semantics already established by app.modules.comparator and mirrored in
-    app.modules.rule_builder.shacl_generator._apply_scope_target: only a
+    bimguard_core._helpers.shacl_generator._apply_scope_target: only a
     shared key whose value *lists* share no element rules out overlap, since
     that is the one case both rules definitely disagree on which elements
     they cover.

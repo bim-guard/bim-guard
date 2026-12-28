@@ -21,13 +21,14 @@ PARTIAL rather than an asserted FAIL.
 
 import re
 
-from app.modules.property_confidence import classify_property_confidence
-from app.modules.room_types import (
+from bimguard_core._helpers.room_types import (
     ROOM_SCOPE_KEYS,
     ROOM_TYPES,
     UNKNOWN_ROOM_TYPE,
     name_mentions,
 )
+
+from app.modules.property_confidence import classify_property_confidence
 
 # Case-insensitive string forms a rule's check_value might use for a boolean
 # IFC property (IsExternal, SelfClosing, SmokeStop, HandicapAccessible, …).

@@ -533,7 +533,7 @@ def get_rule_shacl_shape(
     404 or an empty shape, since "not SHACL-eligible" is a legitimate,
     informative answer for the inspector to show, not an error.
     """
-    from app.modules.rule_builder.shacl_generator import (
+    from bimguard_core._helpers.shacl_generator import (
         compile_shapes,
         rule_is_shacl_eligible,
         rule_row_to_shacl_input,
