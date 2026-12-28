@@ -31,6 +31,9 @@ class MemoryTable:
         self._by_id[key] = {**values, "id": key}
         return self._by_id[key].copy()
 
+    def insert_many(self, many: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [self.insert(values) for values in many]
+
     def update(self, *, updates: dict[str, Any], pk_values: Any) -> None:
         if pk_values in self._by_id:
             self._by_id[pk_values] |= updates

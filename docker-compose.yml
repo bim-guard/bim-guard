@@ -99,6 +99,7 @@ services:
 
       # ── Runtime & Feature Configuration ─────────────────────────────────────
       - BIM_GUARD_STORAGE_BACKEND=supabase
+      - BIM_GUARD_RULE_PACKS=/app/rule-packs
       - BIM_GUARD_VERBOSITY=${BIM_GUARD_VERBOSITY:-1}
       - BIM_GUARD_LOG_LEVEL=${BIM_GUARD_LOG_LEVEL:-INFO}
       - BIM_GUARD_ALLOWED_ORIGINS=${BIM_GUARD_ALLOWED_ORIGINS:-}
@@ -109,6 +110,8 @@ services:
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
 
     volumes:
+      # Rule packs, kept out of the image. See BIM_GUARD_RULE_PACKS_DIR in example.env
+      - ${BIM_GUARD_RULE_PACKS_DIR:-./data/rule-packs}:/app/rule-packs:ro
       # Persistent cache for downloaded IFC models & artifacts
       - bim-guard-cache:/app/data/cache
       # Persistent storage for agent conversation sessions

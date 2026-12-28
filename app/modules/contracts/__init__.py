@@ -229,7 +229,6 @@ from app.modules.contracts.ports import (
     ClauseGroundingPort,
     ObjectStoragePort,
     RuleStorePort,
-    StaticAssetReader,
 )
 from app.modules.contracts.projects import (
     IfcUploadAttachResponse,
@@ -354,5 +353,4 @@ __all__ = ['ElementDataContract', 'RuleContract', 'ComplianceFailureContract', '
     'ClauseGroundingPort',
     'ObjectStoragePort',
     'RuleStorePort',
-    'StaticAssetReader',
 ]

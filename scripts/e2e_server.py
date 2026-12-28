@@ -111,30 +111,13 @@ def main() -> None:
     parser.add_argument(
         "--seed-db",
         action="store_true",
-        help="Load the seed migration's rule packs and register project rows.",
-    )
-    parser.add_argument(
-        "--seed-code-rulesets",
-        action="store_true",
-        help=(
-            "Also seed BUILDING-CODE-PART9 and -EXT into the rules table. "
-            "Startup seeding does not: app.main seeds seed_engine_rulesets and "
-            "the four hardcoded architectural rules, and nothing calls "
-            "seed_default_code_rulesets, so the 47-rule packs sit unused in "
-            "static_data_assets. Implies --seed-db."
-        ),
+        help="Register project rows. Rules come from BIM_GUARD_RULE_PACKS at startup.",
     )
     args = parser.parse_args()
 
     raw = os.getenv("BIMGUARD_E2E_MODELS", "{}")
     mapping = {int(k): Path(v) for k, v in json.loads(raw).items()}
-    if args.seed_code_rulesets:
-        args.seed_db = True
     if args.seed_db:
-        # Before importing app.main: its startup seeding reads these assets.
-        from e2e_static_seed import install_static_assets
-
-        install_static_assets()
         install_local_storage(mapping)
         print(f"[e2e-db] registered {register_projects(mapping)} project rows")
 
@@ -145,14 +128,6 @@ def main() -> None:
     import uvicorn
 
     from app.main import app
-
-    if args.seed_code_rulesets:
-        from app.services.rules_service import RuleService
-        from app.services.ruleset_seeder import seed_default_code_rulesets
-
-        service = RuleService()
-        print(f"[e2e-db] code rulesets seeded: {seed_default_code_rulesets(service)}")
-        print(f"[e2e-db] rules table now holds {service.count()} rules")
 
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
 

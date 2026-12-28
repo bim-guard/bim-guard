@@ -59,8 +59,8 @@ def _seed_library() -> None:
 
         svc = get_container().rules_service
         _backfill_code_metadata(svc)
+        ruleset_seeder.seed_rule_packs(svc)
         ruleset_seeder.seed_engine_rulesets(svc)
-        ruleset_seeder.seed_default_code_rulesets(svc)
     except Exception:
         logger.warning("Rule library seeding failed; continuing startup", exc_info=True)
 

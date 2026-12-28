@@ -1,47 +1,33 @@
-"""Seed built-in BIMGuard engine rulesets into the shared rules table.
+"""Put the starting rules into the rule library.
 
-The seeding operations are idempotent: each routine checks whether its
-``ruleset_id`` already exists before inserting rows.
+Rule packs are data and live outside this repository. ``BIM_GUARD_RULE_PACKS``
+names the folder that holds them, one ``<pack>/pack.json`` each. Without it the
+app starts with the rules already in its database.
+
+Seeding only adds rules that are missing. It never changes or deletes one.
 """
 
 import json
+import os
 from pathlib import Path
 
 from app.logging_config import get_logger
 from app.services.rules_service import RuleService
-from app.services.static_data_service import StaticDataService
 
 logger = get_logger(__name__)
 
-_BUNDLED_RULESETS = Path("data/rulesets")
-
-_DEFAULT_CODE_RULESET_FILES = (
-    "building_code_part9_ruleset.json",
-    "building_code_part9_ext_ruleset.json",
-    "fire_safety_starter_ruleset.json",
-)
+PACKS_ENV = "BIM_GUARD_RULE_PACKS"
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
-def _load(filename: str) -> dict:
-    asset_key_map = {
-        "building_code_part9_ruleset.json": "ruleset:BUILDING-CODE-PART9",
-        "building_code_part9_ext_ruleset.json": "ruleset:BUILDING-CODE-PART9-EXT",
-    }
-
-    asset_key = asset_key_map.get(filename)
-    if asset_key:
-        payload = StaticDataService().get_asset_json(asset_key)
-        if isinstance(payload, dict):
-            return payload
-
-    # Database-primary, repository fallback.
-    root = Path(__file__).parents[2]
-    try:
-        return json.loads((root / _BUNDLED_RULESETS / filename).read_bytes())
-    except FileNotFoundError as exc:
-        raise RuntimeError(f"The ruleset file {filename} is missing.") from exc
+def _pack_files() -> list[Path]:
+    """The configured rule packs, in name order. Empty when there are none."""
+    folder = os.environ.get(PACKS_ENV, "").strip()
+    packs = sorted(Path(folder).glob("*/pack.json")) if folder else []
+    if not packs:
+        logger.warning("No rule packs found (%s=%r). Using only the rules in the database.", PACKS_ENV, folder)
+    return packs
 
 
 def _create(svc: RuleService, **kwargs) -> None:
@@ -73,9 +59,9 @@ def _normalize_reference(reference: str) -> str:
     return stripped
 
 
-def _seed_json_ruleset(svc: RuleService, filename: str) -> int:
-    """Import the rules of one bundled ruleset that are not stored yet."""
-    ruleset = _load(filename)
+def _seed_pack(svc: RuleService, path: Path) -> tuple[str, int]:
+    """Add the rules of one pack that are not stored yet. Returns its ruleset id and how many."""
+    ruleset = json.loads(path.read_text(encoding="utf-8"))
     stored = {
         (_normalize_reference(row["reference"]), row["target_ifc_class"], row["property_name"])
         for row in svc.rows_for_ruleset(ruleset["ruleset_id"])
@@ -84,9 +70,15 @@ def _seed_json_ruleset(svc: RuleService, filename: str) -> int:
     for rule in ruleset["rules"]:
         reference = rule.get("ref") or rule["reference"]
         target = rule.get("target") or rule["target_ifc_class"]
-        missing[_normalize_reference(reference), target, rule["property_name"]] = rule
+        key = (_normalize_reference(reference), target, rule["property_name"])
+        if key in missing:
+            # Two rules that differ only in scope. Scope cannot be told apart yet (spec 02).
+            logger.warning("Rule pack %s: skipped a second %s rule for %s", path.parent.name, key[2], target)
+        else:
+            missing[key] = rule
     missing = [rule for key, rule in missing.items() if key not in stored]
-    return svc.import_ruleset(ruleset | {"rules": missing}) if missing else 0
+    added = svc.import_ruleset(ruleset | {"rules": missing}) if missing else 0
+    return ruleset["ruleset_id"], added
 
 
 def seed_architectural_code_rules(svc: RuleService) -> int:
@@ -209,14 +201,17 @@ def seed_architectural_code_rules(svc: RuleService) -> int:
     return count
 
 
-def seed_default_code_rulesets(svc: RuleService) -> dict[str, int]:
-    """Seed baseline/extended building-code rulesets from JSON files."""
+def seed_rule_packs(svc: RuleService) -> dict[str, int]:
+    """Seed every configured rule pack. A faulty pack is reported and does not stop the others."""
     seeded: dict[str, int] = {}
-    for filename in _DEFAULT_CODE_RULESET_FILES:
-        payload = _load(filename)
-        ruleset_id = str(payload.get("ruleset_id") or "").strip() or filename
-        seeded[ruleset_id] = _seed_json_ruleset(svc, filename)
-    seed_architectural_code_rules(svc)
+    for path in _pack_files():
+        try:
+            ruleset_id, added = _seed_pack(svc, path)
+        except (OSError, ValueError, KeyError, TypeError):
+            logger.exception("Rule pack %s could not be loaded", path.parent.name)
+            continue
+        seeded[ruleset_id] = added
+        logger.info("Rule pack %s: %d rules added to %s", path.parent.name, added, ruleset_id)
     return seeded
 
 

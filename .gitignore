@@ -35,6 +35,8 @@ data/backups/
 
 # User-uploaded files and generated artifacts (not seed data)
 data/uploads/
+# Private rule packs, mounted at runtime
+data/rule-packs/
 data/bimguard.sqlite
 data/bimguard.sqlite-wal
 data/bimguard_issue_history.json

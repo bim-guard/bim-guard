@@ -20,6 +20,7 @@ do it; both default to off, so the hosted bim-guard.xyz deployment is unchanged.
 2. **Move** the archive (and the model files) to the isolated network, then `docker load`.
 3. **Configure** `.env` on the isolated host: `BIMGUARD_OFFLINE=true`, no `TUNNEL_TOKEN` /
    `COMPOSE_PROFILES=tunnel`, and `OLLAMA_API_BASE` pointing at your model server.
+   Copy the rule packs over as well and set `BIM_GUARD_RULE_PACKS_DIR` to their folder.
 4. `docker compose up -d` (no `--build`).
 
 ## Language models

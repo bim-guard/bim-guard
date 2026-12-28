@@ -39,8 +39,6 @@ app/modules/
 │   ├── rule_generator.py          — validates and saves rule dicts
 │   ├── rule_store.py              — adapter forwarding all reads/writes to RuleService
 │   │                                (Supabase-backed `rules` table)
-│   ├── code_seed_rules.py         — seeds baseline building-code rules from DB static assets
-│   ├── code_extended_rules.py     — seeds extended building-code rules from DB static assets
 │   ├── ids_exporter.py            — buildingSMART IDS 1.0 export/import via ifctester.ids
 │   ├── aec3po_exporter.py         — AEC3PO export format support
 │   └── shacl_generator.py         — generates W3C SHACL shapes from DB-authored rules
@@ -110,15 +108,12 @@ swapped without touching callers.
 
 ## Seeding Baseline Rules
 
-Seeded rulesets (e.g. `BUILDING-CODE-PART9`, `BUILDING-CODE-PART9-EXT`) live as
-JSON static assets in the database, loaded by `code_seed_rules.py` and
-`code_extended_rules.py`:
+Rule packs are not in this repository. They live in the private `bimguard-rules`
+repository. Point `BIM_GUARD_RULE_PACKS` at its `packs` folder, and the app adds
+missing rules when it starts. Each pack is one `<name>/pack.json` file.
 
-```bash
-uv run python -m app.services.ruleset_seeder
-```
-
-See `app/services/ruleset_seeder.py` for the full list of seeded rulesets.
+`app/services/ruleset_seeder.py` loads them. Without any packs the app still
+starts, using the rules already in the database.
 
 ## Rules Table (Supabase `public.rules`)
 

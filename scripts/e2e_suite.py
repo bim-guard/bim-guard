@@ -12,7 +12,7 @@ PASS: a test that did not run has not passed. Run against a server started by
 ``--only`` restricts the run to named categories and ``--quick-piping`` keeps
 just the all-engines call per piping model. Together they make a second pass
 against a differently configured server (say one booted with
-``e2e_server.py --seed-code-rulesets``) cost minutes rather than an hour, so the
+``e2e_server.py --seed-db`` with rule packs configured) cost minutes rather than an hour, so the
 two passes can be compared instead of one replacing the other.
 
 USAGE

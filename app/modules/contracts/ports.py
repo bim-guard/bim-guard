@@ -27,15 +27,6 @@ class ClauseGroundingPort(Protocol):
 
 
 @runtime_checkable
-class StaticAssetReader(Protocol):
-    """Port for reading static JSON reference payloads."""
-
-    def get_asset_json(self, key: str) -> Any:
-        """Return decoded JSON payload for ``key``, or None if absent."""
-        ...
-
-
-@runtime_checkable
 class ObjectStoragePort(Protocol):
     """Port for persisting uploaded binary assets to object storage."""
 
