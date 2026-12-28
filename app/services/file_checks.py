@@ -179,6 +179,9 @@ def _find_model(archive: zipfile.ZipFile, name: str) -> zipfile.ZipInfo:
         raise FileRejected(f"{name} does not contain an .ifc file.")
     if len(models) > 1:
         raise FileRejected(f"{name} contains {len(models)} IFC files. Upload one model per archive.")
+    # ifcopenshell opens the first entry with this ending, hidden or not.
+    if next(e for e in archive.infolist() if e.filename.lower().endswith((".ifc", ".ifcxml"))) is not models[0]:
+        raise FileRejected(f"{name} lists a hidden file before the model. Upload the .ifc file itself.")
     # Python limits how much it unpacks at a time for these two methods only.
     if models[0].compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
         raise FileRejected(f"{name} uses an unusual compression method. Create it as a standard ZIP.")

@@ -350,6 +350,8 @@ def test_u07_the_archive_must_hold_one_model(send, site):
     assert send("a.zip", packed(("sub/a.ifc", MODEL), *system_files)) is None
     assert "contains 2 IFC files" in send("a.zip", packed(("a.ifc", MODEL), ("b.ifc", MODEL)))
     assert "does not contain an .ifc file" in send("a.zip", packed(*system_files))
+    # ifcopenshell would open the hidden file, so this would fail later, in the analysis.
+    assert "Upload the .ifc file itself" in send("a.zip", packed(*system_files, ("a.ifc", MODEL)))
     assert len(site.bucket.objects) == 1
 
 
