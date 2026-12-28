@@ -83,6 +83,7 @@ from app.services.pipeline_types import (
     StageRecord,
     Status,
 )
+from app.services.progress_store import get_progress_store
 
 logger = get_logger(__name__)
 
@@ -747,6 +748,10 @@ def merged_snapshot(project_id: int) -> dict[str, Any]:
         so this is a drop-in replacement at a reporting call site.
     """
     trackers = TRACKERS.for_project(project_id)
+    if not trackers:
+        stored = get_progress_store().get_snapshot(project_id, "merged")
+        if stored is not None:
+            return stored
     by_key = {tracker.run_key: tracker for tracker in trackers}
 
     # Include all statically configured engine codes, plus any dynamically
@@ -830,6 +835,11 @@ def tracking(
         _ACTIVE.reset(token)
 
 
+def _persist_snapshot(project_id: int) -> None:
+    """Save the merged snapshot to the configured ProgressStore."""
+    get_progress_store().save_snapshot(project_id, "merged", merged_snapshot(project_id))
+
+
 def emit(
     code: str,
     stage: Optional[Stage | int] = None,
@@ -876,6 +886,7 @@ def emit(
                 "metrics": metrics,
             },
         )
+        _persist_snapshot(tracker.project_id)
     elif metrics or progress_percent is not None:
         if progress_percent is not None:
             run.set_progress_percent(progress_percent)
@@ -909,6 +920,7 @@ def complete(code: str, *, auto_register: bool = False, **metrics: Any) -> None:
         project_id=tracker.project_id,
         payload={"status": "complete", "metrics": metrics},
     )
+    _persist_snapshot(tracker.project_id)
 
 
 def fail(code: str, reason: str, *, auto_register: bool = False) -> None:
@@ -923,32 +935,27 @@ def fail(code: str, reason: str, *, auto_register: bool = False) -> None:
         project_id=tracker.project_id,
         payload={"status": "failed", "reason": reason},
     )
+    _persist_snapshot(tracker.project_id)
 
 
 # ---------------------------------------------------------------------------
 # Explicit Progress Callback Protocol & Adapter (extracted to app.services.pipeline_callback)
 # ---------------------------------------------------------------------------
 
-from app.services.pipeline_callback import (  # noqa: E402, F401
-    PipelineProgressCallback as PipelineProgressCallback,
-    create_progress_callback as create_progress_callback,
-)
-
+from app.services.pipeline_callback import PipelineProgressCallback as PipelineProgressCallback  # noqa: E402, F401
+from app.services.pipeline_callback import create_progress_callback as create_progress_callback  # noqa: E402, F401
 
 # ---------------------------------------------------------------------------
 # Event-driven messaging infrastructure (extracted to app.services.sse_bus)
 # ---------------------------------------------------------------------------
-
-from app.services.sse_bus import (  # noqa: F401
-    EVENT_BROADCASTER as EVENT_BROADCASTER,
-    EventBroadcaster as EventBroadcaster,
-    PipelineEvent as PipelineEvent,
-    emit_event as emit_event,
-    get_event_history as get_event_history,
-    subscribe_async as subscribe_async,
-    subscribe_event as subscribe_event,
-    unsubscribe_async as unsubscribe_async,
-    unsubscribe_event as unsubscribe_event,
-)
+from app.services.sse_bus import EVENT_BROADCASTER as EVENT_BROADCASTER  # noqa: E402, F401
+from app.services.sse_bus import EventBroadcaster as EventBroadcaster  # noqa: E402, F401
+from app.services.sse_bus import PipelineEvent as PipelineEvent  # noqa: E402, F401
+from app.services.sse_bus import emit_event as emit_event  # noqa: E402, F401
+from app.services.sse_bus import get_event_history as get_event_history  # noqa: E402, F401
+from app.services.sse_bus import subscribe_async as subscribe_async  # noqa: E402, F401
+from app.services.sse_bus import subscribe_event as subscribe_event  # noqa: E402, F401
+from app.services.sse_bus import unsubscribe_async as unsubscribe_async  # noqa: E402, F401
+from app.services.sse_bus import unsubscribe_event as unsubscribe_event  # noqa: E402, F401
 
 

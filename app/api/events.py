@@ -18,6 +18,7 @@ from app.logging_config import get_logger
 from app.services.membership_service import MembershipService
 from app.services.pipeline_tracker import (
     PipelineEvent,
+    get_event_history,
     merged_snapshot,
     subscribe_async,
     unsubscribe_async,
@@ -53,6 +54,7 @@ async def _sse_generator(
     project_id: int,
     request: Request,
     max_events: int | None = None,
+    last_event_id: str | None = None,
 ) -> AsyncIterator[str]:
     """Yield Server-Sent Events for real-time pipeline tracking."""
     queue = subscribe_async(project_id)
@@ -71,6 +73,22 @@ async def _sse_generator(
 
         if effective_max is not None and yielded >= effective_max:
             return
+
+        # 1b. Replay missed events when Last-Event-ID header is provided
+        if last_event_id:
+            for missed in get_event_history(project_id, after_id=last_event_id):
+                missed_data = {
+                    "event_type": missed.event_type,
+                    "source_module": missed.source_module,
+                    "project_id": missed.project_id,
+                    "payload": missed.payload,
+                    "timestamp": missed.timestamp,
+                }
+                id_line = f"id: {missed.event_id}\n" if missed.event_id else ""
+                yield f"{id_line}event: pipeline_event\ndata: {json.dumps(missed_data)}\n\n"
+                yielded += 1
+                if effective_max is not None and yielded >= effective_max:
+                    return
 
         # 2. Stream events as they are emitted by engines and drivers
         while True:
@@ -111,7 +129,8 @@ async def _sse_generator(
                     "payload": event.payload,
                     "timestamp": event.timestamp,
                 }
-                yield f"event: pipeline_event\ndata: {json.dumps(event_data)}\n\n"
+                id_line = f"id: {event.event_id}\n" if event.event_id else ""
+                yield f"{id_line}event: pipeline_event\ndata: {json.dumps(event_data)}\n\n"
                 yielded += 1
                 if effective_max is not None and yielded >= effective_max:
                     hit_max = True
@@ -184,8 +203,14 @@ async def sse_pipeline_events(
             detail="A positive project ID is required.",
         )
 
+    last_event_id = request.headers.get("last-event-id")
     return StreamingResponse(
-        _sse_generator(project_id, request, max_events=max_events),
+        _sse_generator(
+            project_id,
+            request,
+            max_events=max_events,
+            last_event_id=last_event_id,
+        ),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache, no-transform",

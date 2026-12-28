@@ -1,16 +1,19 @@
-"""IFCX-ready intermediate IFC cache backed by DuckDB.
+"""IFCX-ready intermediate IFC cache backed by immutable per-model Parquet files.
 
 Stores pre-parsed IFC entities using an Entity-Component-System (ECS) /
 layered JSON representation keyed by model SHA-256 rather than STEP line
-numbers, so subsequent compliance re-runs execute in milliseconds and the
-cache schema remains compatible with buildingSMART IFCX (IFC5).
+numbers. Each model is written atomically to its own ``{model_sha256}.parquet``
+and ``{model_sha256}.meta.json`` file so concurrent API and ARQ worker processes
+never contend on a single DuckDB write lock.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import tempfile
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -29,47 +32,32 @@ class CachedEntity:
 
 
 class IntermediateIFCCache:
-    """DuckDB-backed intermediate representation cache for parsed IFC/IFCX models."""
+    """Per-model immutable Parquet intermediate cache queried via ephemeral DuckDB."""
 
     def __init__(self, db_path: str | Path | None = None) -> None:
-        resolved = db_path or os.getenv("BIM_GUARD_IFC_CACHE_DB", "data/cache/ifc_cache.duckdb")
-        self._db_path = str(resolved)
-        if self._db_path != ":memory:":
-            Path(self._db_path).parent.mkdir(parents=True, exist_ok=True)
-        self._conn = duckdb.connect(self._db_path)
-        self._init_schema()
+        self._temp_dir: tempfile.TemporaryDirectory[str] | None = None
+        resolved = db_path or os.getenv("BIM_GUARD_IFC_CACHE_DIR") or os.getenv(
+            "BIM_GUARD_IFC_CACHE_DB", "data/cache/ifc_parquet"
+        )
+        raw = str(resolved)
+        if raw == ":memory:":
+            self._temp_dir = tempfile.TemporaryDirectory(prefix="bimguard-ifc-cache-")
+            self._cache_dir = Path(self._temp_dir.name)
+        else:
+            p = Path(raw)
+            self._cache_dir = p.with_suffix("") if p.suffix == ".duckdb" else p
+            self._cache_dir.mkdir(parents=True, exist_ok=True)
 
-    def _init_schema(self) -> None:
-        self._conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS ifc_model_snapshots (
-                model_sha256 VARCHAR PRIMARY KEY,
-                schema_version VARCHAR NOT NULL,
-                entity_count INTEGER NOT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-            """
-        )
-        self._conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS ifc_entity_components (
-                model_sha256 VARCHAR NOT NULL,
-                guid VARCHAR NOT NULL,
-                ifc_class VARCHAR NOT NULL,
-                name VARCHAR NOT NULL DEFAULT '',
-                storey VARCHAR NOT NULL DEFAULT '',
-                components_json VARCHAR NOT NULL,
-                PRIMARY KEY (model_sha256, guid)
-            )
-            """
-        )
+    def _parquet_path(self, model_sha256: str) -> Path:
+        safe = Path(model_sha256).name
+        return self._cache_dir / f"{safe}.parquet"
+
+    def _meta_path(self, model_sha256: str) -> Path:
+        safe = Path(model_sha256).name
+        return self._cache_dir / f"{safe}.meta.json"
 
     def has_model(self, model_sha256: str) -> bool:
-        row = self._conn.execute(
-            "SELECT 1 FROM ifc_model_snapshots WHERE model_sha256 = ?",
-            [model_sha256],
-        ).fetchone()
-        return row is not None
+        return self._parquet_path(model_sha256).is_file()
 
     def put_model(
         self,
@@ -77,25 +65,28 @@ class IntermediateIFCCache:
         schema_version: str,
         entities: list[CachedEntity],
     ) -> int:
-        """Persist entity-component records for a model SHA-256 (idempotent replace)."""
-        self._conn.execute("BEGIN TRANSACTION")
+        """Persist entity-component records for a model SHA-256 atomically."""
+        parquet_dest = self._parquet_path(model_sha256)
+        meta_dest = self._meta_path(model_sha256)
+        tmp_parquet = parquet_dest.with_suffix(f".parquet.tmp.{os.getpid()}")
+        tmp_meta = meta_dest.with_suffix(f".meta.json.tmp.{os.getpid()}")
+
+        conn = duckdb.connect(":memory:")
         try:
-            self._conn.execute(
-                "DELETE FROM ifc_entity_components WHERE model_sha256 = ?",
-                [model_sha256],
-            )
-            self._conn.execute(
-                "DELETE FROM ifc_model_snapshots WHERE model_sha256 = ?",
-                [model_sha256],
-            )
-            self._conn.execute(
-                "INSERT INTO ifc_model_snapshots (model_sha256, schema_version, entity_count) VALUES (?, ?, ?)",
-                [model_sha256, schema_version, len(entities)],
+            conn.execute(
+                """
+                CREATE TABLE entities (
+                    guid VARCHAR NOT NULL,
+                    ifc_class VARCHAR NOT NULL,
+                    name VARCHAR NOT NULL,
+                    storey VARCHAR NOT NULL,
+                    components_json VARCHAR NOT NULL
+                )
+                """
             )
             if entities:
                 rows = [
                     (
-                        model_sha256,
                         e.guid,
                         e.ifc_class,
                         e.name,
@@ -104,14 +95,25 @@ class IntermediateIFCCache:
                     )
                     for e in entities
                 ]
-                self._conn.executemany(
-                    "INSERT INTO ifc_entity_components (model_sha256, guid, ifc_class, name, storey, components_json) VALUES (?, ?, ?, ?, ?, ?)",
-                    rows,
-                )
-            self._conn.execute("COMMIT")
-        except Exception:
-            self._conn.execute("ROLLBACK")
-            raise
+                conn.executemany("INSERT INTO entities VALUES (?, ?, ?, ?, ?)", rows)
+            quoted = str(tmp_parquet).replace("'", "''")
+            conn.execute(f"COPY entities TO '{quoted}' (FORMAT PARQUET)")
+        finally:
+            conn.close()
+
+        os.replace(tmp_parquet, parquet_dest)
+        tmp_meta.write_text(
+            json.dumps(
+                {
+                    "model_sha256": model_sha256,
+                    "schema_version": schema_version,
+                    "entity_count": len(entities),
+                    "created_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                }
+            ),
+            encoding="utf-8",
+        )
+        os.replace(tmp_meta, meta_dest)
         return len(entities)
 
     def query_entities(
@@ -121,16 +123,26 @@ class IntermediateIFCCache:
         ifc_class: str | None = None,
     ) -> list[CachedEntity]:
         """Fetch cached entities for a model, optionally filtered by IFC class."""
-        if ifc_class:
-            rows = self._conn.execute(
-                "SELECT guid, ifc_class, name, storey, components_json FROM ifc_entity_components WHERE model_sha256 = ? AND ifc_class = ?",
-                [model_sha256, ifc_class],
-            ).fetchall()
-        else:
-            rows = self._conn.execute(
-                "SELECT guid, ifc_class, name, storey, components_json FROM ifc_entity_components WHERE model_sha256 = ?",
-                [model_sha256],
-            ).fetchall()
+        parquet_path = self._parquet_path(model_sha256)
+        if not parquet_path.is_file():
+            return []
+
+        conn = duckdb.connect(":memory:")
+        try:
+            if ifc_class:
+                rows = conn.execute(
+                    "SELECT guid, ifc_class, name, storey, components_json "
+                    "FROM read_parquet(?) WHERE ifc_class = ?",
+                    [str(parquet_path), ifc_class],
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT guid, ifc_class, name, storey, components_json "
+                    "FROM read_parquet(?)",
+                    [str(parquet_path)],
+                ).fetchall()
+        finally:
+            conn.close()
 
         return [
             CachedEntity(
@@ -144,8 +156,10 @@ class IntermediateIFCCache:
         ]
 
     def invalidate(self, model_sha256: str) -> None:
-        self._conn.execute("DELETE FROM ifc_entity_components WHERE model_sha256 = ?", [model_sha256])
-        self._conn.execute("DELETE FROM ifc_model_snapshots WHERE model_sha256 = ?", [model_sha256])
+        self._parquet_path(model_sha256).unlink(missing_ok=True)
+        self._meta_path(model_sha256).unlink(missing_ok=True)
 
     def close(self) -> None:
-        self._conn.close()
+        if self._temp_dir is not None:
+            self._temp_dir.cleanup()
+            self._temp_dir = None

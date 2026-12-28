@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from typing import Any, Callable
 
 from app.logging_config import get_logger
+from app.services.progress_store import get_progress_store
 
 logger = get_logger(__name__)
 
@@ -25,6 +26,7 @@ class PipelineEvent:
     timestamp: str = field(
         default_factory=lambda: datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     )
+    event_id: str | None = None
 
 
 _EVENT_SUBSCRIBERS: list[Callable[[PipelineEvent], None]] = []
@@ -50,11 +52,19 @@ def emit_event(
     event_type: str, source_module: str, project_id: int, payload: dict[str, Any]
 ) -> PipelineEvent:
     """Publish an event to all active pipeline subscribers."""
+    record = get_progress_store().append_event(
+        event_type=event_type,
+        source_module=source_module,
+        project_id=project_id,
+        payload=payload,
+    )
     event = PipelineEvent(
         event_type=event_type,
         source_module=source_module,
         project_id=project_id,
         payload=payload,
+        timestamp=record.timestamp,
+        event_id=record.event_id,
     )
     _EVENT_HISTORY.append(event)
     for subscriber in list(_EVENT_SUBSCRIBERS):
@@ -65,10 +75,27 @@ def emit_event(
     return event
 
 
-def get_event_history(project_id: int | None = None) -> list[PipelineEvent]:
-    """Return historical pipeline events."""
+def get_event_history(
+    project_id: int | None = None,
+    *,
+    after_id: str | None = None,
+) -> list[PipelineEvent]:
+    """Return historical pipeline events (from ProgressStore when project_id is set)."""
     if project_id is None:
         return list(_EVENT_HISTORY)
+    records = get_progress_store().replay_events(project_id, after_id=after_id, limit=5000)
+    if records or after_id is not None:
+        return [
+            PipelineEvent(
+                event_type=r.event_type,
+                source_module=r.source_module,
+                project_id=r.project_id,
+                payload=r.payload,
+                timestamp=r.timestamp,
+                event_id=r.event_id,
+            )
+            for r in records
+        ]
     return [event for event in _EVENT_HISTORY if event.project_id == project_id]
 
 
