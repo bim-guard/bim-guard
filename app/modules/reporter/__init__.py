@@ -5,26 +5,17 @@ Generates reports from Module 4 compliance results.
 
 Outputs:
   - CSV summary (one row per rule)
-  - BCF topic dicts for failed rules (consumed by bcf_generator)
+  - BCF topics for failed rules (written by bcf_generator)
   - Visual summary dict for the web UI
 """
 
 import csv
 import io
-import uuid
-from datetime import UTC, date, datetime, timedelta
+from collections import Counter
 
-from app.modules.reporter.bcf_generator import BCFIssue, generate_bcf
+from app.modules.reporter.bcf_generator import Camera, Topic, generate_bcf
 
-# severity -> (BCF priority, BCF status, days until due)
-# Matches the Critical/Major/Normal/Minor + Active/Open/Info vocabulary
-# bcf_generator.py uses generally, so exported issues read consistently
-# regardless of which BIMGuard check produced them.
-_SEVERITY_TO_BCF = {
-    "mandatory": ("Critical", "Active", 14),
-    "recommended": ("Major", "Open", 30),
-    "informational": ("Minor", "Info", 60),
-}
+_SEVERITY_TO_PRIORITY = {"mandatory": "Critical", "recommended": "Major", "informational": "Minor"}
 
 
 class ComplianceReporter:
@@ -157,41 +148,6 @@ class ComplianceReporter:
             row_buffer.seek(0)
             row_buffer.truncate(0)
 
-    def create_bcf_topic(self, failure: dict, rule: dict) -> dict:
-        """
-        Create a BCF-compatible topic dict for one element failure.
-
-        Args:
-            failure: one entry from compliance_result["failures"]
-            rule:    the parent compliance result dict
-
-        Returns:
-            dict with guid, title, description, type, status, element_guid
-        """
-        confidence = failure.get("property_confidence") or {}
-        return {
-            "guid":         str(uuid.uuid4()),
-            "title":        f"[{rule.get('rule_ref')}] {(rule.get('rule_desc') or '')[:80]}",
-            "description":  (
-                f"Element   : {failure.get('element_name')}\n"
-                f"Property  : {rule.get('property_name')}\n"
-                f"Issue     : {failure.get('reason')}\n"
-                f"Confidence: {confidence.get('label', 'Unresolved')} — {confidence.get('description', '')}"
-                f"{self._data_quality_text(failure)}"
-            ),
-            "type":         "Error" if rule.get("severity") == "mandatory" else "Warning",
-            "status":       "Open",
-            "priority":     rule.get("severity", "recommended"),
-            "creation_date": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
-            "element_guid": failure.get("guid"),
-            # (x, y, z) mm from Module 2, or None — consumed by
-            # ReportArtifactService._topic_to_issue() to give the persisted
-            # BCF topic's viewpoint a real camera position, so selecting the
-            # topic in the TopicsUI viewer actually flies to the element
-            # instead of defaulting to the world origin.
-            "position_mm":  failure.get("position_mm"),
-        }
-
     def render_visual_report(
         self, compliance_results: list[dict], duration_seconds: float | None = None
     ) -> dict:
@@ -260,96 +216,53 @@ class ComplianceReporter:
             "rules_with_elements":       total - no_elem,
         }
 
-    def bcf_topics_for_results(self, compliance_results: list[dict]) -> list[dict]:
-        """Convenience: generate all BCF topics for every failure in all results."""
-        topics = []
-        for rule in compliance_results:
-            if rule.get("status") == "FAIL":
-                for failure in rule.get("failures", []):
-                    topics.append(self.create_bcf_topic(failure, rule))
-        return topics
+    def bcf_topics_for_results(self, compliance_results: list[dict]) -> list[Topic]:
+        """Return one BCF topic for each failing element of each failed rule.
 
-    def bcf_issues_for_results(self, compliance_results: list[dict]) -> list[BCFIssue]:
-        """Convert Module 4 compliance results into BCFIssue objects.
-
-        One issue per failing element (not per rule — a rule failing on 6
-        doors needs 6 separately-clickable topics in the BCF viewer, each
-        pointing at its own element by GUID). Feed the result to
-        bcf_generator.generate_bcf() to get the actual .bcf ZIP bytes.
+        A rule that fails on six doors gives six topics, so that each one can
+        be opened on its own element.
         """
-        issues: list[BCFIssue] = []
+        seen: Counter[str] = Counter()
+        topics: list[Topic] = []
         for rule in compliance_results:
             if rule.get("status") != "FAIL":
                 continue
             severity = str(rule.get("severity") or "mandatory")
-            priority, status, due_days = _SEVERITY_TO_BCF.get(
-                severity, _SEVERITY_TO_BCF["mandatory"]
-            )
-            due_date = (date.today() + timedelta(days=due_days)).isoformat()
-            rule_ref = rule.get("rule_ref", "")
-            rule_desc = rule.get("rule_desc", "")
-            property_name = rule.get("property_name", "")
-
+            priority = _SEVERITY_TO_PRIORITY.get(severity, "Critical")
             for failure in rule.get("failures", []):
-                element_name = failure.get("element_name") or "Component"
-                # Camera and target share the element's centroid — same
-                # convention the BCF exporter uses generally; _viewpoint_xml
-                # then
-                # offsets the camera from it so the view doesn't sit
-                # exactly inside the element. None (no geometry resolved)
-                # falls back to the dataclass's own origin default.
-                # `space` is direct IfcSpace containment, empty for most doors
-                # and walls; the connected rooms say where the element is.
-                room_label = failure.get("space")
-                if room_label in (None, "", "—"):
-                    room_label = (
-                        ", ".join(
-                            failure.get("connected_room_labels")
-                            or failure.get("connected_rooms")
-                            or []
-                        )
-                        or "—"
-                    )
-                pos = failure.get("position_mm")
-                pos_kwargs = (
-                    {
-                        "camera_x": float(pos[0]), "camera_y": float(pos[1]), "camera_z": float(pos[2]),
-                        "target_x": float(pos[0]), "target_y": float(pos[1]), "target_z": float(pos[2]),
-                    }
-                    if pos is not None
-                    else {}
-                )
-                issues.append(
-                    BCFIssue(
-                        guid=str(uuid.uuid4()).upper(),
-                        title=f"[{rule_ref}] {element_name}",
-                        description=(
-                            f"{rule_desc}\n\n"
-                            f"Element : {element_name}\n"
-                            f"Property: {property_name}\n"
-                            f"Floor/room: {failure.get('storey') or '—'} / "
-                            f"{room_label}\n"
-                            f"Issue   : {failure.get('reason', '')}"
-                            f"{self._data_quality_text(failure)}"
-                        ),
+                key = f"{rule.get('ruleset_id') or ''}|{rule.get('rule_ref')}|{failure.get('guid')}"
+                seen[key] += 1
+                topics.append(
+                    Topic(
+                        id=key if seen[key] == 1 else f"{key}|{seen[key]}",
+                        title=f"[{rule.get('rule_ref')}] {failure.get('element_name') or rule.get('rule_desc') or ''}",
+                        description=self._topic_description(rule, failure),
                         priority=priority,
-                        status=status,
-                        assigned_to="",
-                        due_date=due_date,
-                        labels=["BIMGuard", severity, rule.get("target", "")],
-                        component_guid=failure.get("guid", ""),
-                        component_name=element_name,
-                        service_type="",
-                        floor=failure.get("storey") or "",
-                        risk_band=severity.upper(),
-                        mechanism="CODE",
-                        risk_score=0.0,
-                        mitigation="",
-                        **pos_kwargs,
+                        status="Open",
+                        type="Issue",
+                        labels=("BIM-Guard", severity, rule.get("target") or ""),
+                        element=failure.get("guid") or "",
+                        camera=Camera.facing(failure.get("position_mm")),
                     )
                 )
-        return issues
+        return topics
+
+    def _topic_description(self, rule: dict, failure: dict) -> str:
+        """Describe a failure, leaving out what is not known."""
+        # `space` is direct IfcSpace containment, empty for most doors and
+        # walls; the connected rooms say where the element is.
+        rooms = failure.get("connected_room_labels") or failure.get("connected_rooms") or []
+        fields = {
+            "Element": failure.get("element_name"),
+            "Property": rule.get("property_name"),
+            "Storey": failure.get("storey"),
+            "Room": failure.get("space") if failure.get("space") not in (None, "", "—") else ", ".join(rooms),
+            "Issue": failure.get("reason"),
+            "Source of the value": (failure.get("property_confidence") or {}).get("label"),
+        }
+        known = "\n".join(f"{name}: {value}" for name, value in fields.items() if value not in (None, "", "—"))
+        return f"{rule.get('rule_desc') or ''}\n\n{known}{self._data_quality_text(failure)}"
 
     def generate_bcf_zip(self, compliance_results: list[dict]) -> bytes:
-        """Return a BCF 2.1 ZIP (bytes) of every failing element in compliance_results."""
-        return generate_bcf(self.bcf_issues_for_results(compliance_results))
+        """Return a BCF 2.1 archive of every failing element in compliance_results."""
+        return generate_bcf(self.bcf_topics_for_results(compliance_results))

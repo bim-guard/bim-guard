@@ -15,6 +15,7 @@ from bimguard_core.ifc_reader import IFCReader
 
 from app.modules.comparator import ComplianceComparator
 from app.modules.reporter import ComplianceReporter
+from app.services.bcf_importer import parse_bcfzip
 
 from tests.ifc_factory import Building, api
 
@@ -135,18 +136,19 @@ class TestReporterSurfacesTheWarning:
     }
 
     def test_bcf_topic_description_carries_the_warning(self):
-        topic = ComplianceReporter().create_bcf_topic(self.FAILURE, self.RULE)
+        (topic,) = ComplianceReporter().bcf_topics_for_results([self.RULE])
 
-        assert "Data quality: Modelled as IfcBuildingElementProxy, not IfcDoor" in topic["description"]
-
-    def test_bcf_issue_description_carries_the_warning(self):
-        (issue,) = ComplianceReporter().bcf_issues_for_results([self.RULE])
-
-        assert "Data quality: Modelled as IfcBuildingElementProxy, not IfcDoor" in issue.description
+        assert "Data quality: Modelled as IfcBuildingElementProxy, not IfcDoor" in topic.description
 
     def test_no_warning_leaves_the_description_unchanged(self):
         clean = {**self.FAILURE, "data_quality_warnings": None}
 
-        topic = ComplianceReporter().create_bcf_topic(clean, self.RULE)
+        (topic,) = ComplianceReporter().bcf_topics_for_results([{**self.RULE, "failures": [clean]}])
 
-        assert "Data quality" not in topic["description"]
+        assert "Data quality" not in topic.description
+
+    def test_archive_from_the_reporter_is_readable(self):
+        (topic,) = parse_bcfzip(ComplianceReporter().generate_bcf_zip([self.RULE, self.RULE]))[:1]
+
+        assert topic["title"] == "[R1] Door-Single-36in"
+        assert topic["due_date"] is None

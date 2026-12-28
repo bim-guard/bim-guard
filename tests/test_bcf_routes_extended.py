@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.modules.reporter.bcf_generator import BCFIssue, generate_bcf
+from app.modules.reporter.bcf_generator import Topic, generate_bcf
 
 client = TestClient(app)
 
@@ -120,28 +120,19 @@ def test_bcf_list_topics_pagination_headers():
     assert int(resp.headers["x-total-count"]) >= 3
 
 
-@pytest.mark.skip(reason="Waiting for spec 09")
 def test_bcf_import_round_trips_export():
     proj_id = "999"
-    issue = BCFIssue(
-        guid="BGR-IMPORT-TEST-0001",
+    topic = Topic(
+        id="BGR-IMPORT-TEST-0001",
         title="Round-trip import topic",
-        description="Imported from a generated .bcfzip archive.",
+        description="Imported from a generated BCF archive.",
         priority="Major",
         status="Open",
-        assigned_to="Lead Engineer",
-        due_date="",
+        type="Issue",
         labels=["ImportTest"],
-        component_guid="2O2Fr$t4X7Zf8NOew3FL01",
-        component_name="Test Door",
-        service_type="Architectural",
-        floor="Level 01",
-        risk_band="high",
-        mechanism="code",
-        risk_score=0.82,
-        mitigation="Widen the door leaf.",
+        element="2O2Fr$t4X7Zf8NOew3FL01",
     )
-    archive_bytes = generate_bcf([issue])
+    archive_bytes = generate_bcf([topic])
 
     resp = client.post(
         f"/api/bcf/v2.1/projects/{proj_id}/import",

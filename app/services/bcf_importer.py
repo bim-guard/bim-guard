@@ -153,9 +153,7 @@ def _parse_topic_folder(zf: zipfile.ZipFile, folder: str, names: set[str]) -> di
         "modified_date": _text(topic_el, "ModifiedDate") or None,
         "modified_author": _text(topic_el, "ModifiedAuthor") or None,
         "labels": [lbl.text.strip() for lbl in topic_el.findall("Labels") if lbl.text and lbl.text.strip()],
-        "component_guids": [
-            c.get("IfcGuid", "") for c in root.findall(".//Component") if c.get("IfcGuid")
-        ],
+        "component_guids": [],
         "comments": [],
         "viewpoints": [],
     }
@@ -191,6 +189,9 @@ def _parse_topic_folder(zf: zipfile.ZipFile, folder: str, names: set[str]) -> di
 
         topic["viewpoints"].append(viewpoint)
 
+    # BCF 2.1 names a topic's elements only in its viewpoints.
+    selected = [c["ifc_guid"] for vp in topic["viewpoints"] for c in vp.get("components", {}).get("selection", [])]
+    topic["component_guids"] = list(dict.fromkeys(selected))
     return topic
 
 

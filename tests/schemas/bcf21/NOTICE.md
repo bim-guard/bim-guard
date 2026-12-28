@@ -1,6 +1,6 @@
 # Vendored buildingSMART BCF 2.1 schemas
 
-`markup.xsd` and `visinfo.xsd` in this directory are **verbatim, unmodified**
+The four `.xsd` files in this directory (`markup`, `visinfo`, `project`, `version`) are **verbatim, unmodified**
 copies of the official BCF 2.1 schemas, retrieved from:
 
     https://github.com/buildingSMART/BCF-XML/tree/release_2_1/Schemas
