@@ -11,13 +11,6 @@
     initialElementGuid?: string | null;
     initialBcfArtifactId?: number | null;
     initialFileId?: number | null;
-    /**
-     * Which analysis run the deep-linked element's finding came from (an
-     * `/analyze/export?slug=` value; `architecture` is the only slug the
-     * backend runs today). Forwarded to the viewer so its export fallback
-     * asks for that run's BCF rather than always the legacy default's.
-     */
-    initialAnalysisSlug?: string | null;
   }
 
   let {
@@ -25,27 +18,20 @@
     initialElementGuid = null,
     initialBcfArtifactId = null,
     initialFileId = null,
-    initialAnalysisSlug = null,
   }: Props = $props();
 
   let projects: Project[] = $state([]);
   let selectedProjectId: number | null = $state(untrack(() => initialProjectId));
   let selectedElementGuid: string | null = $state(untrack(() => initialElementGuid));
   let selectedBcfArtifactId: number | null = $state(untrack(() => initialBcfArtifactId));
-  let selectedAnalysisSlug: string | null = $state(untrack(() => initialAnalysisSlug));
 
   /** Filled by IfcViewer when a deep-linked element could not be highlighted. */
   let elementNotFound: string | null = $state(null);
 
-  // The project's attached models. A project predating project_ifc_files
-  // reports its one model here too, with a null id, so this list is the single
-  // shape the picker renders either side of that migration.
   let ifcFiles: Model[] = $state([]);
   let selectedFileId: number | null = $state(null);
   let filesProjectId: number | null = null;
-  // The viewport is held back until the list arrives. Loading the project's
-  // primary first and the picked model a moment later would fetch two IFCs to
-  // show one, and these files are large.
+  // Wait for the list, so the wrong model is never loaded first.
   let filesReady = $state(false);
 
   let selectedFile = $derived(ifcFiles.find((f) => f.id === selectedFileId) ?? ifcFiles[0] ?? null);
@@ -125,11 +111,6 @@
     }
   });
 
-  $effect(() => {
-    if (initialAnalysisSlug !== undefined) {
-      selectedAnalysisSlug = initialAnalysisSlug;
-    }
-  });
 </script>
 
 <div class="mx-auto space-y-4">
@@ -192,7 +173,6 @@
     fileName={selectedFile?.file_name ?? ""}
     elementGuid={selectedElementGuid}
     bcfArtifactId={selectedBcfArtifactId}
-    analysisSlug={selectedAnalysisSlug}
     {ifcFiles}
     onSelectFile={selectFile}
     bind:notFoundMessage={elementNotFound}

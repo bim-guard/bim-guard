@@ -18,19 +18,7 @@
     projectId?: number | null;
     elementGuid?: string | null;
     bcfArtifactId?: number | null;
-    /**
-     * Which analysis run produced the finding behind `elementGuid`, as an
-     * `/analyze/export?slug=` value. `architecture` is the only slug the
-     * backend runs today (`RUNNABLE_SLUGS` in `app/services/analysis_runner.py`,
-     * matching the endpoint's own default in `app/main.py`). Null falls back
-     * to that same value for links that carry no slug.
-     */
-    analysisSlug?: string | null;
-    /**
-     * Which of the project's attached models to render, by project_ifc_files.id.
-     * null renders the project's primary, which is also what a project whose
-     * model predates that table resolves to.
-     */
+    /** The attached model to show. The primary model is shown if this is null. */
     fileId?: number | null;
     /** Display name for the model on screen, shown by the ribbon when there's only one to pick from. */
     fileName?: string;
@@ -38,11 +26,7 @@
     ifcFiles?: Model[];
     /** Called with the id the user picked from the ribbon's model switcher. */
     onSelectFile?: (id: number) => void;
-    /**
-     * Set when a findings deep link named an element the viewer could not end
-     * up highlighting. Bindable so the host view can show it alongside its own
-     * GUID banner rather than inside the viewport chrome.
-     */
+    /** A message for the page to show when a linked element cannot be highlighted. */
     notFoundMessage?: string | null;
   }
 
@@ -50,20 +34,12 @@
     projectId = null,
     elementGuid = null,
     bcfArtifactId = null,
-    analysisSlug = null,
     fileId = null,
     fileName = "",
     ifcFiles = [],
     onSelectFile,
     notFoundMessage = $bindable(null),
   }: Props = $props();
-
-  /**
-   * The initViewer() argument contract this component speaks, checked against
-   * what the loaded bundle exports. Must match VIEWER_MOUNTS_API in
-   * static/js/viewer/viewer-mounts.js.
-   */
-  const VIEWER_MOUNTS_API_EXPECTED = 2;
 
   let viewportHost: HTMLDivElement = $state();
   let detailsHost: HTMLDivElement = $state();
@@ -113,87 +89,8 @@
   let loadedBcfArtifactId: number | null = $state(null);
   let isInitialized = false;
 
-  /**
-   * `${projectId}::${elementGuid}` of the deep link already attempted. The
-   * archive is fetched at most once per pair — both reactive entry points
-   * below can fire repeatedly for one navigation, and the fallback leg can
-   * cost a full analysis run.
-   */
-  let focusAttempted: string | null = null;
-
-  /**
-   * Highlight, frame and make isolatable the element a findings row linked to.
-   *
-   * The viewer can only select through a BCF topic — a topic's viewpoint is
-   * what carries the element's GlobalId as a component selection, and
-   * `Viewpoint.go()` is what publishes the selection map that the red
-   * highlight and the ISOLATE button both read. On the findings path no
-   * archive is loaded, which is why the element used to arrive unhighlighted
-   * with ISOLATE greyed out. So: fetch an archive first, then select from it.
-   */
-  async function focusElement(id: number, guid: string) {
-    if (!viewerAPI) return;
-    // The slug is part of the key: the same element can be a finding in two
-    // runs, and each lives in its own archive.
-    const slug = (analysisSlug || "architecture").trim() || "architecture";
-    const key = `${id}::${guid}::${slug}`;
-    if (focusAttempted === key) return;
-    focusAttempted = key;
-
-    notFoundMessage = null;
-
-    try {
-      loading = true;
-      loadingMessage = "Locating element in BCF viewpoints...";
-
-      // The project's persisted artifact first: it is a stored file, so it
-      // costs a download and nothing more. Only the architectural pipeline
-      // writes one (ArchAnalysisService.run_analysis -> persist_bcf), so for
-      // a project with no persisted artifact this 404s and the export below is
-      // what actually answers. Exporting regenerates the archive from the
-      // cached run, which is why it is second rather than first.
-      //
-      // The export is asked for THIS finding's run. /analyze/export re-runs (or
-      // reads the cache of) exactly the slug it is given, so the slug used to be
-      // the whole bug: hardcoded "corrosion", every non-corrosion domain's deep
-      // link (back when this app analysed more than Architecture) fetched an
-      // archive that did not contain its topic, and the viewer reported the
-      // element as missing from the model.
-      //
-      // The viewer owns the rest: it cuts the archive down to this element
-      // before parsing any of it, then loads, selects and frames it, logging
-      // each stage under [bimguard-3d]. Never throws -- a failed stage comes
-      // back as a reason, so the spinner clears on one path either way.
-      const sources: { label: string; url: string }[] = [];
-      if (bcfArtifactId) {
-        sources.push({ label: `artifact:${bcfArtifactId}`, url: analyzeApi.getBcfArtifactUrl(bcfArtifactId) });
-      }
-      sources.push(
-        { label: "latest", url: analyzeApi.getLatestBcfUrl(id) },
-        { label: `export:${slug}`, url: analyzeApi.getExportUrl(id, slug, "bcf") },
-      );
-
-      const result = await viewerAPI.loadBcfForElement(
-        sources,
-        guid,
-        authHeaders,
-      );
-
-      if (!result?.ok) {
-        notFoundMessage =
-          `Element ${guid} could not be located in this model` +
-          `${result?.reason ? ` (${result.reason})` : ""}. ` +
-          `Run the audit for this project, then retry.`;
-      }
-    } catch (err: any) {
-      // Belt and braces: loadBcfForElement is written not to throw, but the
-      // spinner must clear and the user must be told even if it ever does.
-      console.warn("[bimguard-3d] focus failed:", err);
-      notFoundMessage = `Element ${guid} could not be located in this model.`;
-    } finally {
-      loading = false;
-    }
-  }
+  // Placeholder: highlighting a linked element needs the BCF export (spec 09).
+  const FOCUS_UNAVAILABLE = "Showing the whole model. Jumping to an element is being rebuilt.";
 
   async function init() {
     if (!viewportHost || isInitialized) return;
@@ -206,43 +103,16 @@
       const viewerModuleUrl = "/static/js/viewer/ifc-viewer.js?v=viewer-bcf-resilience-1";
       const mod = await import(/* @vite-ignore */ viewerModuleUrl);
 
-      // The mount argument is deliberately both shapes at once: it IS the
-      // viewport element, and it carries the three mount names as properties.
-      // Current bundles read .viewport/.details/.drawings; a bundle from before
-      // that split takes the whole argument as its single container and calls
-      // DOM methods on it, which a real element answers natively.
-      //
-      // Passing a plain object instead is what produced
-      // "container.replaceChildren is not a function" in the browser on
-      // 2026-09-16: an older /static answered this import, took the object as
-      // its container, and died on the first DOM call with nothing in the
-      // message to say the assets were stale.
+      // The viewer takes its host element, with the panels attached as properties.
       const mounts = Object.assign(viewportHost, {
         viewport: viewportHost,
         details: detailsHost,
         drawings: null,
       });
 
-      // A bundle that exports no mounts-API version predates the contract.
-      // Mounting still proceeds — passing the element itself is what makes that
-      // survivable — but the reason is named once, in the console, rather than
-      // surfacing later as an unexplained DOM error.
-      if (mod.VIEWER_MOUNTS_API !== VIEWER_MOUNTS_API_EXPECTED) {
-        console.warn(
-          `[bimguard-3d] viewer bundle reports mounts API ${mod.VIEWER_MOUNTS_API ?? "none"}, ` +
-            `this app expects ${VIEWER_MOUNTS_API_EXPECTED}. ` +
-            `/static is being served from a different checkout than the frontend ` +
-            `(asset version ${mod.VIEWER_ASSET_VERSION ?? "unknown"}).`,
-        );
-      }
-
       viewerAPI = await mod.initViewer(mounts);
       if (!viewerAPI) {
-        throw new Error(
-          "The 3D viewer bundle could not mount. /static is likely being served " +
-            "from a different checkout than the frontend — restart the backend " +
-            "from this working copy, then retry.",
-        );
+        throw new Error("The 3D viewer could not start. Reload the page to try again.");
       }
       isInitialized = true;
 
@@ -258,13 +128,11 @@
     }
   }
 
-  async function loadProjectModel(id: number, targetFileId: number | null = null) {
+  async function loadProjectModel(id: number, modelId: number | null) {
     if (!viewerAPI) return;
     try {
       loading = true;
-      loadingMessage = fileName
-        ? `Loading ${fileName}...`
-        : `Loading IFC geometry for Project #${id}...`;
+      loadingMessage = `Loading ${fileName || "the model"}...`;
       error = null;
       errorLog = [];
 
@@ -276,19 +144,13 @@
       // racing into a "missing bearer token" 401.
       await authReady;
 
-      // Only when swapping one model of a project for another. Coming to a
-      // project fresh should frame that model, not inherit a viewpoint chosen
-      // for whatever was on screen before.
-      const isModelSwap = loadedProjectId === id;
-      const camera = isModelSwap ? (viewerAPI.getCameraState?.() ?? null) : null;
+      // Keep the view when switching between models of the same project.
+      const camera = id === loadedProjectId ? (viewerAPI.getCameraState?.() ?? null) : null;
 
-      const ifcUrl =
-        targetFileId === null
-          ? projectsApi.getIfcUrl(id)
-          : modelsApi.downloadUrl(id, targetFileId);
+      const ifcUrl = modelId ? modelsApi.downloadUrl(id, modelId) : projectsApi.getIfcUrl(id);
       await viewerAPI.loadIfc(ifcUrl, authHeaders);
       loadedProjectId = id;
-      loadedFileId = targetFileId;
+      loadedFileId = modelId;
 
       if (camera) await viewerAPI.setCameraState?.(camera);
 
@@ -303,7 +165,7 @@
         } catch (bcfErr: any) {
           console.warn("[bimguard-3d] Failed to load BCF viewpoints:", bcfErr);
           if (elementGuid) {
-            await focusElement(id, elementGuid);
+            notFoundMessage = FOCUS_UNAVAILABLE;
           } else {
             notFoundMessage = `BCF viewpoints could not be loaded for artifact #${bcfArtifactId}. Showing 3D model without viewpoints.`;
           }
@@ -311,7 +173,7 @@
           loadedBcfArtifactId = bcfArtifactId;
         }
       } else if (elementGuid) {
-        await focusElement(id, elementGuid);
+        notFoundMessage = FOCUS_UNAVAILABLE;
       }
     } catch (err: any) {
       console.error("Failed to load project IFC:", err);
@@ -383,7 +245,7 @@
       viewerAPI.loadBcf(sources, elementGuid, authHeaders).catch((bcfErr: any) => {
         console.warn("[bimguard-3d] Failed to load BCF viewpoints overlay:", bcfErr);
         if (elementGuid) {
-          focusElement(loadedProjectId!, elementGuid);
+          notFoundMessage = FOCUS_UNAVAILABLE;
         } else {
           notFoundMessage = `BCF viewpoints could not be loaded for artifact #${targetBcfId}. Showing 3D model without viewpoints.`;
         }
@@ -392,20 +254,7 @@
   });
 
   $effect(() => {
-    // Only the standalone element deep link. With a bcfArtifactId the effect
-    // above already loads that archive and selects from it.
-    if (viewerAPI && elementGuid && !bcfArtifactId && loadedProjectId) {
-      focusElement(loadedProjectId, elementGuid);
-    }
-  });
-
-  // Clearing the banner (or linking to a different element) re-arms the
-  // lookup, so a retry after a failure is one click rather than a reload.
-  $effect(() => {
-    if (!elementGuid) {
-      notFoundMessage = null;
-      focusAttempted = null;
-    }
+    if (!elementGuid) notFoundMessage = null;
   });
 
   $effect(() => {

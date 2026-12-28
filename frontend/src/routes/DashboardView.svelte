@@ -121,9 +121,6 @@
   let selectedSource = $state("supabase"); // 'supabase' or 'repo:<id>'
   let repos: GitHubRepo[] = $state([]);
   let isRepoManagerOpen = $state(false);
-  let sourceRepoId = $derived(
-    selectedSource.startsWith("repo:") ? parseInt(selectedSource.split(":")[1], 10) : null,
-  );
 
   let sourceOptions = $derived([
     { value: "supabase", label: "Supabase Database (Main Registry)" },
@@ -763,7 +760,6 @@
 
 <ProjectWizardModal
   isOpen={isWizardOpen}
-  {sourceRepoId}
   onClose={() => (isWizardOpen = false)}
   onProjectCreated={handleProjectCreated}
 />

@@ -117,7 +117,6 @@
   let targetElementGuid: string | null = $state(null);
   let targetBcfArtifactId: number | null = $state(null);
   /** `analysis_slug` from the URL: which run's BCF a deep-linked element is in. */
-  let targetAnalysisSlug: string | null = $state(null);
   let targetFileId: number | null = $state(null);
   let selectedProject: Project | null = $state(null);
   // The audit tab strip only ever shows the domain a project was actually
@@ -254,7 +253,6 @@
     }
 
     targetElementGuid = params.get("element_guid");
-    targetAnalysisSlug = params.get("analysis_slug");
     const bcfArtifactId = Number(params.get("bcf_artifact_id"));
     targetBcfArtifactId = bcfArtifactId || null;
     const fileId = Number(params.get("file_id"));
@@ -576,7 +574,6 @@
             initialElementGuid={targetElementGuid}
             initialBcfArtifactId={targetBcfArtifactId}
             initialFileId={targetFileId}
-            initialAnalysisSlug={targetAnalysisSlug}
           />
         {:else if (activeView === "document" || activeView === "documents") && targetDocId != null}
           <LazyView loader={() => import("./routes/DocumentView.svelte")}
