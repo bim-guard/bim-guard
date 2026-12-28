@@ -1,7 +1,5 @@
-"""Tests for IFC Pre-Flight Validation Service & Upload Gateway."""
+"""Tests for IFC Pre-Flight Validation Service."""
 
-import pytest
-from app.services.file_upload_service import FileUploadService
 from app.services.ifc_validation_service import IFCValidationService
 
 SAMPLE_VALID_IFC = b"""ISO-10303-21;
@@ -72,27 +70,3 @@ def test_ifc_validation_unsupported_schema():
     assert report.valid is False
     assert report.schema_stage.passed is False
     assert any(i.rule_code == "IFC-SCH-001" for i in report.schema_stage.details)
-
-
-@pytest.mark.skip(reason="Waiting for spec 10")
-def test_upload_service_preflight_rejects_corrupted_ifc(tmp_path):
-    class MockStorage:
-        def save_upload(self, name, content, subdir):
-            return f"sb://bucket/{subdir}/{name}"
-
-    class MockTable:
-        def insert(self, row):
-            return 1
-
-    upload_svc = FileUploadService(storage=MockStorage(), table=MockTable())
-
-    # Corrupted upload should be rejected early
-    resp_corrupt = upload_svc.upload("corrupted.ifc", SAMPLE_CORRUPTED_SYNTAX_IFC, kind="ifc")
-    assert resp_corrupt.success is False
-    assert "IFC Validation Failed" in (resp_corrupt.error or "")
-
-    # Valid upload should succeed with validation report
-    resp_valid = upload_svc.upload("valid.ifc", SAMPLE_VALID_IFC, kind="ifc")
-    assert resp_valid.success is True
-    assert resp_valid.validation_report is not None
-    assert resp_valid.validation_report.valid is True

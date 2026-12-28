@@ -47,7 +47,7 @@ class IFCValidationService:
 
     def validate_bytes(self, content: bytes, filename: str = "model.ifc") -> IFCValidationReport:
         """Execute pre-flight checks directly on raw byte buffer before saving or parsing."""
-        if not content or len(content.strip()) == 0:
+        if not content or content.isspace():
             syntax_issue = IFCValidationIssue(
                 rule_code="IFC-SYN-001",
                 stage="syntax",
@@ -136,53 +136,14 @@ class IFCValidationService:
         return self.validate_bytes(path.read_bytes(), filename=path.name)
 
     def _check_syntax(self, content: bytes) -> tuple[list[IFCValidationIssue], str | None]:
-        """Stage 1: Validate ISO 10303-21 STEP physical header and structure."""
+        """Stage 1: Validate ISO 10303-21 STEP physical header and structure.
+
+        Archives are unpacked, within limits, before they get here (app.services.file_checks).
+        """
         issues: list[IFCValidationIssue] = []
 
-        raw_bytes = content
-        if content.startswith(b"PK\x03\x04"):
-            try:
-                import io
-                import zipfile
-
-                with zipfile.ZipFile(io.BytesIO(content)) as zf:
-                    ifc_names = [
-                        n
-                        for n in zf.namelist()
-                        if n.lower().endswith(".ifc") and not n.startswith("__MACOSX/")
-                    ]
-                    if not ifc_names:
-                        names = [
-                            n
-                            for n in zf.namelist()
-                            if not n.startswith("__MACOSX/") and not n.endswith("/")
-                        ]
-                        if len(names) == 1:
-                            ifc_names = names
-                    if not ifc_names:
-                        issues.append(
-                            IFCValidationIssue(
-                                rule_code="IFC-SYN-001",
-                                stage="syntax",
-                                severity="fatal",
-                                message="Compressed archive does not contain an .ifc model.",
-                            )
-                        )
-                        return issues, None
-                    raw_bytes = zf.read(ifc_names[0])
-            except Exception as exc:
-                issues.append(
-                    IFCValidationIssue(
-                        rule_code="IFC-SYN-001",
-                        stage="syntax",
-                        severity="fatal",
-                        message=f"Corrupted or invalid compressed IFC archive: {exc}",
-                    )
-                )
-                return issues, None
-
         try:
-            text = raw_bytes.decode("utf-8")
+            text = content.decode("utf-8-sig")  # A byte-order mark is allowed.
         except UnicodeDecodeError:
             try:
                 text = content.decode("latin-1")

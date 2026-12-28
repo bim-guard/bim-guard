@@ -1,6 +1,6 @@
 import hashlib
 import uuid
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 # Kept in sync with the input formats Docling converts to DocLang (see
 # https://docling-project.github.io/docling/usage/supported_formats/):
@@ -83,7 +83,8 @@ def md5_file(filepath: Path) -> str:
 
 
 def safe_upload_name(filename: str | None) -> str:
-    return Path(filename or "").name
+    """Drop any folder from a file name, whether written the Windows or the Unix way."""
+    return PureWindowsPath(filename or "").name
 
 
 def store_upload_bytes(filename: str, content: bytes, destination_dir: Path) -> Path:
