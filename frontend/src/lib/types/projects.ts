@@ -198,11 +198,6 @@ export interface ProjectOptions {
   building_codes: BuildingCodeOption[];
 }
 
-/** Distinct client names on the caller's visible projects, for the wizard's pick-list. */
-export interface ProjectClientNamesResponse {
-  client_names: string[];
-}
-
 export interface ProjectUpdatePayload extends IsoGovernanceFieldsOptional {
   name?: string;
   short_name?: string;

@@ -5,7 +5,6 @@ import type {
   ProjectCreatePayload,
   ProjectDocumentBindingsResponse,
   ProjectOptions,
-  ProjectClientNamesResponse,
   ProjectListResponse,
   ProjectRulesetBindingsResponse,
   ProjectUpdatePayload,
@@ -94,13 +93,6 @@ export const projectsApi = {
    * to the active organization the same way list() is. Not cached: it is read
    * once per wizard opening and must include a client added a moment ago.
    */
-  async clientNames(organizationId?: number | null): Promise<ProjectClientNamesResponse> {
-    const effectiveOrg = organizationId !== undefined ? organizationId : getActiveOrgId();
-    const query = effectiveOrg ? `?organization_id=${effectiveOrg}` : "";
-    const res = await apiFetch(`${API_BASE}/projects/client-names${query}`);
-    return handleResponse<ProjectClientNamesResponse>(res);
-  },
-
   async create(payload: ProjectCreatePayload): Promise<Project> {
     const res = await apiFetch(`${API_BASE}/projects`, {
       method: "POST",

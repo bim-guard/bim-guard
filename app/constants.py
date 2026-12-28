@@ -7,14 +7,8 @@ ANALYSIS_TYPES: list[str] = [
     "Arch",
 ]
 
-#: Defaults matching migration column defaults.
-DEFAULT_COUNTRY: str = "UK"
-DEFAULT_ANALYSIS_TYPE: str = "Arch"
-
 #: LLM extraction defaults
 DEFAULT_LLM_MODEL: str = "openrouter/openai/gpt-5.6-luna-pro"
-COMPLIANCE_TEMPERATURE: float = 0.2
-MAX_TOKENS_RULE_EXTRACTION: int = 4096
 
 #: Analysis type -> URL slug served by app/routes/analyze_*.py.
 ANALYSIS_ROUTES: dict[str, str] = {
@@ -352,96 +346,4 @@ COUNTRIES: list[str] = [
     "Yemen",
     "Zambia",
     "Zimbabwe",
-]
-
-#: Normative references named in exported reports.
-STANDARD_REFERENCES: list[dict[str, Any]] = [
-    {
-        "id": "iso-19650",
-        "name": "ISO 19650-1/2/3/6",
-        "domain": "BIM Information Management",
-        "description": "BIM information management, IFC property set framework, data exchange",
-        "source": "notebook",
-        "applicable_to": ["Architecture"],
-    },
-    {
-        "id": "iso-16739",
-        "name": "ISO 16739-1:2024",
-        "domain": "BIM Information Management",
-        "description": "Industry Foundation Classes (IFC) specification, open BIM standard",
-        "source": "notebook",
-        "applicable_to": ["Architecture"],
-    },
-    {
-        "id": "bcf-2-1",
-        "name": "buildingSMART BCF 2.1",
-        "domain": "BIM Information Management",
-        "description": "BIM Collaboration Format for issue tracking, viewpoints, markup",
-        "source": "notebook",
-        "applicable_to": ["Architecture"],
-    },
-    {
-        "id": "ids-1-0",
-        "name": "IDS v1.0 (buildingSMART)",
-        "domain": "BIM Information Management",
-        "description": "Information Delivery Specification, data requirements definition (1 June 2024)",
-        "source": "notebook",
-        "applicable_to": ["Architecture"],
-    },
-    {
-        "id": "bimforum-lod-25",
-        "name": "BIMForum LOD Specification 2025",
-        "domain": "BIM Information Management",
-        "description": "Level of Development (LOD) definitions, model maturity levels",
-        "source": "notebook",
-        "applicable_to": ["Architecture"],
-    },
-    {
-        "id": "building-safety-22",
-        "name": "Building Safety Act 2022",
-        "domain": "Building Safety & Compliance",
-        "description": "Golden Thread requirements for higher-risk buildings, compliance tracking",
-        "source": "notebook",
-        "applicable_to": ["Architecture"],
-    },
-    {
-        "id": "eu-ai-act",
-        "name": "EU AI Act",
-        "domain": "Regulatory / AI Governance",
-        "description": "AI system governance, transparency, risk management in automated decisions",
-        "source": "notebook",
-        "applicable_to": ["Architecture"],
-    },
-    {
-        "id": "nist-ai-rmf",
-        "name": "NIST AI Risk Management Framework 1.0",
-        "domain": "Regulatory / AI Governance",
-        "description": "AI risk assessment, mitigation strategies, governance",
-        "source": "notebook",
-        "applicable_to": ["Architecture"],
-    },
-    {
-        "id": "cbc-2024",
-        "name": "California Building Code 2024",
-        "domain": "Regional Building Code",
-        "description": "US state building standard, structural and MEP requirements (California)",
-        "source": "notebook",
-        "applicable_to": ["Architecture"],
-    },
-    {
-        "id": "nbc-2020",
-        "name": "National Building Code 2020",
-        "domain": "Regional Building Code",
-        "description": "Canadian building standard, structural and MEP requirements",
-        "source": "notebook",
-        "applicable_to": ["Architecture"],
-    },
-    {
-        "id": "cibse-tm13",
-        "name": "CIBSE TM13",
-        "domain": "Thermal & Environmental",
-        "description": "Thermal analysis, environmental design guidance for MEP systems",
-        "source": "notebook",
-        "applicable_to": ["Architecture"],
-    },
 ]

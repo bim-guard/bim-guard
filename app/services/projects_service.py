@@ -116,28 +116,6 @@ class ProjectsService:
         """Return all projects ordered by newest first."""
         return rows_desc_by_id(self._projects)
 
-    @staticmethod
-    def distinct_client_names(rows: list[dict]) -> list[str]:
-        """Return the distinct client names used across ``rows``, sorted.
-
-        Names are compared trimmed and case-insensitively, so "Acme" and
-        "acme " offer one entry rather than two. The spelling kept is the one
-        on the newest row (highest id), which is the one most recently typed.
-
-        Args:
-            rows: Project rows, already filtered to what the caller may see.
-
-        Returns:
-            Client names, sorted case-insensitively; blanks are left out.
-        """
-        newest_first = sorted(rows, key=lambda row: row.get("id") or 0, reverse=True)
-        by_key: dict[str, str] = {}
-        for row in newest_first:
-            client_name = (row.get("client_name") or "").strip()
-            if client_name:
-                by_key.setdefault(client_name.casefold(), client_name)
-        return sorted(by_key.values(), key=str.casefold)
-
     def total_projects(self) -> int:
         """Return the number of stored projects."""
         return len(self.list_projects())
@@ -205,57 +183,6 @@ class ProjectsService:
         storage_ref = self._storage.save_upload(filename, content, "uploads/ifc")
         logger.info("IFC upload prepared filename=%s bytes=%d", filename, len(content))
         return storage_ref, ifc_md5_hash
-
-    #: Columns added by the wizard-fields migrations. Held separately so an
-    #: insert can be retried without them on a database where those migrations
-    #: have not been run yet.
-    _WIZARD_COLUMNS = (
-        "building_code",
-        "project_type",
-        "project_size_sqm",
-        "buildings_count",
-        "floors_count",
-    )
-
-    #: Columns added by later migrations that follow the same
-    #: retry-without-them fallback as ``_WIZARD_COLUMNS``.
-    _OPTIONAL_COLUMNS = _WIZARD_COLUMNS + ("classification_standard", "client_name")
-
-    def _insert_project_row(self, row: dict):
-        """Insert a project row, dropping optional columns the schema lacks.
-
-        The wizard-fields and classification-standard migrations are applied
-        out of band, so a deployment can be running this code against a
-        ``projects`` table that predates them. Losing those descriptive
-        fields is a far better outcome there than refusing to create the
-        project at all, so a missing-column error is retried once without
-        them and reported as a warning.
-
-        Args:
-            row: The full row, optional columns included.
-
-        Returns:
-            The inserted project row.
-        """
-        try:
-            return self._projects.insert(row)
-        except Exception as exc:
-            # PGRST204 is PostgREST's "column not in the schema cache". Any
-            # other failure is a real one and belongs to the caller.
-            if "PGRST204" not in str(exc):
-                raise
-            trimmed = {k: v for k, v in row.items() if k not in self._OPTIONAL_COLUMNS}
-            if len(trimmed) == len(row):
-                raise
-            logger.warning(
-                "Projects table is missing optional columns; created without "
-                "them. Apply the add_wizard_fields_to_projects, "
-                "add_building_code_to_projects, "
-                "add_classification_standard_to_projects, and "
-                "add_client_name_to_projects migrations. dropped=%s",
-                sorted(set(row) - set(trimmed)),
-            )
-            return self._projects.insert(trimmed)
 
     def create_project(
         self,
@@ -392,7 +319,7 @@ class ProjectsService:
             if value is not None and value != "":
                 row[column] = value
 
-        project = self._insert_project_row(row)
+        project = self._projects.insert(row)
         invalidate_cache("bimguard:projects:list")
         if project and project.get("id"):
             pid = project.get("id")

@@ -18,7 +18,7 @@ from app.modules.contracts.base import (
     TimestampFields,
 )
 
-__all__ = ['BuildingCodeOption', 'ProjectOptionsResponse', 'ProjectCreateRequest', 'ProjectClientNamesResponse', 'ProjectUpdateRequest', 'ProjectBulkDeleteRequest', 'ProjectBulkUpdateRequest', 'ProjectBulkActionResponse', 'ProjectResponse', 'ModelResponse', 'ModelUpdateRequest', 'ModelUploadResponse', 'ModelAttachStatusResponse', 'ModelListResponse', 'ModelLineageResponse', 'ProjectListResponse', 'IfcUploadAttachResponse', 'ModelEnhancementResponse', 'IsoNamingValidationResponse', 'UploadUrlRequest', 'UploadUrlResponse', 'ModelConfirmRequest']
+__all__ = ['BuildingCodeOption', 'ProjectOptionsResponse', 'ProjectCreateRequest', 'ProjectUpdateRequest', 'ProjectBulkDeleteRequest', 'ProjectBulkUpdateRequest', 'ProjectBulkActionResponse', 'ProjectResponse', 'ModelResponse', 'ModelUpdateRequest', 'ModelUploadResponse', 'ModelAttachStatusResponse', 'ModelListResponse', 'ModelLineageResponse', 'ProjectListResponse', 'IfcUploadAttachResponse', 'ModelEnhancementResponse', 'IsoNamingValidationResponse', 'UploadUrlRequest', 'UploadUrlResponse', 'ModelConfirmRequest']
 
 # ---------------------------------------------------------------------------
 # Project Contracts
@@ -118,14 +118,6 @@ class ProjectCreateRequest(BaseModel):
     # bSDD-backed project classification standard (e.g. uniclass_2015, omniclass_2020)
     classification_standard: Optional[str] = Field(
         default="", description="bSDD dictionary code used for this project's element/property classification"
-    )
-
-class ProjectClientNamesResponse(BaseModel):
-    """Distinct client names already used on the caller's visible projects."""
-
-    client_names: list[str] = Field(
-        default_factory=list,
-        description="Case-insensitively distinct client names, sorted alphabetically",
     )
 
 class ProjectUpdateRequest(IsoGovernanceFieldsOptional):

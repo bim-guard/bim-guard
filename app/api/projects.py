@@ -41,7 +41,6 @@ from app.modules.contracts import (
     ProjectBulkActionResponse,
     ProjectBulkDeleteRequest,
     ProjectBulkUpdateRequest,
-    ProjectClientNamesResponse,
     ProjectCreateRequest,
     ProjectDocumentBindingsResponse,
     ProjectDocumentBindingsUpdateRequest,
@@ -321,40 +320,6 @@ def get_project_options(response: Response) -> ProjectOptionsResponse:
         analysis_types=ANALYSIS_TYPES,
         building_codes=[BuildingCodeOption(**code) for code in BUILDING_CODES],
     )
-
-
-@router.get(
-    "/client-names",
-    response_model=ProjectClientNamesResponse,
-    summary="Client names already used on the caller's projects",
-)
-def list_client_names(
-    current_user: Annotated[CurrentUser, Depends(get_current_user)],
-    service: Annotated[ProjectsService, Depends(get_projects_service)],
-    memberships: Annotated[MembershipService, Depends(get_membership_service)],
-    profiles: Annotated[ProfileService, Depends(get_profile_service)],
-    organization_id: Optional[int] = Query(None, description="Filter by organization ID"),
-    x_org_id: Optional[str] = Header(None, alias="X-Organization-Id"),
-) -> ProjectClientNamesResponse:
-    """Return the distinct client names on the projects the caller can see.
-
-    Feeds the New Project wizard's client pick-list. Scoped exactly as
-    ``GET /api/projects`` is, so one organization's clients are never offered
-    to another. Declared above ``/{project_id}`` for the same reason as
-    ``/options``.
-    """
-    effective_org_id: Optional[int] = organization_id
-    if effective_org_id is None and x_org_id and x_org_id.strip().isdigit():
-        effective_org_id = int(x_org_id.strip())
-
-    rows = visible_project_rows(
-        service.list_projects(),
-        user_id=current_user.id,
-        organization_id=effective_org_id,
-        memberships=memberships,
-        profiles=profiles,
-    )
-    return ProjectClientNamesResponse(client_names=service.distinct_client_names(rows))
 
 
 @router.post(
