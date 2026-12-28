@@ -241,12 +241,8 @@ The production PostgreSQL database runs self-hosted in the `supabase-db` Docker 
 
 To allow team members and CI/CD pipelines to apply migrations safely without exposing database ports or requiring host access, a dedicated migration runner and GitHub Actions workflows are provided:
 
-#### 1. Automatic Migration on Push / PR Merge (Hands-Off)
-Whenever any developer merges a pull request or pushes new migration files (`supabase/migrations/*.sql`) to `main`, the `.github/workflows/deploy.yml` workflow automatically runs:
-```bash
-uv run python scripts/migrate_production.py --apply
-```
-This executes any pending migrations against `supabase-db`, records the migration version in `supabase_migrations.schema_migrations`, reloads the PostgREST schema cache via `NOTIFY pgrst, 'reload schema'`, and then restarts `bim-guard`.
+#### 1. As part of a deploy
+`scripts/deploy.sh` applies pending migrations after it has backed up the database, and rolls the app back if the new version is not healthy. The `deploy.yml` workflow runs the same script; it starts only by hand while automatic deployment is paused.
 
 #### 2. On-Demand Remote Migration via GitHub Actions UI
 Any developer with repository access can trigger migrations on-demand without redeploying the app:

@@ -16,7 +16,7 @@ YOU MUST FOLLOW THEM.
 BIM Guard used to support three analysis domains — Piping/corrosion (GC-001 galvanic, CC-001 crevice, MC-001 microbiological), Seismic (Blue Halo SB-001), and Architecture. The Piping and Seismic domains have been **removed**; the app is Architecture-only going forward. This removal is an ongoing, incremental cleanup, not a single finished commit — pieces of the old domains are still being found and deleted across the codebase.
 
 **Why this matters, not just tidiness:** code and docs left over from the removed domains actively contradict the system as it now exists, and much of it was already an anti-pattern before the removal:
-- The database now **enforces** the single-domain reality — `supabase/migrations/20260921035016_purge_piping_and_seismic_domains.sql` added `CHECK (category = 'Arch')` constraints on `public.rules` and `public.rule_folders`. A frontend dropdown or backend branch that still offers "Piping"/"seismic" as a choice isn't just stale, it's **broken**: selecting it fails the constraint. Leaving it in place is a correctness bug, not a cosmetic one.
+- The database now **enforces** the single-domain reality — the baseline migration added `CHECK (category = 'Arch')` constraints on `public.rules` and `public.rule_folders`. A frontend dropdown or backend branch that still offers "Piping"/"seismic" as a choice isn't just stale, it's **broken**: selecting it fails the constraint. Leaving it in place is a correctness bug, not a cosmetic one.
 - Dead branches gated behind permanently-false flags (e.g. `_SEISMIC_AVAILABLE = False` after the module it imports was deleted, so the `try/except ImportError` swallows the failure forever) are exactly the kind of silent, un-exercised code path this repo's own "no dead code / no speculative abstractions" working style forbids elsewhere — it just arrived by subtraction instead of by being written that way.
 - The domain-option lists (Piping/seismic entries with GC-001/CC-001/MC-001/SB-001 labels) were **copy-pasted near-verbatim across half a dozen components** (`RuleForm.svelte`, `RulesetFolderModal.svelte`, `RuleBulkEditModal.svelte`, `RulesetFolderBulkEditModal.svelte`, `ProjectWizardModal.svelte`, `NewProjectView.svelte`, `ProjectBulkEditModal.svelte`, `ProjectEditModal.svelte`, `DashboardView.svelte`) instead of drawn from one shared constant — the exact duplication this repo's "Reusable Component Architecture" rule exists to prevent.
 - Several of those same option lists hardcode engine slugs (`GC-001`, `CC-001`, `MC-001`) directly in UI markup, which is itself a second violation: this repo's **Database-Driven Rules** principle says classifications and scoring are never hardcoded in code, only read from the database via `RuleService`.
@@ -27,7 +27,7 @@ BIM Guard used to support three analysis domains — Piping/corrosion (GC-001 ga
 - Stale comments, docstrings, and doc references describing the old three-domain architecture as if it still exists.
 - Backend code paths, constants, or types still keyed on the removed domains once nothing live depends on them.
 
-**Do not** silently delete something in these categories if it looks data-dependent or destructive instead of just dead code — e.g. a rule-category value that might still be referenced by live rows in the `rules` table, or anything that would require a new Supabase migration to fully retire. In those cases, stop and ask the user how to proceed rather than guessing. Also never retroactively edit an already-applied file in `supabase/migrations/` to "clean up" a legacy reference — migrations are an immutable historical record (see Schema Migrations below); a new migration is the only way to change data going forward.
+**Do not** silently delete something in these categories if it looks data-dependent or destructive instead of just dead code — e.g. a rule-category value that might still be referenced by live rows in the `rules` table, or anything that would require a new Supabase migration to fully retire. In those cases, stop and ask the user how to proceed rather than guessing. While the site is a development environment, migrations may be squashed and unused tables dropped; see [Schema Migrations](#schema-migrations-strict) for how, and check first that no live rows are lost that nobody has a copy of.
 
 If you're mid-task and notice legacy-domain code nearby that's out of scope for the current change, either fix it inline if it's a trivial, safe deletion, or flag it explicitly to the user rather than leaving it unmentioned.
 
@@ -423,7 +423,7 @@ Each production worker serves every request from one asyncio event loop, so thes
 - **IFC analysis: per element, not per rule × element.** Inside `IFCReader.extract_for_compliance`, read element data through the per-run memo helpers (`_psets`, `_type_of`, `_rich_properties`, `_direct_attributes`, `_memo(...)`) rather than calling `ifcopenshell.util.element` directly; treat memoised values as read-only. Geometry for many elements goes through `IFCGeometryExtractor.prefetch_centroids` (multi-threaded iterator) before per-element calls, never a loop of sequential `create_shape` (see `IFCEgressGraph.build`). Resolve elements by `ifc_file.by_guid(...)`, never by scanning `by_type(...)` for a GUID.
 - **Caches are per worker; invalidate through `invalidate_cache(...)` / `clear_cache()` only.** Production runs 4 uvicorn workers, each with its own in-memory TTL cache; those calls also append to a shared log (`SharedInvalidationLog` in `app/services/cache.py`) that every worker replays before reading, so a write in one worker evicts the stale entry in all of them. Never bypass this by mutating a backend's store directly, and keep cached values read-only.
 - **Document every optimization in the file it lives in**: a comment at the change site saying what was slow, why this approach, and the invariant that keeps it correct.
-- **Index foreign keys** in the same migration that adds them (see `supabase/migrations/20261002194152_index_unindexed_foreign_keys.sql`).
+- **Index foreign keys** in the same migration that adds them (`CREATE INDEX idx_<table>_<column>`).
 
 ### Database & Rule Management
 
@@ -450,15 +450,29 @@ Write `supabase/migrations/<UTCYYYYMMDDHHMMSS>_<snake_case_name>.sql` first, the
 
 Version numbers must be unique — two files sharing a timestamp are rejected as a duplicate. Mind the ordering when picking one: migrations run in filename order on a fresh preview branch, so a file must sort after everything it depends on.
 
-Before pushing, confirm local and remote agree — `list_migrations` (MCP) or `supabase migration list` should show the same set as `ls supabase/migrations/`. A mismatch fails the "Supabase Preview" check with *Remote migration versions not found in local migrations directory*, and leaves already-applied migrations queued to re-run against production, where the non-idempotent ones (bare `CREATE TABLE`, `CREATE POLICY`) break the deploy.
+**Development exception (in force since 2026-12-28).** https://bim-guard.xyz is deployed, but it is a development environment, not production. Until the user says otherwise:
 
-To reconcile drift, never delete history rows or rewrite applied SQL. Rename the local file to the version the remote recorded, recover remote-only migrations back into local files, and stamp already-applied local migrations with `supabase migration repair --status applied <version>` — verifying first that each one's effect is genuinely present in the database.
+- Losing its data, resetting its database, and editing, merging or squashing migrations, applied ones included, are all allowed.
+- **Squash** with `scripts/squash_migrations.sh <version>`. It folds everything into one baseline and updates the list of applied versions to match.
+- **After any change to migrations**, run `scripts/check_fresh_database.sh`. It builds a new database from nothing, starts the app on it, and calls every function as an anonymous visitor.
+- **Before losing rows, ask whether they exist anywhere else.** Rules belong in the private `bimguard-rules` repository. Reference rows that every install needs are listed in the squash script.
+
+When the site becomes production, this exception ends: applied migrations are then never edited, and a new migration is the only way to change the schema.
+
+**The database and `supabase/migrations/` must always agree.** Check with `scripts/migrate_production.py --status`. If they differ, find out why before you change either.
+
+**Every function in `public` can be called by anyone on the internet**, because the REST address is public:
+
+- Use `SECURITY INVOKER`, so that row-level security applies. Avoid `SECURITY DEFINER`.
+- Never `REVOKE EXECUTE` on one. On our Postgres version, calling a function you are denied crashes the server.
+- Never raise SQLSTATE `40001`. PostgREST repeats such a call forever. Use `PT409` for a conflict.
+- Enable row-level security on every new table.
 
 #### Database-Driven Analysis Engine Architecture
 
 All compliance analysis workflows are strictly database-driven:
 
-- **Zero Hardcoded Logic**: Multi-criteria scoring weights, risk band thresholds, egress distances, and mitigations are read dynamically from database rules (`RuleService`), not hardcoded constants.
+- **Zero Hardcoded Logic**: Rules, limits and room words come from rule packs (`app/services/rule_packs.py`) and the values users have edited in the database. Neither this repository nor `bimguard-core` may contain a code's values, clause numbers or word lists.
 - **Targeted Ruleset Execution**: Selecting a `rule_folder` queries rules directly from the DB via `RuleService().list_by_ruleset(rule_folder)` so custom or extracted rulesets execute immediately against the model.
 
 ## Coding Guidelines

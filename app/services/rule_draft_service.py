@@ -34,8 +34,7 @@ def _duplicate_key(payload: RuleCreateRequest) -> tuple:
     threshold under different reference strings (e.g. an LLM re-extracting
     the same clause from a re-uploaded document, or one wording it
     "OBC 9.6.4" and another "CODE 9.6.4") are still the same duplicate risk
-    that a reference-keyed check would miss (see
-    supabase/migrations/20260918155453_dedupe_part9_rules_by_content.sql).
+    that a reference-keyed check would miss.
     """
     return (
         str(payload.target_ifc_class or "").strip().lower(),
@@ -282,7 +281,7 @@ class RuleDraftService:
             raise ValueError(
                 f"Draft {draft_id} has no target_ifc_class -- promoting it would write a rule "
                 "that can never match any IFC element (see supabase/migrations/"
-                "20260922164528_backfill_missing_target_ifc_class.sql for what that looked like "
+                "the baseline migration for what that looked like "
                 "in practice). Edit the draft to set an IFC entity type before accepting."
             )
 

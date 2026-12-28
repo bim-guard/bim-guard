@@ -5,8 +5,8 @@ API rather than a table adapter: PostgREST's ``service_role`` grants only
 reach ``public.*`` tables, not the ``auth`` schema. Once deleted, the row's
 dependents in ``public.profiles`` and ``public.memberships`` cascade
 automatically (both FK ``on delete cascade`` to ``auth.users`` -- see
-``supabase/migrations/20260905091058_create_profiles.sql`` and
-``20260904235344_create_organizations_and_memberships.sql``).
+the baseline migration and
+the baseline migration).
 """
 
 from __future__ import annotations

@@ -27,7 +27,7 @@ logger = get_logger(__name__)
 
 # Repositories are scoped to the organization that registered them
 # (organization_id, backfilled to a default org for pre-multi-tenant rows --
-# see 20260915010000_add_organization_id_to_github_repositories.sql). Every
+# see the baseline migration). Every
 # route below still requires only a signed-in caller at the router level;
 # per-repo read/write access is enforced by _require_repo_org_access, the
 # same superadmin-bypass / org-membership pattern used for documents

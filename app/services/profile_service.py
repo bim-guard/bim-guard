@@ -76,7 +76,7 @@ class ProfileService:
 
         Called before deleting an organization: ``profiles.default_organization_id``
         has no ``ON DELETE CASCADE`` (see
-        ``supabase/migrations/20260905091058_create_profiles.sql``), so a stale
+        the baseline migration), so a stale
         default would otherwise block the delete with a foreign-key violation.
         """
         if hasattr(self._profiles, "update_where"):
@@ -95,7 +95,7 @@ class ProfileService:
         Not reachable through :meth:`update` / ``PATCH /api/auth/profile`` --
         ``ProfileUpdateRequest`` has no such field, so this can only be set
         directly against the database (see
-        ``supabase/migrations/20260905094121_organization_invites_and_superadmin.sql``).
+        the baseline migration).
         """
         profile = self.get(user_id)
         return bool(profile and profile.get("is_superadmin"))

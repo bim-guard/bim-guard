@@ -248,11 +248,10 @@ def test_settings_service_injection(monkeypatch):
     # earlier service in this process can't mask the injected StaticDataService.
     monkeypatch.setattr(SettingsService, "_defaults_seeded", False)
     monkeypatch.setattr(SettingsService, "_values_cache", None)
-    mock_assets = MockTableAdapter()
     mock_settings = MockTableAdapter([
         {"key": "BIM_GUARD_LOG_LEVEL", "value": "DEBUG", "scope": "runtime", "is_secret": 0}
     ])
-    static_svc = StaticDataService(assets_repo=mock_assets, settings_repo=mock_settings)
+    static_svc = StaticDataService(settings_repo=mock_settings)
     settings_svc = SettingsService(static_data_service=static_svc)
 
     val = settings_svc.get("BIM_GUARD_LOG_LEVEL")

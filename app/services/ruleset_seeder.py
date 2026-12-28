@@ -11,15 +11,8 @@ from app.services.rules_service import RuleService
 
 logger = get_logger(__name__)
 
-# Part 9's seed content has, at different times, cited the same clause
-# under two conventions -- "OBC 9.6.4" and "CODE 9.6.4" -- same clause
-# number, different prefix. Comparing raw `reference` strings missed that
-# these are the same rule, letting the rename accumulate a duplicate row
-# every time the other convention's seed source ran (audit: 18 rows across
-# 12 clauses found 2026-09-18, see
-# supabase/migrations/20260918155453_dedupe_part9_rules_by_content.sql and
-# its 2026-09-18 follow-up). Normalizing the prefix away here closes that
-# gap at its source instead of relying on a one-time cleanup migration.
+# The same clause has been written as "OBC 9.6.4" and "CODE 9.6.4". Without the prefix
+# they are one rule, so a pack does not add a second copy.
 _LEGACY_REFERENCE_PREFIXES = ("OBC ", "CODE ")
 
 

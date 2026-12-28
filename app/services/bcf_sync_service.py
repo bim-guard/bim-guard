@@ -7,7 +7,7 @@ Reference: buildingSMART BCF-API REST Specification
 https://github.com/buildingSMART/BCF-API
 
 Persisted to Supabase (``public.bcf_topics`` / ``bcf_comments`` /
-``bcf_viewpoints``, migration ``20260915173941_create_bcf_tables``) rather than
+``bcf_viewpoints``, the baseline migration) rather than
 kept in a process-local dict: a REST API is expected to survive a restart and
 be shared across the multi-worker production uvicorn processes this repo's own
 ``run_production_server`` scripts start, and an in-memory singleton could do

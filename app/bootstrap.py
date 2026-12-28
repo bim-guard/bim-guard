@@ -73,7 +73,6 @@ class ApplicationContainer:
     rules_repo: DatabaseAdapter
     folders_repo: DatabaseAdapter
     lineage_repo: DatabaseAdapter
-    assets_repo: DatabaseAdapter
     settings_repo: DatabaseAdapter
     github_repos_repo: DatabaseAdapter
     parsing_engine_instances_repo: DatabaseAdapter
@@ -245,12 +244,9 @@ def build_default_container() -> ApplicationContainer:
     storage = ObjectStorage()
     repos: RepositoryBundle = build_repositories()
 
-    # 2. Model Lineage & Static Data
+    # 2. Model lineage & settings
     lineage = SupabaseModelLineageRepository(lineage_repo=repos.lineage_repo)
-    static_data_service = StaticDataService(
-        assets_repo=repos.assets_repo,
-        settings_repo=repos.settings_repo,
-    )
+    static_data_service = StaticDataService(settings_repo=repos.settings_repo)
 
     # 3. Domain Services
     models_service = ModelsService(
@@ -475,7 +471,6 @@ def build_default_container() -> ApplicationContainer:
         rules_repo=repos.rules_repo,
         folders_repo=repos.folders_repo,
         lineage_repo=repos.lineage_repo,
-        assets_repo=repos.assets_repo,
         settings_repo=repos.settings_repo,
         github_repos_repo=repos.github_repos_repo,
         parsing_engine_instances_repo=repos.parsing_engine_instances_repo,

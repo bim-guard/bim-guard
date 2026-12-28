@@ -176,7 +176,7 @@ class MembershipService:
 
         Memberships, invites, groups, and grant rows all cascade automatically
         (every one of those tables' ``organization_id`` FK is ``on delete
-        cascade`` -- see ``supabase/migrations/20260904235344_...`` and the
+        cascade`` -- see the baseline migration and the
         RBAC/grants migrations that followed it). Callers must otherwise clear
         anything with a non-cascading FK first: projects still owned by this
         organization (``projects.organization_id`` has no cascade) and any
@@ -270,7 +270,7 @@ class MembershipService:
         A brand-new Supabase user has no membership row yet; without one they
         would see no organizations at all. Every pre-multi-tenant project
         already lives in the "default" organization (see
-        ``supabase/migrations/20260904235344_create_organizations_and_memberships.sql``),
+        the baseline migration),
         so that's where a first-time sign-in lands absent a pending invite.
         """
         existing = self.list_for_user(user_id)

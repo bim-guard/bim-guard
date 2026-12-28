@@ -192,7 +192,6 @@ def main():
                     name=group_name,
                     country="United States",
                     analysis_type="Arch",
-                    project_type="COMMERCIAL",
                     description=f"Federated project with {len(group_items)} models",
                 )
                 project_id = new_project["id"]

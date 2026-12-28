@@ -126,13 +126,11 @@ def test_a_conflict_reported_by_the_database_reaches_the_caller():
 
 
 def test_new_migrations_avoid_two_ways_to_take_the_database_down():
-    """Both happened on 2026-12-28; the migrations that fixed them say why."""
+    """Both happened on the dev site on 2026-12-28. scripts/check_fresh_database.sh makes the calls."""
     from pathlib import Path
 
     folder = Path(__file__).resolve().parents[1] / "supabase" / "migrations"
     for path in folder.glob("*.sql"):
-        if path.name.split("_")[0] <= "20261228000004":
-            continue
         code = "\n".join(line.split("--")[0] for line in path.read_text().upper().splitlines())
         assert "REVOKE EXECUTE" not in code, f"{path.name}: calling a denied function crashes the server"
         assert "40001" not in code, f"{path.name}: PostgREST retries this code forever"

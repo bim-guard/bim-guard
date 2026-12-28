@@ -17,14 +17,11 @@ certification plan this supports.
 
 ## Authorization (RBAC & multi-tenancy)
 
-- Organizations and memberships establish tenant boundaries
-  (migration 20260904235344, squashed into the baseline).
+- Organizations and memberships establish tenant boundaries.
 - A superadmin-configurable role-permission matrix (owner/admin/member) gates every
   role-sensitive action platform-wide, with per-organization overrides
-  (migration 20260915091908, squashed into the baseline,
-  [app/services/permission_service.py](../../app/services/permission_service.py)).
-- Project- and document-level access grants scope visibility below the organization level
-  (migration 20260905123245, squashed into the baseline).
+  ([app/services/permission_service.py](../../app/services/permission_service.py)).
+- Project- and document-level access grants scope visibility below the organization level.
 
 ## Row-Level Security
 
@@ -34,12 +31,11 @@ service-role key (which bypasses RLS), so enabling RLS on each table exists spec
 through the FastAPI layer's own authorization checks, never a direct table query from the
 browser. This is the consistent pattern across every migration in `supabase/migrations/`
 (see `role_permissions`, `parsing_engine_instances`, and the new `audit_log` table below
-for representative examples), and was actively maintained, not bolted on once — see
-migration 20260902144438, squashed into the baseline.
+for representative examples), and was actively maintained, not bolted on once — see the baseline migration.
 
 ## Audit logging
 
-`public.audit_log` (migration 20260915100001, squashed into the baseline) is an
+`public.audit_log` is an
 append-only record of sensitive mutations: organization role changes, role-permission
 matrix edits, and project/document deletion. Written via
 [app/services/audit_log_service.py](../../app/services/audit_log_service.py), called from

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from app.services.db_adapters import DatabaseAdapter
 from app.services.persistence import PersistenceService
 from app.services.rules_service import _FOLDER_COLUMNS, _META_COLUMNS, _RICH_COLUMNS
-from app.services.static_data_service import _SETTINGS_SCHEMA, _STATIC_ASSET_SCHEMA
+from app.services.static_data_service import _SETTINGS_SCHEMA
 
 
 @dataclass(slots=True)
@@ -20,7 +20,6 @@ class RepositoryBundle:
     rules_repo: DatabaseAdapter
     folders_repo: DatabaseAdapter
     lineage_repo: DatabaseAdapter
-    assets_repo: DatabaseAdapter
     settings_repo: DatabaseAdapter
     github_repos_repo: DatabaseAdapter
     evaluation_findings_repo: DatabaseAdapter
@@ -128,10 +127,6 @@ def build_repositories() -> RepositoryBundle:
                 "summary": dict,
                 "created_at": str,
             },
-        ),
-        assets_repo=PersistenceService.get_table(
-            "static_data_assets",
-            _STATIC_ASSET_SCHEMA,
         ),
         settings_repo=PersistenceService.get_table(
             "app_settings",
