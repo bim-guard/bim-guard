@@ -29,8 +29,6 @@ from app.services.membership_service import MembershipService
 from app.services.profile_service import ProfileService
 from app.services.projects_service import ProjectsService
 from app.services.report_csv import render_report_csv
-from app.services.report_excel import render_report_excel
-from app.services.report_rendering import render_report_pdf
 from app.services.report_service import ReportService
 from app.services.rules_service import RuleService
 
@@ -240,6 +238,13 @@ def persist_report_artifact(
     report_svc = ReportArtifactService()
 
     if artifact_type == "pdf":
+        try:
+            from app.services.report_rendering import render_report_pdf
+        except ImportError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_501_NOT_IMPLEMENTED,
+                detail="PDF export requires the optional 'reports' dependency group.",
+            ) from exc
         content = render_report_pdf(model)
         filename = f"bimguard-report-project-{project_id}.pdf"
         artifact = report_svc.persist_pdf(
@@ -253,6 +258,13 @@ def persist_report_artifact(
             created_by_email=current_user.email,
         )
     elif artifact_type == "xlsx":
+        try:
+            from app.services.report_excel import render_report_excel
+        except ImportError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_501_NOT_IMPLEMENTED,
+                detail="Excel export requires the optional 'reports' dependency group.",
+            ) from exc
         content = render_report_excel(model)
         filename = f"bimguard-report-project-{project_id}.xlsx"
         artifact = report_svc.persist_xlsx(

@@ -56,8 +56,6 @@ from app.services.membership_service import MembershipService
 from app.services.models_service import ModelsService
 from app.services.profile_service import ProfileService
 from app.services.projects_service import ProjectsService
-from app.services.report_excel import render_report_excel
-from app.services.report_rendering import render_report_html, render_report_pdf
 from app.services.report_service import ReportService
 from app.services.workflow_status import status_snapshot
 
@@ -604,8 +602,18 @@ def get_analysis_report(
 
     fmt = format.strip().lower()
     if fmt == "html":
+        from app.services.report_rendering import render_report_html
+
         return Response(content=render_report_html(model, render_target="full"), media_type="text/html")
     if fmt == "xlsx":
+        try:
+            from app.services.report_excel import render_report_excel
+        except ImportError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_501_NOT_IMPLEMENTED,
+                detail="Excel export requires the optional 'reports' dependency group.",
+            ) from exc
+
         filename = f"bimguard-report-{slug}-project-{project_id}.xlsx"
         return Response(
             content=render_report_excel(model),
@@ -617,6 +625,14 @@ def get_analysis_report(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Unsupported report format {format!r}; expected pdf, html or xlsx.",
         )
+
+    try:
+        from app.services.report_rendering import render_report_pdf
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail="PDF export requires the optional 'reports' dependency group.",
+        ) from exc
 
     try:
         pdf_bytes = render_report_pdf(model)
