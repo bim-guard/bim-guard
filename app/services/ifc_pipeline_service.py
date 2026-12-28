@@ -10,7 +10,7 @@ from app.modules.pipeline_io.analysis_result_exporter import (
     export,
     sort_issues,
 )
-from app.modules.pipeline_io.file_upload import FileUploadService
+from app.services.file_upload_service import FileUploadService
 from app.modules.pipeline_io.ifc_bytes_parser import parse_ifc_bytes
 
 

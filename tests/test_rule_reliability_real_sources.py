@@ -16,6 +16,9 @@ from app.modules.rule_reliability import assess_property
 
 @pytest.fixture(scope="module", autouse=True)
 def _real_sources():
+    from app.services.bsdd_ontology_repository import get_bsdd_ontology_repository
+
+    rule_reliability.register_bsdd_ontology_provider(get_bsdd_ontology_repository)
     for name in ("_ifc_schema_attributes", "_property_set_members", "_bsdd_property_names", "_geometry_computed_names"):
         getattr(rule_reliability, name).cache_clear()
 

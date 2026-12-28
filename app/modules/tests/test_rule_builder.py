@@ -14,7 +14,7 @@ Test groups:
 
 import pytest
 from rule_builder.rule_generator import RuleGenerator
-from rule_builder.rule_store import RuleStore
+from app.services.rule_store import RuleStore
 
 TEST_DB = "tests/test_rules_m3.db"
 

@@ -22,7 +22,7 @@ from app.api.dependencies import (
     get_projects_service,
 )
 from app.main import app
-from app.modules.pipeline_io.file_upload import FileUploadService
+from app.services.file_upload_service import FileUploadService
 from app.services.models_service import ModelsService
 from app.services.projects_service import ProjectsService
 

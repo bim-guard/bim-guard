@@ -21,10 +21,10 @@ import pytest
 from app.modules.pipeline_io.file_upload import (
     MAX_UPLOAD_BYTES,
     SUBDIR_BY_KIND,
-    FileUploadService,
     StoredFileRef,
     sha256_of,
 )
+from app.services.file_upload_service import FileUploadService
 
 
 class FakeStorage:

@@ -54,3 +54,17 @@ class BSDDClientPort(Protocol):
         """Validate one IFC element against bSDD constraints."""
         ...
 
+
+@runtime_checkable
+class RuleStorePort(Protocol):
+    """Port for rule persistence stores consumed by RuleGenerator and seeders."""
+
+    def count(self) -> int:
+        """Return number of persisted rules."""
+        ...
+
+    def save_rule(self, rule: dict, source_doc: str = "") -> str:
+        """Persist a single rule dict and return its rule ID."""
+        ...
+
+

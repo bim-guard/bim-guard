@@ -163,14 +163,6 @@ forbidden_modules = [
     "app.workers",
     "app.bootstrap",
 ]
-ignored_imports = [
-    "app.modules.pipeline_io.file_upload -> app.services.object_storage",
-    "app.modules.pipeline_io.file_upload -> app.services.persistence",
-    "app.modules.pipeline_io.file_upload -> app.services.ifc_validation_service",
-    "app.modules.rule_builder.rule_store -> app.services.persistence",
-    "app.modules.rule_builder.rule_store -> app.services.rules_service",
-    "app.modules.rule_reliability -> app.services.bsdd_ontology_repository",
-]
 
 [[tool.importlinter.contracts]]
 name = "Services must not import application or API layers"

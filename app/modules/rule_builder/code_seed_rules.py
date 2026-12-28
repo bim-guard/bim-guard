@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 from app.modules.config import SOURCE_DOC_SEED
-from app.modules.contracts import StaticAssetReader
+from app.modules.contracts import RuleStorePort, StaticAssetReader
 from app.modules.rule_builder.rule_generator import RuleGenerator
-from app.modules.rule_builder.rule_store import RuleStore
 
 
 def load_seed_rules(asset_reader: StaticAssetReader | None = None) -> list[dict]:
@@ -24,7 +23,7 @@ def load_seed_rules(asset_reader: StaticAssetReader | None = None) -> list[dict]
 
 
 def seed_rules(
-    store: RuleStore,
+    store: RuleStorePort,
     generator: RuleGenerator,
     *,
     asset_reader: StaticAssetReader | None = None,

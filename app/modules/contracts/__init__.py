@@ -343,6 +343,7 @@ from app.modules.contracts.ports import (
     BSDDClientPort,
     ClauseGroundingPort,
     ObjectStoragePort,
+    RuleStorePort,
     StaticAssetReader,
 )
 
@@ -369,5 +370,6 @@ __all__ = ['ElementDataContract', 'RuleContract', 'ComplianceFailureContract', '
     'ChatMessagesBatchPayload',
     'ClauseGroundingPort',
     'ObjectStoragePort',
+    'RuleStorePort',
     'StaticAssetReader',
 ]
