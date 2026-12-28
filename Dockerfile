@@ -44,6 +44,10 @@ RUN npm run build
 # ── Stage 2: Python Backend Builder ───────────────────────────────────────────
 FROM python:3.12-slim-bookworm AS backend-builder
 
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
 # Install Astral uv
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 

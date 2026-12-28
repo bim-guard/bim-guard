@@ -145,3 +145,48 @@ filterwarnings = [
     "ignore:.*The 'verify' parameter is deprecated.*:DeprecationWarning",
     "ignore::pytest.PytestUnraisableExceptionWarning",
 ]
+
+[tool.importlinter]
+root_package = "app"
+include_external_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Domain modules must not import upper layers or bootstrap"
+type = "forbidden"
+source_modules = [
+    "app.modules",
+]
+forbidden_modules = [
+    "app.api",
+    "app.services",
+    "app.workers",
+    "app.bootstrap",
+]
+ignored_imports = [
+    "app.modules.orchestrator -> app.services.documents_service",
+    "app.modules.orchestrator -> app.services.models_service",
+    "app.modules.orchestrator -> app.services.pipeline_services",
+    "app.modules.orchestrator -> app.services.projects_service",
+    "app.modules.orchestrator -> app.services.rules_service",
+    "app.modules.orchestrator -> app.services.compliance_decision_graph",
+    "app.modules.orchestrator -> app.services.pipeline_tracker",
+    "app.modules.pipeline_io.file_upload -> app.services.object_storage",
+    "app.modules.pipeline_io.file_upload -> app.services.persistence",
+    "app.modules.pipeline_io.file_upload -> app.services.ifc_validation_service",
+    "app.modules.rule_builder.rule_store -> app.services.persistence",
+    "app.modules.rule_builder.rule_store -> app.services.rules_service",
+    "app.modules.rule_reliability -> app.services.bsdd_ontology_repository",
+    "app.modules.document_parsing.llamaindex_ingestor -> app.services.document_pages_service",
+    "app.modules.document_parsing.llamaindex_ingestor -> app.services.llm_call_context",
+    "app.modules.llm_providers.key_resolver -> app.bootstrap",
+]
+
+[[tool.importlinter.contracts]]
+name = "Services must not import API routers"
+type = "forbidden"
+source_modules = [
+    "app.services",
+]
+forbidden_modules = [
+    "app.api",
+]
