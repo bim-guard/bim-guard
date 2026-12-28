@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any, NamedTuple
 
+from postgrest.exceptions import APIError
+
 from app.logging_config import get_logger
 from app.modules.contracts import CDEState
 from app.services.model_lineage import SupabaseModelLineageRepository
@@ -211,18 +213,23 @@ class CDEStateMachine:
         client = getattr(self._projects._projects, "_client", None)
         if client is None or type(client).__name__ == "_MemoryClient" or not hasattr(client, "rpc"):
             return False
-        client.rpc(
-            "transition_cde_state",
-            {
-                "p_entity_type": entity_type,
-                "p_entity_id": entity_id,
-                "p_expected_state": expected_state,
-                "p_target_state": target_state,
-                "p_actor_id": actor_id,
-                "p_actor_email": actor_email,
-                "p_approved_by": approved_by or None,
-                "p_organization_id": organization_id,
-                "p_metadata": metadata,
-            },
-        ).execute()
+        try:
+            client.rpc(
+                "transition_cde_state",
+                {
+                    "p_entity_type": entity_type,
+                    "p_entity_id": entity_id,
+                    "p_expected_state": expected_state,
+                    "p_target_state": target_state,
+                    "p_actor_id": actor_id,
+                    "p_actor_email": actor_email,
+                    "p_approved_by": approved_by or None,
+                    "p_organization_id": organization_id,
+                    "p_metadata": metadata,
+                },
+            ).execute()
+        except APIError as exc:
+            if exc.code == "PT409":
+                raise ValueError(f"CDE state conflict: {entity_type} {entity_id} is no longer {expected_state}") from exc
+            raise
         return True

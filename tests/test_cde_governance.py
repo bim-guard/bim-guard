@@ -103,3 +103,36 @@ def test_approve_cde_requires_permission_and_uses_authenticated_user() -> None:
     finally:
         app.dependency_overrides.clear()
         app.dependency_overrides.update(saved)
+
+
+def test_a_conflict_reported_by_the_database_reaches_the_caller():
+    from postgrest.exceptions import APIError
+
+    class Client:
+        def rpc(self, name, arguments):
+            return self
+
+        def execute(self):
+            raise APIError({"code": "PT409", "message": "conflict"})
+
+    machine = CDEStateMachine.__new__(CDEStateMachine)
+    machine._projects = type("Service", (), {"_projects": type("Repo", (), {"_client": Client()})()})()
+
+    with pytest.raises(ValueError, match="no longer WIP"):
+        machine._try_atomic_rpc(
+            entity_type="project", entity_id=1, expected_state="WIP", target_state="SHARED", actor_id="u",
+            actor_email=None, approved_by="", organization_id=None, metadata={},
+        )
+
+
+def test_new_migrations_avoid_two_ways_to_take_the_database_down():
+    """Both happened on 2026-12-28; the migrations that fixed them say why."""
+    from pathlib import Path
+
+    folder = Path(__file__).resolve().parents[1] / "supabase" / "migrations"
+    for path in folder.glob("*.sql"):
+        if path.name.split("_")[0] <= "20261228000004":
+            continue
+        code = "\n".join(line.split("--")[0] for line in path.read_text().upper().splitlines())
+        assert "REVOKE EXECUTE" not in code, f"{path.name}: calling a denied function crashes the server"
+        assert "40001" not in code, f"{path.name}: PostgREST retries this code forever"

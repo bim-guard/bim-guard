@@ -237,7 +237,7 @@ services:
     container_name: bim-guard-worker
     command: ["arq", "app.workers.arq_worker.WorkerSettings"]
     healthcheck:
-      test: ["CMD-SHELL", "pgrep -f 'arq app.workers.arq_worker.WorkerSettings' >/dev/null"]
+      test: ["CMD", "arq", "--check", "app.workers.arq_worker.WorkerSettings"]
       interval: 15s
       timeout: 5s
       retries: 3
