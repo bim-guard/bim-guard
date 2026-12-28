@@ -3,7 +3,6 @@
 
   import { Check, SlidersHorizontal } from "lucide-svelte";
   import { projectsApi } from "../api";
-  import { PROJECT_TYPES } from "../types";
   import Alert from "./Alert.svelte";
   import Modal from "./Modal.svelte";
   import Select from "./ui/Select.svelte";
@@ -19,9 +18,7 @@
   let { isOpen = false, selectedProjectIds = [], onClose, onBulkUpdated }: Props = $props();
 
   let status: string = $state("no_change");
-  let country: string = $state("no_change");
   let analysisType: string = $state("no_change");
-  let projectType: string = $state("no_change");
   let isSaving: boolean = $state(false);
   let errorMessage: string = $state("");
   let errorLog: ErrorLogEntry[] = $state([]);
@@ -29,9 +26,7 @@
   run(() => {
     if (isOpen) {
       status = "no_change";
-      country = "no_change";
       analysisType = "no_change";
-      projectType = "no_change";
       errorMessage = "";
       errorLog = [];
     }
@@ -39,9 +34,7 @@
 
   let hasChanges = $derived(
     status !== "no_change" ||
-      country !== "no_change" ||
-      analysisType !== "no_change" ||
-      projectType !== "no_change",
+      analysisType !== "no_change",
   );
 
   async function handleSave() {
@@ -55,9 +48,7 @@
       await projectsApi.bulkUpdate({
         project_ids: selectedProjectIds,
         status: status !== "no_change" ? status : undefined,
-        country: country !== "no_change" ? country : undefined,
         analysis_type: analysisType !== "no_change" ? analysisType : undefined,
-        project_type: projectType !== "no_change" ? projectType : undefined,
       });
       onBulkUpdated();
       onClose();
@@ -107,17 +98,6 @@
  />
           </div>
 
-          <!-- Jurisdiction -->
-          <div class="space-y-1.5">
-            <label for="bulk-proj-country" class="block text-xs font-semibold text-fg-secondary">
-              Jurisdiction
-            </label>
-            <Select
- bind:value={country}
- options={[{ value: "no_change", label: "-- Keep Current Jurisdiction --" }, { value: "Canada", label: "Canada (NBC)" }, { value: "US", label: "United States (IBC)" }, { value: "UK", label: "United Kingdom" }, { value: "EU", label: "European Union" }]}
- ariaLabel="Jurisdiction"
- />
-          </div>
         </div>
 
         <!-- Analysis Domain -->
@@ -129,18 +109,6 @@
  bind:value={analysisType}
  options={[{ value: "no_change", label: "-- Keep Current Domain --" }, { value: "Arch", label: "Arch" }]}
  ariaLabel="Analysis domain"
- />
-        </div>
-
-        <!-- Project Type -->
-        <div class="space-y-1.5">
-          <label for="bulk-proj-type" class="block text-xs font-semibold text-fg-secondary">
-            Project Type
-          </label>
-          <Select
- bind:value={projectType}
- options={[{ value: "no_change", label: "-- Keep Current Project Type --" }, ...PROJECT_TYPES.map((t) => ({ value: t, label: t }))]}
- ariaLabel="Project type"
  />
         </div>
 

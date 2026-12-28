@@ -3,7 +3,7 @@
   import { authState } from "../auth.svelte";
   import type { Project } from "../types";
   import Alert from "./Alert.svelte";
-  import { Button, FormField, Input, Select } from "./ui";
+  import { Button, FormField, Input } from "./ui";
 
   interface Props {
     onCancel: () => void;
@@ -23,29 +23,18 @@
     name: "",
     short_name: "",
     project_code: "",
-    country: "",
-    project_type: "",
-    building_code: "",
   });
   let saving = $state(false);
   let problem = $state("");
 
-  const loadingChoices = projectsApi.options();
-  const asOptions = (values: string[]) => values.map((value) => ({ value, label: value }));
-
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    if (!form.country || !form.project_type) {
-      problem = "Choose a jurisdiction and a building type.";
-      return;
-    }
     saving = true;
     problem = "";
     try {
       const project = await projectsApi.create({
         ...form,
         project_code: form.project_code.toUpperCase(),
-        building_code: form.building_code || null,
         analysis_type: "Arch",
         organization_id: authState.activeOrganizationId ?? null,
       });
@@ -74,35 +63,6 @@
       />
     </FormField>
   {/each}
-
-  {#await loadingChoices then choices}
-    <FormField label="Jurisdiction" required>
-      <Select
-        ariaLabel="Jurisdiction"
-        options={asOptions(choices.countries)}
-        bind:value={form.country}
-        onValueChange={() => (form.building_code = "")}
-      />
-    </FormField>
-    <FormField label="Building type" required>
-      <Select
-        ariaLabel="Building type"
-        options={asOptions(choices.project_types)}
-        bind:value={form.project_type}
-      />
-    </FormField>
-    <FormField label="Building code" hint="Optional">
-      <Select
-        ariaLabel="Building code"
-        options={choices.building_codes
-          .filter(({ jurisdictions = [] }) => !jurisdictions.length || jurisdictions.includes(form.country))
-          .map(({ id, name }) => ({ value: id, label: name }))}
-        bind:value={form.building_code}
-      />
-    </FormField>
-  {:catch}
-    <Alert type="error" message="The lists of jurisdictions and building types could not be loaded." />
-  {/await}
 
   <p class="text-caption text-fg-muted">Add models from the Models page after saving.</p>
 

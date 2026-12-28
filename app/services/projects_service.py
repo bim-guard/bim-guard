@@ -9,7 +9,6 @@ from pathlib import Path
 
 from app.constants import (
     ANALYSIS_TYPES,
-    BUILDING_CODES,
     normalize_analysis_type,
 )
 from app.document_upload_validation import md5_hex, safe_upload_name
@@ -24,10 +23,6 @@ from app.utils import (
 )
 
 logger = get_logger(__name__)
-
-#: Valid ``building_code`` values, derived from the catalog so the two
-#: cannot drift apart as codes are added.
-_BUILDING_CODE_IDS: frozenset[str] = frozenset(c["id"] for c in BUILDING_CODES)
 
 
 def is_enhancement_authorized(token: str = "") -> bool:
@@ -80,10 +75,6 @@ class ProjectsService:
                     "status": str,
                     "country": str,
                     "analysis_type": str,
-                    "project_type": str,
-                    "project_size_sqm": float,
-                    "buildings_count": int,
-                    "floors_count": int,
                     "ifc_file_path": str,
                     "ifc_md5_hash": str,
                     "created_at": str,
@@ -196,11 +187,6 @@ class ProjectsService:
         organization_id: int | None = None,
         country: str = "",
         analysis_type: str = "",
-        building_code: str | None = None,
-        project_type: str | None = None,
-        project_size_sqm: float | None = None,
-        buildings_count: int | None = None,
-        floors_count: int | None = None,
         project_code: str = "",
         originator: str = "",
         volume_system: str = "",
@@ -213,39 +199,10 @@ class ProjectsService:
         cde_state: str = "WIP",
         classification_standard: str | None = None,
     ):
-        """Insert a new project record into the database.
-
-        Args:
-            name: Project name. Required; a blank name is rejected.
-            short_name: Short display nickname shown in the header and
-                breadcrumbs instead of the full name. Required by the
-                ``POST /api/projects`` contract; left optional here since
-                other internal callers (tests, the legacy multipart upload
-                endpoint) do not all set one.
-            client_name: The client (appointing party) the project is
-                delivered for. Required by the ``POST /api/projects``
-                contract; optional here for the same reason as short_name.
-            description: Optional free-text description.
-            status: Workflow status.
-            ifc_file_path: Storage reference for the uploaded IFC model.
-            ifc_md5_hash: MD5 of the uploaded IFC model.
-            country: Jurisdiction governing which codes apply. Required.
-            analysis_type: One of :data:`app.constants.ANALYSIS_TYPES`. Required.
-            building_code: Building code ID from
-                :data:`app.constants.BUILDING_CODES`. Optional.
-            project_type: Building type from :data:`app.constants.PROJECT_TYPES`.
-            project_size_sqm: Gross floor area in square metres.
-            buildings_count: Number of buildings.
-            floors_count: Number of floors.
-
-        Returns:
-            The inserted project row.
+        """Store a new project and return its row.
 
         Raises:
-            ValueError: if name, country or analysis_type is missing, or if
-                analysis_type is not a recognised value. Validating here rather
-                than only in the route keeps the ``valid_analysis_type`` check
-                constraint from being the first thing to notice a bad value.
+            ValueError: if the name is blank or the analysis type is unknown.
         """
         name = name.strip()
         short_name = short_name.strip()
@@ -255,29 +212,10 @@ class ProjectsService:
         analysis_type = normalize_analysis_type(analysis_type.strip())
         if not name:
             raise ValueError("Project name is required")
-        if not country:
-            raise ValueError("Country is required")
         if analysis_type not in ANALYSIS_TYPES:
             raise ValueError(
                 f"analysis_type must be one of {ANALYSIS_TYPES!r}, got {analysis_type!r}"
             )
-        building_code = (building_code or "").strip() or None
-        if building_code is not None and building_code not in _BUILDING_CODE_IDS:
-            raise ValueError(
-                f"building_code must be one of {sorted(_BUILDING_CODE_IDS)!r}, "
-                f"got {building_code!r}"
-            )
-        if project_type is not None and str(project_type).strip():
-            pt_clean = str(project_type).strip().upper()
-            from app.constants import PROJECT_TYPES
-            type_map = {pt.upper(): pt for pt in PROJECT_TYPES}
-            if pt_clean not in type_map:
-                raise ValueError(
-                    f"project_type must be one of {PROJECT_TYPES!r}, got {project_type!r}"
-                )
-            project_type = type_map[pt_clean]
-        else:
-            project_type = None
 
         now = now_iso_utc()
         row = {
@@ -304,20 +242,8 @@ class ProjectsService:
         }
         if organization_id is not None:
             row["organization_id"] = organization_id
-        # Only send the wizard columns the caller actually filled in, so a
-        # project created through the plain API is not written a row full of
-        # NULLs for fields it never had an opinion about.
-        for column, value in (
-            ("building_code", building_code),
-            ("project_type", project_type),
-            ("project_size_sqm", project_size_sqm),
-            ("buildings_count", buildings_count),
-            ("floors_count", floors_count),
-            ("classification_standard", classification_standard),
-            ("client_name", client_name),
-        ):
-            if value is not None and value != "":
-                row[column] = value
+        optional = {"classification_standard": classification_standard, "client_name": client_name}
+        row |= {column: value for column, value in optional.items() if value}
 
         project = self._projects.insert(row)
         invalidate_cache("bimguard:projects:list")
@@ -356,7 +282,6 @@ class ProjectsService:
         revision_code: str | None = None,
         cde_state: str | None = None,
         classification_standard: str | None = None,
-        project_type: str | None = None,
     ):
         """Update editable fields for an existing project."""
         updates: dict = {
@@ -393,18 +318,6 @@ class ProjectsService:
             updates["cde_state"] = cde_state.strip() or "WIP"
         if classification_standard is not None:
             updates["classification_standard"] = classification_standard.strip() or None
-        if project_type is not None:
-            pt_clean = project_type.strip()
-            if pt_clean:
-                from app.constants import PROJECT_TYPES
-                type_map = {pt.upper(): pt for pt in PROJECT_TYPES}
-                if pt_clean.upper() not in type_map:
-                    raise ValueError(
-                        f"project_type must be one of {PROJECT_TYPES!r}, got {project_type!r}"
-                    )
-                updates["project_type"] = type_map[pt_clean.upper()]
-            else:
-                updates["project_type"] = None
         if analysis_type:
             analysis_type = normalize_analysis_type(analysis_type.strip())
             if analysis_type not in ANALYSIS_TYPES:
@@ -482,7 +395,6 @@ class ProjectsService:
         status: str | None = None,
         country: str | None = None,
         analysis_type: str | None = None,
-        project_type: str | None = None,
     ) -> list[int]:
         """Update specified fields for multiple existing projects in bulk."""
         if not project_ids:
@@ -493,15 +405,6 @@ class ProjectsService:
             updates["status"] = status.strip()
         if country is not None and country.strip():
             updates["country"] = country.strip()
-        if project_type is not None and project_type.strip():
-            pt_clean = project_type.strip().upper()
-            from app.constants import PROJECT_TYPES
-            type_map = {pt.upper(): pt for pt in PROJECT_TYPES}
-            if pt_clean not in type_map:
-                raise ValueError(
-                    f"project_type must be one of {PROJECT_TYPES!r}, got {project_type!r}"
-                )
-            updates["project_type"] = type_map[pt_clean]
         if analysis_type is not None and analysis_type.strip():
             norm_analysis = normalize_analysis_type(analysis_type.strip())
             if norm_analysis not in ANALYSIS_TYPES:

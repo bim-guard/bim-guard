@@ -13,7 +13,6 @@
     PROJECT_CODE_PATTERN,
     SHORT_NAME_MAX_LENGTH,
     SHORT_NAME_MIN_LENGTH,
-    PROJECT_TYPES,
   } from "../types";
   import type { BSDDDictionaryItem, Project } from "../types";
 
@@ -31,9 +30,7 @@
   let projectCode = $state("");
   let description = $state("");
   let status = $state("Active");
-  let country = $state("Canada");
   let analysisType = $state("Architecture");
-  let projectType = $state("RESIDENTIAL");
   let classificationStandard = $state("");
   let isSaving = $state(false);
   let errorMessage = $state("");
@@ -57,9 +54,7 @@
       projectCode = project.project_code || "";
       description = project.description || "";
       status = project.status || "Active";
-      country = project.country || "Canada";
       analysisType = project.analysis_type || "Arch";
-      projectType = project.project_type || "RESIDENTIAL";
       classificationStandard = project.classification_standard || "";
       errorMessage = "";
     }
@@ -76,9 +71,6 @@
     }
     if (!PROJECT_CODE_PATTERN.test(projectCode.trim())) {
       return "Project code may only contain letters and numbers.";
-    }
-    if (!projectType) {
-      return "Project type is required.";
     }
     return "";
   }
@@ -101,9 +93,7 @@
         project_code: projectCode.trim().toUpperCase(),
         description: description.trim(),
         status,
-        country,
         analysis_type: analysisType,
-        project_type: projectType,
         classification_standard: classificationStandard,
       });
       onProjectUpdated(updated);
@@ -201,16 +191,6 @@
  />
           </div>
 
-          <div class="space-y-1.5">
-            <label for="edit-proj-country" class="block text-xs font-semibold text-fg-secondary">
-              Jurisdiction
-            </label>
-            <Select
- bind:value={country}
- options={[{ value: "Canada", label: "Canada (NBC)" }, { value: "US", label: "United States (IBC)" }, { value: "UK", label: "United Kingdom" }, { value: "EU", label: "European Union" }]}
- ariaLabel="Jurisdiction"
- />
-          </div>
         </div>
 
         <div class="space-y-1.5">
@@ -221,17 +201,6 @@
  bind:value={analysisType}
  options={[{ value: "Arch", label: "Arch" }]}
  ariaLabel="Analysis domain"
- />
-        </div>
-
-        <div class="space-y-1.5">
-          <label for="edit-proj-type" class="block text-xs font-semibold text-fg-secondary">
-            Project Type <span class="text-rose-400">*</span>
-          </label>
-          <Select
- bind:value={projectType}
- options={PROJECT_TYPES.map((t) => ({ value: t, label: t }))}
- ariaLabel="Project type"
  />
         </div>
 

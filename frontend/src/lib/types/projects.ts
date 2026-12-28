@@ -6,24 +6,6 @@ import type {
   Timestamps,
 } from "./common";
 
-export const PROJECT_TYPES = [
-  "RESIDENTIAL",
-  "COMMERCIAL",
-  "MEDICAL",
-  "EDUCATIONAL",
-  "INDUSTRIAL",
-  "AGRICULTURAL",
-  "GOVERNMENTAL",
-  "MILITARY",
-  "PARKING",
-  "RELIGIOUS",
-  "TRANSPORT",
-  "RECREATIONAL",
-  "INFRASTRUCTURE",
-] as const;
-
-export type ProjectType = (typeof PROJECT_TYPES)[number];
-
 export interface Project extends IsoGovernanceFieldsRequired, Timestamps {
   id: number;
   name: string;
@@ -36,11 +18,6 @@ export interface Project extends IsoGovernanceFieldsRequired, Timestamps {
   status: string;
   country: string;
   analysis_type: AnalysisDomain | string;
-  building_code?: string | null;
-  project_type?: ProjectType | string | null;
-  project_size_sqm?: number | null;
-  buildings_count?: number | null;
-  floors_count?: number | null;
   ifc_file_path?: string | null;
   ifc_md5_hash?: string | null;
   project_code?: string;
@@ -160,11 +137,6 @@ export interface ProjectCreatePayload {
   description?: string;
   country?: string;
   analysis_type?: AnalysisDomain | string;
-  building_code?: string | null;
-  project_type?: string | null;
-  project_size_sqm?: number | null;
-  buildings_count?: number | null;
-  floors_count?: number | null;
   /** Required: ISO 19650 project code, 2-6 alphanumeric characters. */
   project_code: string;
   originator?: string;
@@ -179,25 +151,6 @@ export interface ProjectCreatePayload {
   classification_standard?: string | null;
 }
 
-/** One building code offered by the wizard, scoped to the jurisdictions it governs. */
-export interface BuildingCodeOption {
-  id: string;
-  name: string;
-  description?: string;
-  /** Countries the code governs; empty means it applies everywhere. */
-  jurisdictions?: string[];
-  /** Seeded ruleset executed for this code, if one is bundled. */
-  ruleset_id?: string;
-}
-
-/** Reference data the wizard renders its choices from (GET /projects/options). */
-export interface ProjectOptions {
-  countries: string[];
-  project_types: string[];
-  analysis_types: string[];
-  building_codes: BuildingCodeOption[];
-}
-
 export interface ProjectUpdatePayload extends IsoGovernanceFieldsOptional {
   name?: string;
   short_name?: string;
@@ -205,7 +158,6 @@ export interface ProjectUpdatePayload extends IsoGovernanceFieldsOptional {
   status?: string;
   country?: string;
   analysis_type?: AnalysisDomain | string;
-  project_type?: ProjectType | string | null;
   classification_standard?: string | null;
 }
 
@@ -218,7 +170,6 @@ export interface ProjectBulkUpdatePayload {
   status?: string;
   country?: string;
   analysis_type?: string;
-  project_type?: ProjectType | string | null;
 }
 
 export interface ProjectBulkActionResponse {

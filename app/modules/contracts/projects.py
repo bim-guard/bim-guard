@@ -18,40 +18,12 @@ from app.modules.contracts.base import (
     TimestampFields,
 )
 
-__all__ = ['BuildingCodeOption', 'ProjectOptionsResponse', 'ProjectCreateRequest', 'ProjectUpdateRequest', 'ProjectBulkDeleteRequest', 'ProjectBulkUpdateRequest', 'ProjectBulkActionResponse', 'ProjectResponse', 'ModelResponse', 'ModelUpdateRequest', 'ModelUploadResponse', 'ModelAttachStatusResponse', 'ModelListResponse', 'ModelLineageResponse', 'ProjectListResponse', 'IfcUploadAttachResponse', 'ModelEnhancementResponse', 'IsoNamingValidationResponse', 'UploadUrlRequest', 'UploadUrlResponse', 'ModelConfirmRequest']
+__all__ = ['ProjectCreateRequest', 'ProjectUpdateRequest', 'ProjectBulkDeleteRequest', 'ProjectBulkUpdateRequest', 'ProjectBulkActionResponse', 'ProjectResponse', 'ModelResponse', 'ModelUpdateRequest', 'ModelUploadResponse', 'ModelAttachStatusResponse', 'ModelListResponse', 'ModelLineageResponse', 'ProjectListResponse', 'IfcUploadAttachResponse', 'ModelEnhancementResponse', 'IsoNamingValidationResponse', 'UploadUrlRequest', 'UploadUrlResponse', 'ModelConfirmRequest']
 
 # ---------------------------------------------------------------------------
 # Project Contracts
 # ---------------------------------------------------------------------------
 
-
-class BuildingCodeOption(BaseModel):
-    """One building code the wizard offers under a jurisdiction."""
-
-    id: str
-    name: str
-    description: str = ""
-    jurisdictions: list[str] = Field(
-        default_factory=list,
-        description="Countries the code governs; empty means it applies everywhere",
-    )
-    ruleset_id: str = Field(
-        default="", description="Seeded ruleset executed for this code, if one is bundled"
-    )
-
-class ProjectOptionsResponse(BaseModel):
-    """Reference data the project setup wizard renders its choices from.
-
-    Served from :mod:`app.constants` so the lists live in one place rather than
-    being duplicated into the Svelte client, where they would drift.
-    """
-
-    countries: list[str]
-    project_types: list[str]
-    analysis_types: list[str]
-    # The whole catalog, not the codes for one country: the wizard re-filters it
-    # by jurisdiction as the user changes step 1, with no second round trip.
-    building_codes: list[BuildingCodeOption] = Field(default_factory=list)
 
 class ProjectCreateRequest(BaseModel):
     """Payload for creating a project.
@@ -76,26 +48,9 @@ class ProjectCreateRequest(BaseModel):
         description="Short display nickname shown in the header and breadcrumbs",
     )
     description: Optional[str] = Field(default="", description="Optional description")
-    country: str = Field(..., description="Jurisdiction governing code applicability")
+    country: str = Field(default="", description="Country label")
     analysis_type: str = Field(..., description="Analysis domain: Arch")
     organization_id: Optional[int] = Field(default=None, description="Owning organization ID")
-
-    # Wizard step 3: optional building code ID
-    building_code: Optional[str] = Field(default=None, description="Building code ID")
-
-    # Wizard step 1 building details
-    project_type: Optional[str] = Field(
-        default=None, description="Building type from PROJECT_TYPES"
-    )
-    project_size_sqm: Optional[float] = Field(
-        default=None, ge=0.0, description="Gross floor area in square metres"
-    )
-    buildings_count: Optional[int] = Field(
-        default=None, ge=0, description="Number of buildings in the project"
-    )
-    floors_count: Optional[int] = Field(
-        default=None, ge=0, description="Number of floors in the project"
-    )
 
     # ISO 19650 Container Naming & CDE Metadata
     project_code: str = Field(
@@ -140,9 +95,6 @@ class ProjectUpdateRequest(IsoGovernanceFieldsOptional):
         pattern=PROJECT_CODE_PATTERN,
     )
     classification_standard: Optional[str] = None
-    project_type: Optional[str] = Field(
-        None, description="Optional building type from PROJECT_TYPES"
-    )
 
 class ProjectBulkDeleteRequest(BaseModel):
     """Payload for deleting multiple projects in bulk."""
@@ -156,7 +108,6 @@ class ProjectBulkUpdateRequest(BaseModel):
     status: Optional[str] = Field(None, description="Optional new status (Active, Draft, Archived)")
     country: Optional[str] = Field(None, description="Optional new country/jurisdiction")
     analysis_type: Optional[str] = Field(None, description="Optional new analysis domain")
-    project_type: Optional[str] = Field(None, description="Optional new project type from PROJECT_TYPES")
 
 class ProjectBulkActionResponse(BaseModel):
     """Response returned after executing a bulk project operation."""
@@ -174,13 +125,8 @@ class ProjectResponse(IsoGovernanceFieldsRequired, TimestampFields):
     organization_id: Optional[int] = None
     description: Optional[str] = ""
     status: Optional[str] = "Draft"
-    country: Optional[str] = "US"
+    country: Optional[str] = ""
     analysis_type: Optional[str] = "Arch"
-    building_code: Optional[str] = None
-    project_type: Optional[str] = None
-    project_size_sqm: Optional[float] = None
-    buildings_count: Optional[int] = None
-    floors_count: Optional[int] = None
     ifc_file_path: Optional[str] = None
     ifc_md5_hash: Optional[str] = None
 

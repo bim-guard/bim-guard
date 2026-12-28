@@ -4,7 +4,6 @@ import type {
   ProjectBulkUpdatePayload,
   ProjectCreatePayload,
   ProjectDocumentBindingsResponse,
-  ProjectOptions,
   ProjectListResponse,
   ProjectRulesetBindingsResponse,
   ProjectUpdatePayload,
@@ -21,7 +20,6 @@ import { API_BASE, apiFetch, handleResponse } from "./client";
 
 // ── Standardized Entity Cache Stores (SOLID Architecture) ─────────────────────
 const _projectsStore = new EntityCacheStore<Project, number>((p) => p.id, 60_000, 60_000);
-const _projectOptionsStore = new SWRStore<string, ProjectOptions>(new InMemoryCache(), 300_000);
 
 export const projectsApi = {
   getCachedList(orgId?: number | null): ProjectListResponse | null {
@@ -77,22 +75,6 @@ export const projectsApi = {
     );
   },
 
-  async options(options: SWROptions = {}): Promise<ProjectOptions> {
-    return _projectOptionsStore.execute(
-      "__options__",
-      async () => {
-        const res = await apiFetch(`${API_BASE}/projects/options`);
-        return handleResponse<ProjectOptions>(res);
-      },
-      options,
-    );
-  },
-
-  /**
-   * Distinct client names already used on projects the caller can see, scoped
-   * to the active organization the same way list() is. Not cached: it is read
-   * once per wizard opening and must include a client added a moment ago.
-   */
   async create(payload: ProjectCreatePayload): Promise<Project> {
     const res = await apiFetch(`${API_BASE}/projects`, {
       method: "POST",
@@ -148,7 +130,6 @@ export const projectsApi = {
 
   invalidateCache() {
     _projectsStore.clear();
-    _projectOptionsStore.clear();
   },
 
   getIfcUrl(id: number): string {

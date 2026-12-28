@@ -91,17 +91,6 @@
       <div class="rounded-xl border border-border-default bg-surface-canvas/40 p-3">
         <span
           class="mb-1 block text-micro font-semibold uppercase tracking-wider text-fg-muted"
-          >Project Type</span
-        >
-        <div class="flex items-center gap-1.5 font-medium text-fg-secondary">
-          <Building2 class="h-3.5 w-3.5 text-fg-muted" />
-          <span>{project.project_type || "—"}</span>
-        </div>
-      </div>
-
-      <div class="rounded-xl border border-border-default bg-surface-canvas/40 p-3">
-        <span
-          class="mb-1 block text-micro font-semibold uppercase tracking-wider text-fg-muted"
           >Created At</span
         >
         <div class="flex items-center gap-1.5 text-fg-muted">

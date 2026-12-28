@@ -26,15 +26,8 @@ from app.api.dependencies import (
     get_ruleset_access_service,
 )
 from app.auth import CurrentUser, get_current_user, get_current_user_flexible
-from app.constants import (
-    ANALYSIS_TYPES,
-    BUILDING_CODES,
-    COUNTRIES,
-    PROJECT_TYPES,
-)
 from app.logging_config import get_logger
 from app.modules.contracts import (
-    BuildingCodeOption,
     IsoNamingValidationResponse,
     ModelEnhancementResponse,
     ModelLineageResponse,
@@ -45,7 +38,6 @@ from app.modules.contracts import (
     ProjectDocumentBindingsResponse,
     ProjectDocumentBindingsUpdateRequest,
     ProjectListResponse,
-    ProjectOptionsResponse,
     ProjectResponse,
     ProjectRulesetBindingsResponse,
     ProjectRulesetBindingsUpdateRequest,
@@ -301,26 +293,6 @@ def list_projects(
     return ProjectListResponse(total=len(projects), projects=projects)
 
 
-@router.get(
-    "/options",
-    response_model=ProjectOptionsResponse,
-    summary="Reference data for the project setup wizard",
-)
-def get_project_options(response: Response) -> ProjectOptionsResponse:
-    """Return the choice lists the wizard renders.
-
-    Declared above ``/{project_id}`` on purpose: FastAPI matches routes in
-    declaration order, and the other way round this path would be tried as a
-    project id and rejected as a 422.
-    """
-    response.headers["Cache-Control"] = "private, max-age=300, stale-while-revalidate=600"
-    return ProjectOptionsResponse(
-        countries=COUNTRIES,
-        project_types=PROJECT_TYPES,
-        analysis_types=ANALYSIS_TYPES,
-        building_codes=[BuildingCodeOption(**code) for code in BUILDING_CODES],
-    )
-
 
 @router.post(
     "/bulk-delete",
@@ -370,7 +342,6 @@ def bulk_update_projects(
             status=payload.status,
             country=payload.country,
             analysis_type=payload.analysis_type,
-            project_type=payload.project_type,
         )
         return ProjectBulkActionResponse(success_count=len(updated_ids), affected_ids=updated_ids)
     except ValueError as exc:
@@ -466,11 +437,6 @@ def create_project(
             status="Active",
             country=payload.country,
             analysis_type=payload.analysis_type,
-            building_code=payload.building_code,
-            project_type=payload.project_type,
-            project_size_sqm=payload.project_size_sqm,
-            buildings_count=payload.buildings_count,
-            floors_count=payload.floors_count,
             project_code=payload.project_code or "",
             originator=originator,
             volume_system=payload.volume_system or "",
@@ -528,7 +494,6 @@ def update_project(
             status=status_val,
             country=country,
             analysis_type=analysis_type,
-            project_type=payload.project_type,
             project_code=payload.project_code,
             originator=payload.originator,
             volume_system=payload.volume_system,
