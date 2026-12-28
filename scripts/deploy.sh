@@ -54,6 +54,19 @@ git archive "$SHA" | tar -x -C "$RELEASE"
 ln -sf "$CONFIG_DIR/.env" "$RELEASE/.env"
 ln -sf "$CONFIG_DIR/docker/supabase/.env" "$RELEASE/docker/supabase/.env"
 
+# The website's login key is built into it, so a wrong one breaks sign-in and
+# uploads while the server still reports that it is healthy.
+say "Checking the website's login key"
+compose config --format json | python3 -c '
+import json, sys, urllib.request
+args = json.load(sys.stdin)["services"]["bim-guard"]["build"]["args"]
+request = urllib.request.Request(args["VITE_SUPABASE_URL"] + "/auth/v1/settings", headers={"apikey": args["VITE_SUPABASE_ANON_KEY"], "User-Agent": "bim-guard-deploy"})
+try:
+    urllib.request.urlopen(request, timeout=20)
+except OSError as error:
+    sys.exit(f"The login service refused VITE_SUPABASE_ANON_KEY ({error}). Fix it in .env.")
+'
+
 say "Building $BIM_GUARD_IMAGE"
 compose build bim-guard
 # Load the whole app and worker before the live site is touched. This catches a
