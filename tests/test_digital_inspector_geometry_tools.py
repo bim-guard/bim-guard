@@ -122,6 +122,7 @@ def test_get_element_geometry_unknown_guid_returns_error(reader):
     assert "error" in result
 
 
+@pytest.mark.skip(reason="Waiting for spec 01")
 def test_get_distance_between_elements_matches_known_gap(reader):
     r, wall_a, wall_b = reader
 

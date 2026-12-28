@@ -23,7 +23,6 @@ from fastapi import (
     status,
 )
 from fastapi.responses import FileResponse
-from starlette.concurrency import run_in_threadpool
 
 from app.api.dependencies import (
     get_github_repo_service,
@@ -31,6 +30,7 @@ from app.api.dependencies import (
     get_models_service,
 )
 from app.api.projects import get_authorized_project, get_authorized_project_flexible
+from app.errors import FeatureNotAvailable
 from app.logging_config import get_logger
 from app.modules.contracts import (
     AttachRepoModelsRequest,
@@ -47,7 +47,6 @@ from app.modules.contracts import (
 from app.services import model_attach_tracker
 from app.services.github_repo_service import GitHubRepoService
 from app.services.ifc_pipeline_service import IFCPipelineService
-from app.services.iso_validator import ISO19650ValidationError, validate_and_parse_filename
 from app.services.models_service import ModelsService
 
 logger = get_logger(__name__)
@@ -114,56 +113,6 @@ def _roles_for(roles: list[str], count: int, primary_index: int) -> list[str]:
         ModelsService.PRIMARY_ROLE if index == primary_index else DEFAULT_MODEL_ROLE
         for index in range(count)
     ]
-
-
-def _iso_fields_for(
-    name: str,
-    *,
-    expected_project_code: str,
-    allow_project_code_mismatch: bool,
-) -> tuple[dict[str, str], str | None]:
-    """Read ISO 19650 container-naming fields from a filename, without requiring them.
-
-    The parsed fields are stored as metadata only -- nothing selects an
-    engine, discipline or analysis path from them -- so a filename that does
-    not follow the 7-field convention is attached with a warning rather than
-    rejected, and its fields are left to default from the owning project.
-
-    The one field that is checked is the project code: a filename that parses
-    cleanly and names a different project is most likely being uploaded to
-    the wrong one, and the upload UI does not surface warnings, so that case
-    is still refused unless the caller explicitly opts in.
-
-    Returns:
-        ``(fields, warning)`` -- ``fields`` is empty when the name did not
-        parse; ``warning`` is ``None`` when there is nothing to report.
-
-    Raises:
-        HTTPException: 422 when a cleanly parsed project code does not match
-            the project's and ``allow_project_code_mismatch`` is not set.
-    """
-    separator = "_" if name.count("_") >= 6 and name.count("-") < 6 else "-"
-    try:
-        fields = validate_and_parse_filename(name, separator=separator)
-    except ISO19650ValidationError as exc:
-        return {}, f"{name} does not follow ISO 19650 container naming ({exc}); attached without naming metadata."
-
-    parsed_code = fields["project_code"]
-    if expected_project_code and parsed_code.casefold() != expected_project_code.strip().casefold():
-        mismatch = (
-            f"{name} names project code '{parsed_code}', but this project's code is "
-            f"'{expected_project_code}'."
-        )
-        if not allow_project_code_mismatch:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=(
-                    f"{mismatch} It may belong to a different project; nothing was uploaded. "
-                    "Rename the file, or resend with allow_project_code_mismatch=true to attach it anyway."
-                ),
-            )
-        return fields, f"{mismatch} Attached anyway, as requested."
-    return fields, None
 
 
 def _not_found(project_id: int, model_id: int) -> HTTPException:
@@ -238,42 +187,8 @@ async def upload_models(
     files: Annotated[list[UploadFile], File(description="IFC models to attach")],
     primary_index: Annotated[int, Form()] = 0,
     roles: Annotated[list[str], Form()] = [],
-    allow_project_code_mismatch: Annotated[bool, Form()] = False,
 ) -> ModelUploadResponse:
-    """Validate the upload, then store and attach every model in the background.
-
-    The model at ``primary_index`` becomes the project's primary: the one an
-    analysis run analyses, and the one ``projects.ifc_file_path`` keeps
-    pointing at so every reader that predates ``project_ifc_files`` still
-    resolves a model. The rest are attached alongside it for readers that
-    want the whole building rather than one discipline of it.
-
-    Everything that can be checked from the request alone (file extensions,
-    ``primary_index``, ``roles``, the ISO 19650 project code) still happens
-    here and still fails the request synchronously. A filename that does not
-    follow ISO 19650 container naming is not a failure: the model attaches
-    and the response carries a warning (see :func:`_iso_fields_for`). The slow part -- an IFC preflight
-    parse plus a network upload to Supabase Storage, per file -- runs after
-    the response, because doing it inline routinely exceeded the Cloudflare
-    Tunnel's ~100s idle timeout (HTTP 524) for large or multi-file attaches,
-    even though the origin kept working and finished anyway. Poll
-    ``GET /projects/{id}/models/attach-status`` for completion.
-
-    Args:
-        project_id: Project to attach the models to.
-        files: The uploads. Every one must be an ``.ifc``.
-        primary_index: Index into ``files`` of the primary model.
-        roles: Optional discipline per file, parallel to ``files``.
-        allow_project_code_mismatch: Attach a file whose ISO 19650 name
-            carries another project's code instead of refusing it.
-
-    Raises:
-        HTTPException: 404 if the project does not exist; 400 if the uploads are
-            not all IFC models, if ``primary_index`` is out of range, or if
-            ``roles`` is given with a different length than ``files``; 422 if a
-            filename parses as ISO 19650 but names a different project code
-            and ``allow_project_code_mismatch`` is not set.
-    """
+    """Store and attach every model in the background. Uploads are refused until spec 10."""
     names = _validated_ifc_names(files)
     if not 0 <= primary_index < len(names):
         raise HTTPException(
@@ -285,20 +200,7 @@ async def upload_models(
         )
     file_roles = _roles_for(roles, len(names), primary_index)
 
-    expected_project_code = str(project.get("project_code") or "")
-
-    parsed_files = []
-    warnings: list[str] = []
-    for name in names:
-        parsed, warning = _iso_fields_for(
-            name,
-            expected_project_code=expected_project_code,
-            allow_project_code_mismatch=allow_project_code_mismatch,
-        )
-        parsed_files.append(parsed)
-        if warning:
-            warnings.append(warning)
-            logger.warning("Model naming warning project_id=%d: %s", project_id, warning)
+    parsed_files: list[dict] = [{} for _ in names]
 
     # Bytes must be read from the request while it's still open; storing them
     # is the slow part deferred below.
@@ -317,9 +219,7 @@ async def upload_models(
         ifc_pipeline_service=ifc_pipeline_service,
     )
 
-    return ModelUploadResponse(
-        success=True, files=[], primary_id=None, processing=True, warnings=warnings
-    )
+    return ModelUploadResponse(success=True, files=[], processing=True)
 
 
 def _attach_files_in_background(
@@ -408,27 +308,7 @@ def get_model_upload_url(
     This avoids routing 50MB binaries through the FastAPI gateway. The client
     PUTs the file to this URL, then calls `/confirm` to finalize the attachment.
     """
-    if not payload.file_name.lower().endswith((".ifc", ".ifczip", ".zip")):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"{payload.file_name} is not an .ifc model.",
-        )
-        
-    from app.services.object_storage import ObjectStorage
-    storage = ObjectStorage()
-    
-    try:
-        res = storage.create_presigned_upload_url(payload.file_name, "ifc")
-        return UploadUrlResponse(
-            signed_url=res["signed_url"],
-            storage_reference=res["storage_reference"],
-            token=res["token"]
-        )
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Failed to generate upload URL: {exc}"
-        )
+    raise FeatureNotAvailable("Model upload", spec="10")
 
 
 @router.post(
@@ -450,18 +330,6 @@ def confirm_model_upload(
     Unlike the old `/models` multipart endpoint, this receives no bytes.
     The client already uploaded the file to Supabase using the URL from `/upload-url`.
     """
-    expected_project_code = str(project.get("project_code") or "")
-
-    parsed, warning = _iso_fields_for(
-        payload.file_name,
-        expected_project_code=expected_project_code,
-        allow_project_code_mismatch=payload.allow_project_code_mismatch,
-    )
-    warnings = [warning] if warning else []
-    
-    if warning:
-        logger.warning("Model naming warning project_id=%d: %s", project_id, warning)
-
     # Note: We must fetch the object from storage or trust the client. 
     # To keep it completely in the background like the multipart upload:
     model_attach_tracker.start(project_id, total=1)
@@ -473,16 +341,14 @@ def confirm_model_upload(
         project_id=project_id,
         name=payload.file_name,
         storage_reference=payload.storage_reference,
-        parsed=parsed,
+        parsed={},
         role=payload.role or DEFAULT_MODEL_ROLE,
         is_primary=payload.is_primary,
         service=service,
         ifc_pipeline_service=ifc_pipeline_service,
     )
 
-    return ModelUploadResponse(
-        success=True, files=[], primary_id=None, processing=True, warnings=warnings
-    )
+    return ModelUploadResponse(success=True, files=[], processing=True)
 
 
 def _attach_pre_uploaded_file_in_background(
@@ -722,23 +588,7 @@ async def replace_model(
             size limit, or is otherwise invalid; 404 if the project does not
             exist or holds no such model.
     """
-    from app.modules.pipeline_io.file_upload import _validate
-
-    [name] = _validated_ifc_names([file])
-    content = await file.read()
-
-    # Validation scans the whole file, and replace_model uploads it and parses
-    # the IFC summary: all blocking, so keep them off the event loop.
-    rejection = await run_in_threadpool(_validate, name, content, kind="ifc")
-    if rejection:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=rejection)
-
-    row = await run_in_threadpool(
-        service.replace_model, project_id, model_id, content=content, file_name=name
-    )
-    if row is None:
-        raise _not_found(project_id, model_id)
-    return ModelResponse(**{"project_id": project_id, **row})
+    raise FeatureNotAvailable("Model replacement", spec="10")
 
 
 @router.post(
@@ -757,32 +607,7 @@ def replace_model_confirm(
     
     Like the old `/replace` endpoint, but without routing the file through FastAPI.
     """
-    from app.services.object_storage import ObjectStorage
-    
-    # Ensure it exists
-    storage = ObjectStorage()
-    local_path = storage.materialize_local_path(payload.storage_reference)
-    if not local_path or not local_path.exists():
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, 
-            detail=f"Uploaded file not found at {payload.storage_reference}"
-        )
-
-    # Validate it on disk
-    from app.modules.pipeline_io.file_upload import _validate_file
-    rejection = _validate_file(payload.file_name, local_path, kind="ifc")
-    if rejection:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=rejection)
-
-    row = service.replace_model_from_storage(
-        project_id, 
-        model_id, 
-        storage_reference=payload.storage_reference, 
-        file_name=payload.file_name
-    )
-    if row is None:
-        raise _not_found(project_id, model_id)
-    return ModelResponse(**{"project_id": project_id, **row})
+    raise FeatureNotAvailable("Model replacement", spec="10")
 
 
 @router.delete(

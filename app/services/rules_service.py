@@ -658,20 +658,6 @@ class RuleService:
             )
         return int(category_id)
 
-    def patch_rule_columns(self, rule_id: int, columns: dict[str, Any]) -> None:
-        """Overwrite the given columns of one rule and leave every other column as stored.
-
-        :meth:`update_rule` rebuilds the whole editable row from its form
-        defaults, so a caller changing one field resets others it never meant
-        to touch (offsets, ``needs_review``). A seed correction needs to change
-        a description or a bound and nothing else. Values are written as given:
-        JSON-encoded columns such as ``value_min`` must arrive already encoded.
-        """
-        if not columns:
-            return
-        self._rules.update(updates={**columns, "updated_at": now_iso_utc()}, pk_values=rule_id)
-        invalidate_cache("bimguard:rules")
-
     @staticmethod
     def _parse_numeric(value):
         """Convert a form string value to float, or None if blank/invalid."""
@@ -692,86 +678,6 @@ class RuleService:
         self._rules.delete(rule_id)
         self._drop_folder_if_orphan(old_ruleset_id)
         invalidate_cache("bimguard:rules")
-
-    def set_rule_parameter(self, rule_id: int, key: str, value) -> None:
-        """Merge one key into a rule's `parameters` JSON blob.
-
-        Used for small per-rule interpretation settings (e.g. egress_direction)
-        that don't warrant a dedicated column/migration — `parameters` already
-        exists as a free-form JSON bag for exactly this kind of engine data.
-        Leaves every other field untouched.
-        """
-        rule = self.get_rule(rule_id)
-        if rule is None:
-            return
-        try:
-            params = json.loads(rule.get("parameters") or "{}")
-            if not isinstance(params, dict):
-                params = {}
-        except json.JSONDecodeError:
-            params = {}
-        params[key] = value
-        self._rules.update(
-            updates={"parameters": json.dumps(params), "updated_at": now_iso_utc()},
-            pk_values=rule_id,
-        )
-        invalidate_cache("bimguard:rules")
-
-    def remove_rule_parameter(self, rule_id: int, key: str) -> None:
-        """Drop one key from a rule's `parameters` JSON blob.
-
-        The inverse of `set_rule_parameter`, so a patch that stamped its own
-        provenance into `parameters` can take it back out again and leave the
-        row exactly as it found it. A key that is not there is not an error.
-        """
-        rule = self.get_rule(rule_id)
-        if rule is None:
-            return
-        try:
-            params = json.loads(rule.get("parameters") or "{}")
-            if not isinstance(params, dict):
-                params = {}
-        except json.JSONDecodeError:
-            params = {}
-        if key not in params:
-            return
-        params.pop(key)
-        self._rules.update(
-            updates={"parameters": json.dumps(params), "updated_at": now_iso_utc()},
-            pk_values=rule_id,
-        )
-        invalidate_cache("bimguard:rules")
-
-    def set_rule_scope(
-        self,
-        rule_id: int,
-        applies_when: dict,
-        target_ifc_class: str | None = None,
-        description: str | None = None,
-    ) -> bool:
-        """Rewrite a rule's `applies_when` predicate, optionally with its target.
-
-        `update_rule` has no `applies_when` parameter and `bulk_update_rules`
-        whitelists a handful of classification columns, so narrowing a rule's
-        scope -- pointing NZS-4219-5.13 at IfcPipeSegment and banding it by
-        nominal bore, say -- had no writer of its own. This is that writer, in
-        the same shape as `set_rule_parameter` above: the named fields are
-        replaced, everything else is left untouched. Returns False when the
-        rule does not exist.
-        """
-        if self.get_rule(rule_id) is None:
-            return False
-        updates: dict[str, Any] = {
-            "applies_when": json.dumps(applies_when or {}),
-            "updated_at": now_iso_utc(),
-        }
-        if target_ifc_class is not None:
-            updates["target_ifc_class"] = target_ifc_class.strip()
-        if description is not None:
-            updates["description"] = description.strip()
-        self._rules.update(updates=updates, pk_values=rule_id)
-        invalidate_cache("bimguard:rules")
-        return True
 
     # ── Classification queries ────────────────────────────────────────────────
 
@@ -799,63 +705,12 @@ class RuleService:
             return []
         return list(self._rules.rows_where("ruleset_id = ?", [normalized]))
 
-    def references_for_ruleset(self, ruleset_id: str) -> set[str]:
-        """Return the references currently stored for a ruleset, read uncached.
-
-        WHY THIS DOES NOT CALL list_by_ruleset
-
-            :meth:`list_by_ruleset` is wrapped in a 24-hour TTL cache that is
-            per process and invalidated only by writes made through this
-            process. Rows written by anyone else -- another uvicorn worker
-            (``run_production_server`` runs several, and every worker runs the
-            startup seeder), another instance, a migration, the SQL editor --
-            do not invalidate it, so a caller that asks "does this row already
-            exist?" through the cache can be told "no" for up to a day after it
-            started existing.
-
-            That is what the ruleset seeder asks, and answering it from a
-            cached snapshot is how a second copy of every seeded rule row
-            reached the table on 2026-09-06, after the
-            existence guard was in place and after migration
-            ``20260903100400_dedupe_seeded_rules`` had removed the earlier
-            duplicates (audit F1). An idempotency check has to read the table.
-
-        Args:
-            ruleset_id: The ruleset to read, whitespace-normalized.
-
-        Returns:
-            The stripped, non-empty ``reference`` values stored for it.
-        """
-        return {
-            str(row.get("reference") or "").strip()
-            for row in self.rows_for_ruleset(ruleset_id)
-            if str(row.get("reference") or "").strip()
-        }
-
     def rows_for_ruleset(self, ruleset_id: str) -> list[dict]:
-        """Return a ruleset's rows read straight from the table, uncached.
-
-        The read behind :meth:`references_for_ruleset`, for callers that need
-        more of the row than its reference. Same reason for bypassing
-        :meth:`list_by_ruleset`: an idempotency check has to see writes this
-        process did not make.
-        """
+        """Return a ruleset's rows from the database, never from the cache."""
         normalized = self.normalize_ruleset_id(ruleset_id)
         if not normalized:
             return []
         return list(self._rules.rows_where("ruleset_id = ?", [normalized]))
-
-    def all_references(self) -> set[str]:
-        """Return every reference in the rules table, read uncached.
-
-        The table-wide counterpart of :meth:`references_for_ruleset`, for the
-        seeders whose rows span more than one ruleset.
-        """
-        return {
-            str(row.get("reference") or "").strip()
-            for row in self._rules.rows
-            if str(row.get("reference") or "").strip()
-        }
 
     @cache_db_query(key_prefix="bimguard:rules:folders")
     def delete_rules(self, rule_ids: list[int]) -> int:

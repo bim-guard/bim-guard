@@ -340,27 +340,17 @@ class SupabaseTableAdapter(DatabaseAdapter):
         else:
             _USE_MEMORY_FALLBACK_TABLES.discard(self._table_name)
 
-    def _degrade_to_memory(self, operation: str, exc: Exception) -> None:
-        """Switch this table to the in-process memory copy, and say so.
-
-        The switch is module-level and nothing clears it, so from here until the
-        process exits every read of the table returns the memory rows (usually
-        none) and every write lands only in this process. It used to happen
-        silently; a run scored from a table in this state could not be told
-        apart from one scored from the database. Logged once per table, on the
-        transition, because the condition is permanent rather than per call.
-        """
-        if not self._use_memory_fallback:
-            logger.warning(
-                "Table degraded to in-process memory table=%s operation=%s "
-                "error_code=%s error=%s; results from this table are no longer "
-                "authoritative for the rest of this process",
-                self._table_name,
-                operation,
-                getattr(exc, "code", None),
-                exc,
-            )
+    def _degrade_to_memory(self, action: str, error: Exception) -> None:
+        """Use this process's own copy of the table from now on, and log that once."""
+        if self._use_memory_fallback:
+            return
         self._use_memory_fallback = True
+        logger.warning(
+            "%s failed on %s (%s). Using memory only; its data is no longer reliable.",
+            action,
+            self._table_name,
+            error,
+        )
 
     @property
     def columns_dict(self) -> dict[str, Any]:

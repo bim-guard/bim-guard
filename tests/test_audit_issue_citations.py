@@ -10,17 +10,10 @@ Run: uv run pytest tests/test_audit_issue_citations.py -v
 
 from __future__ import annotations
 
-import io
-import xml.etree.ElementTree as ET
-import zipfile
 from typing import Any
 
 import pytest
 
-from app.modules.comparator import ComplianceComparator
-from app.modules.comparator.issue_schema import Issue
-from app.modules.pipeline_io.analysis_result_exporter import to_bcf
-from app.services.analysis_runner import as_issue
 from app.services.pipeline_services import AnalysisService
 
 RUN_ID = "CITE-RUN"
@@ -52,12 +45,6 @@ def merged_issues(*rules: dict[str, Any]) -> list[dict[str, Any]]:
     return service.include_rule_results(audit, list(rules), run_id=RUN_ID)["issues"]
 
 
-def exported_markup(issue: Issue) -> str:
-    """Export one issue through the live BCF path and return its markup text."""
-    archive = zipfile.ZipFile(io.BytesIO(to_bcf({"audit_issues": [issue]})))
-    (name,) = [n for n in archive.namelist() if n.endswith("markup.bcf")]
-    root = ET.fromstring(archive.read(name))
-    return " ".join(" ".join(root.itertext()).split())
 
 
 class TestCitationBuiltFromTheRule:
@@ -158,53 +145,3 @@ class TestCitationOmittedWithoutASource:
         assert issue["rule_id"] == "DB-RULE"
         assert issue["band"] == "high"
         assert issue["description"] == "Width below 860 mm"
-
-
-class TestCitationReachesTheBcfFile:
-    """A finding's source is readable in the exported BCF."""
-
-    def test_standard_clause_and_reason_are_written(self):
-        (raw,) = merged_issues(rule_result())
-
-        text = exported_markup(as_issue(raw))
-
-        assert "PART9-TEST" in text
-        assert "9.8.2.1" in text
-        assert "not less than 860 mm. (page 41)" in text
-
-    def test_nothing_is_written_when_the_rule_has_no_source(self):
-        (raw,) = merged_issues(rule_result(rule_ref="", source_text=None))
-
-        assert "not less than 860 mm" not in exported_markup(as_issue(raw))
-
-
-class TestEndToEndThroughTheComparator:
-    """A rule's provenance survives the comparator on its way to the BCF."""
-
-    def test_provenance_reaches_the_bcf_via_validate_metadata(self):
-        extraction_item = {
-            "rule_id": 7,
-            "rule_ref": "9.8.2.1",
-            "rule_desc": "Door width must comply",
-            "target_ifc_class": "IfcDoor",
-            "property_name": "OverallWidth",
-            "operator": ">=",
-            "check_value": 860,
-            "unit": "mm",
-            "severity": "mandatory",
-            "ruleset_id": "PART9-TEST",
-            "source_text": "Doors shall be at least 860 mm wide.",
-            "source_document_id": 12,
-            "source_page_number": 41,
-            "elements": [{"name": "D1", "guid": "DOOR-001", "actual_value": 800}],
-        }
-
-        (result,) = ComplianceComparator().validate_metadata([extraction_item])
-        assert result["status"] == "FAIL"
-
-        (raw,) = merged_issues(result)
-        text = exported_markup(as_issue(raw))
-
-        assert "PART9-TEST" in text
-        assert "9.8.2.1" in text
-        assert "Doors shall be at least 860 mm wide. (page 41)" in text

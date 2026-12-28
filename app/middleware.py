@@ -15,6 +15,7 @@ from httpx import TransportError
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 
+from app.errors import FeatureNotAvailable
 from app.logging_config import TRACE, get_logger, reset_request_id, set_request_id
 from app.seo_routing import x_robots_for_api
 
@@ -178,8 +179,15 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     return JSONResponse(status_code=500, content={"detail": "Internal server error."})
 
 
+async def feature_not_available_handler(
+    request: Request, exc: FeatureNotAvailable
+) -> JSONResponse:
+    return JSONResponse(status_code=501, content={"detail": str(exc)})
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """Register consistent JSON exception handlers on the FastAPI application."""
     app.add_exception_handler(TransportError, supabase_transport_error_handler)
     app.add_exception_handler(RequestValidationError, request_validation_error_handler)
+    app.add_exception_handler(FeatureNotAvailable, feature_not_available_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

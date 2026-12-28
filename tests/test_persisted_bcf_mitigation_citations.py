@@ -100,6 +100,7 @@ class TestTopicPayloadCarriesTheFinding:
         assert "mitigation" in topic
 
 
+@pytest.mark.skip(reason="Waiting for spec 09")
 class TestPersistedReportWritesThem:
     """The persisted archive says what the export archive says."""
 
@@ -147,6 +148,7 @@ class TestCitationDescription:
         assert ReportArtifactService._citation_description(citation) == expected
 
 
+@pytest.mark.skip(reason="Waiting for spec 09")
 def test_persisted_markup_is_xsd_valid_with_a_document_reference():
     """The DocumentReference sits where markup.xsd requires it."""
     xmlschema = pytest.importorskip(

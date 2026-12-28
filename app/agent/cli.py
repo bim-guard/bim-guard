@@ -174,18 +174,18 @@ def run_pipeline_cli(ifc_file: str | None = None) -> None:
     """Execute the full IFC parsing and rule-checking pipeline strictly via services without UI."""
     from pathlib import Path
 
-    from app.services.ifc_pipeline_service import IFCPipelineService
+    from bimguard_core.ifc_reader.ifc_parser import extract_ifc_summary_metadata
+
     from app.services.pipeline_services import PipelineOrchestratorService
-    from app.services.pipeline_tracker import get_event_history
+    from app.services.sse_bus import get_event_history
 
     print(f"\n{BOLD}BIM Guard CLI Pipeline Execution{RESET}")
     print(f"{DIM}Running framework-agnostic backend services...{RESET}\n")
 
     if ifc_file and Path(ifc_file).exists():
         print(f"Parsing IFC file: {CYAN}{ifc_file}{RESET}")
-        content = Path(ifc_file).read_bytes()
-        parsed = IFCPipelineService.parse_ifc(content)
-        print(f"Elements parsed: {GREEN}{len(parsed.get('elements', []))}{RESET}")
+        summary = extract_ifc_summary_metadata(ifc_file)
+        print(f"Building elements: {GREEN}{summary.element_count}{RESET}")
     else:
         print("Executing pipeline orchestrator workflow...")
         result = PipelineOrchestratorService.orchestrate_workflow()

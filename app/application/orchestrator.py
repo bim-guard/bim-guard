@@ -147,15 +147,18 @@ class BIMGuard_App:
 
         documents = self._load_documents(documents_svc, doc_ids, log_progress)
 
-        ifc = self._extract_ifc(
-            models_svc,
-            project_id,
-            selected_theme,
-            include_openings=include_openings,
-            include_spaces=include_spaces,
-            include_type_definitions=include_type_definitions,
-            log_progress=log_progress,
-        )
+        try:
+            ifc = self._extract_ifc(
+                models_svc,
+                project_id,
+                selected_theme,
+                include_openings=include_openings,
+                include_spaces=include_spaces,
+                include_type_definitions=include_type_definitions,
+                log_progress=log_progress,
+            )
+        except ValueError as exc:
+            return {"error": str(exc)}
 
         theme_result = self._run_theme_compliance(
             selected_theme, ifc["elements"], ifc["ifc_path"], project_id, log_progress
@@ -210,10 +213,7 @@ class BIMGuard_App:
             except Exception as graph_verdict_exc:
                 logger.debug("Failed saving compliance decision graph for project %d: %s", project_id, graph_verdict_exc)
 
-        if selected_theme == "MEP":
-            ifc_element_count = len(ifc["elements"])
-        else:
-            ifc_element_count = int(ifc["ifc_totals"].get("adjusted_products", 0))
+        ifc_element_count = int(ifc["ifc_totals"].get("adjusted_products", 0))
 
         log_progress(
             100,
@@ -546,7 +546,7 @@ class BIMGuard_App:
         if not m2_reader or not getattr(m2_reader, "ifc_file", None):
             return None, [], None
 
-        from app.services.pipeline_tracker import GRAPH_ENGINE, Stage, tracking
+        from app.services.pipeline_tracker import GRAPH_ENGINE, tracking
         from app.services.pipeline_tracker import complete as track_complete
         from app.services.pipeline_tracker import emit as track_emit
         from app.services.pipeline_tracker import fail as track_fail
@@ -564,7 +564,7 @@ class BIMGuard_App:
                 from app.modules.comparator.issue_adapter import lift_engine_result
                 from app.modules.comparator.issue_schema import to_dict as issue_to_dict
 
-                track_emit(GRAPH_ENGINE, Stage.IFC_PARSING)
+                track_emit(GRAPH_ENGINE, "reading the model")
                 graph = build_ifc_graph(m2_reader.ifc_file)
                 summary = build_ifc_graph_summary(graph)
 
@@ -591,7 +591,7 @@ class BIMGuard_App:
                         )
 
                 orphans = find_orphan_elements(graph)
-                track_emit(GRAPH_ENGINE, Stage.ENGINE_EXECUTION, records=len(orphans))
+                track_emit(GRAPH_ENGINE, "checking connections", records=len(orphans))
 
                 engine = GraphTopologyEngine()
                 issues = []

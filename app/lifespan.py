@@ -96,6 +96,3 @@ async def lifespan(app: FastAPI):
     _apply_persisted_log_level()
     _schedule_seed_library_once_per_host()
     yield
-    from app.services.compute_pool import shutdown_compute_pool
-
-    shutdown_compute_pool()

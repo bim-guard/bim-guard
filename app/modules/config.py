@@ -45,28 +45,11 @@ DEFAULT_LLM_MODEL = os.environ.get(
     "BIM_GUARD_LLM_MODEL", "openrouter/openai/gpt-5.6-luna-pro"
 )
 
-# Temperature by use case
-# 0.1 = deterministic (compliance, rule validation, structured output)
-# 0.3 = balanced (free-text summarisation, pattern matching)
-#
-# Note: every LLM call in the pipeline today parses its reply with json.loads
-# against a fixed schema, so all of them use COMPLIANCE_TEMPERATURE — the
-# "structured output" arm of the rule above wins over the "extraction" arm.
-# Reproducibility matters here: the same source document must yield the same
-# rule set across runs for the output to be auditable.
-# RULE_EXTRACTION_TEMPERATURE is reserved for future prose-generating calls.
+#: Low, so the same document gives the same rules each time.
+COMPLIANCE_TEMPERATURE = 0.1
 COMPLIANCE_TEMPERATURE = 0.1  # For compliance validation, BCF decisions
 RULE_EXTRACTION_TEMPERATURE = 0.3  # Reserved: non-JSON, free-text generation
 
-# Max tokens by context
-MAX_TOKENS_RULE_EXTRACTION = 2000  # Rule definitions are concise
-MAX_TOKENS_DOCUMENT_PARSING = 4000  # Documents can be larger
-MAX_TOKENS_COMPLIANCE = 1000  # Compliance output is structured
-
-# Retry configuration
-RETRY_MAX_ATTEMPTS = 3
-RETRY_INITIAL_DELAY_SECONDS = 1.0
-RETRY_BACKOFF_MULTIPLIER = 2.0  # Exponential backoff: 1s, 2s, 4s
 
 # ── Document parsing (Docling) ─────────────────────────────────────────────
 # Docling is the only document-text extraction engine. There is no

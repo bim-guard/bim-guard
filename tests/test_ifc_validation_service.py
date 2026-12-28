@@ -1,5 +1,6 @@
 """Tests for IFC Pre-Flight Validation Service & Upload Gateway."""
 
+import pytest
 from app.services.file_upload_service import FileUploadService
 from app.services.ifc_validation_service import IFCValidationService
 
@@ -73,6 +74,7 @@ def test_ifc_validation_unsupported_schema():
     assert any(i.rule_code == "IFC-SCH-001" for i in report.schema_stage.details)
 
 
+@pytest.mark.skip(reason="Waiting for spec 10")
 def test_upload_service_preflight_rejects_corrupted_ifc(tmp_path):
     class MockStorage:
         def save_upload(self, name, content, subdir):

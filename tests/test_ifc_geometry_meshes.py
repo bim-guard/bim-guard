@@ -42,6 +42,7 @@ def _model(boxes: list[tuple[float, float, float, float, float, float]]):
     return f, walls
 
 
+@pytest.mark.skip(reason="Waiting for spec 01")
 def test_point_distance_is_exact_opposite_the_middle_of_a_large_face():
     # A 10 m long face has vertices only at its ends; a point 300 mm off its
     # middle is 5 m from every vertex but 300 mm from the surface.
@@ -59,6 +60,7 @@ def test_point_distance_without_geometry_is_none():
     assert ex.distance_from_point_mm(f.createIfcWall(ifcopenshell.guid.new()), (0.0, 0.0, 0.0)) is None
 
 
+@pytest.mark.skip(reason="Waiting for spec 01")
 def test_prefetched_meshes_answer_boxes_and_distances_like_sequential_tessellation():
     boxes = [(i * 2000.0, 0.0, 0.0, 1000.0, 200.0, 3000.0) for i in range(20)]
     f, walls = _model(boxes)

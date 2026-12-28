@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import threading
 
-from app.services.pipeline_tracker import EventBroadcaster, PipelineEvent
+from app.services.sse_bus import EventBroadcaster, PipelineEvent
 
 
 def test_broadcast_from_a_worker_thread_wakes_the_subscriber():

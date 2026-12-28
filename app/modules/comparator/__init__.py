@@ -44,95 +44,8 @@ def _is_not_defined(value) -> bool:
     """Whether ``value`` is the IFC NOTDEFINED placeholder (any case)."""
     return isinstance(value, str) and value.strip().upper() == _NOT_DEFINED
 
-# ── Scope and waiver predicates ───────────────────────────────────────────────
-# A rule may carry `applies_when` (narrowing which elements it governs) and
-# `exceptions` (conditions that waive a failure). Both are dicts of predicate
-# key -> expected value, evaluated per element against the element record
-# Module 2 built.
-#
-# Every predicate resolves to one of three outcomes, and the third is the
-# reason this is not a plain boolean: a predicate whose data Module 2 does not
-# supply is UNDETERMINED, not False. The two gates then fail in opposite
-# directions, both toward reporting rather than silence:
-#
-#   scope  — UNDETERMINED keeps the element IN scope, so an unevaluable
-#            narrowing can never silently suppress a check.
-#   waiver — UNDETERMINED does NOT waive, so an unevaluable exemption can
-#            never silently suppress a finding.
-#
-# Anything undetermined is counted and surfaced on the result rather than
-# discarded, so a ruleset that depends on data the extractor cannot yet
-# provide is visible instead of quietly inert.
-MATCH = "MATCH"
-NO_MATCH = "NO_MATCH"
-UNDETERMINED = "UNDETERMINED"
-
-#: Predicate key -> IFC property whose per-element value Module 2 resolves into
-#: `scope_values`. Keys carry their unit so a rule reads as the standard writes
-#: it; the value is compared in that unit.
-_SCOPE_NUMERIC_PROPERTIES = {
-    "nominal_diameter_mm": "NominalDiameter",
-    "nominal_diameter_below_mm": "NominalDiameter",
-}
-
-#: Numeric predicate suffixes that state a bare ceiling rather than a band,
-#: mapped to whether the limit itself satisfies the predicate.
-#:
-#: "_below_" is exclusive and "_within_" inclusive because that is how the
-#: standards word them: "rods shorter than 150 mm" excludes 150, "couplings
-#: within 300 mm" includes 300. The difference decides borderline elements, so
-#: it is encoded rather than rounded away.
-_SCOPE_CEILING_SUFFIXES = {
-    "_below_mm": False,
-    "_below_kg": False,
-    "_within_mm": True,
-}
-
-#: Predicate keys matched against a list-valued field of the element record.
-#: Matching is case-insensitive and accepts a substring, so "gypsum" matches a material named "5/8in Type X Gypsum Board".
-_SCOPE_LIST_FIELDS = {
-    "element_type_any_of": "element_type",
-    "storey_any_of": "storey",
-    "space_any_of": "space",
-    "material_any_of": "materials",
-}
-
-#: Predicate keys matched against a tri-state boolean field of the element
-#: record. None means the model did not say, which is UNDETERMINED -- never
-#: False, because that would let an inverted predicate waive silently.
-_SCOPE_BOOL_FIELDS = {
-    # True when at least one of the supports found is a hanger. None -- and so
-    # UNDETERMINED -- when no supports were found at all, since an exporter
-    # that writes no relationships looks exactly like a genuinely unsupported
-    # run.
-    "is_suspended": "is_suspended",
-}
-
-#: Predicate keys that scope a rule by the ROOMS an element connects to
-#: (``ROOM_SCOPE_KEYS``: room_type_any_of / _all_of / _none_of, room_name_any_of).
-#: They read ``connected_room_types`` / ``connected_rooms`` off the element
-#: record, which Module 2 fills from the element's space boundaries. Unlike the
-#: list fields above they need a three-way answer per room, because a room that
-#: exists but could not be typed says nothing either way -- see
-#: ``ComplianceComparator._room_predicate``.
-_SCOPE_ROOM_KEYS = ROOM_SCOPE_KEYS
-
-#: Predicate keys that are structurally meaningful but carry no per-element
-#: test: the extraction already guarantees them, so they are satisfied by
-#: construction rather than evaluated.
-_SCOPE_TRIVIAL_KEYS = {"target_ifc_class"}
-
-#: Predicate keys that annotate the rule rather than test the element -- prose
-#: recording how a measurement is defined, not a condition to evaluate. They
-#: are neutral: they neither narrow scope nor grant a waiver, and reporting
-#: them as "unsupported by the extractor" would be misleading, since they were
-#: never a predicate to support.
-_SCOPE_ANNOTATION_KEYS = {"measured_from", "note", "notes", "source", "citation"}
-
-#: Operators marking a rule as a waiver definition rather than a requirement.
-#: Mirrors ``ifc_reader._WAIVER_ONLY_OPERATORS``; Module 2 skips
-#: extracting them, this side skips evaluating whatever still arrives.
-_WAIVER_ONLY_OPERATORS = {"exempt", "exemption", "waiver"}
+#: Answers to "is this element connected to the rooms a rule names?"
+MATCH, NO_MATCH, UNDETERMINED = "MATCH", "NO_MATCH", "UNDETERMINED"
 
 
 class ComplianceComparator:
@@ -145,14 +58,6 @@ class ComplianceComparator:
         Main entry point. Takes IFCReader.extract_for_compliance() output
         and returns one compliance record per rule.
 
-        Waiver definitions are dropped rather than evaluated. A rule whose
-        operator marks it a waiver states the condition under which some other
-        rule is excused; standing alone it asserts nothing about the model, so
-        there is no verdict to return and any status it were given would be
-        read as one. Module 2 already declines to extract them, so this is the
-        second of two gates -- it catches extraction produced elsewhere, such
-        as a fixture or a cached run predating the skip.
-
         Args:
             extraction_results: list[dict] from Module 2
 
@@ -161,8 +66,6 @@ class ComplianceComparator:
         """
         results = []
         for item in extraction_results:
-            if self._is_waiver_only(item.get("operator")):
-                continue
             result = self._evaluate_rule(item)
             # Notes about the rule's own scope (e.g. a room it names that the
             # model does not have). Set here so every path -- including a rule
@@ -170,11 +73,6 @@ class ComplianceComparator:
             result["scope_warnings"] = list(item.get("scope_warnings") or [])
             results.append(result)
         return results
-
-    @staticmethod
-    def _is_waiver_only(operator) -> bool:
-        """Return True when a rule defines a waiver, not a requirement."""
-        return str(operator or "").strip().lower() in _WAIVER_ONLY_OPERATORS
 
     def check_naming_conventions(self, elements: list, patterns: list[str]) -> list[dict]:
         """Check element names against regex naming patterns."""
@@ -211,7 +109,6 @@ class ComplianceComparator:
         fail_count: int,
         missing_count: int,
         pass_count: int,
-        waived_count: int,
         not_applicable_count: int,
     ) -> str:
         if fail_count > 0:
@@ -222,8 +119,6 @@ class ComplianceComparator:
             return "PARTIAL"
         if pass_count > 0:
             return "PASS"
-        if waived_count > 0:
-            return "WAIVED"
         if not_applicable_count > 0:
             return "NOT_APPLICABLE"
         return "PASS"
@@ -241,42 +136,41 @@ class ComplianceComparator:
         compare_property: str,
         property_name: str,
         rule_names_not_defined: bool,
-        exceptions: list[dict],
-    ) -> tuple[str, Any, str, dict | None, list[str]]:
-        """Evaluate a single in-scope element, returning (status, actual, reason, waiver, notes)."""
+    ) -> tuple[str, Any, str]:
+        """Evaluate a single in-scope element, returning (status, actual, reason)."""
         actual = el.get("actual_value")
 
         if _is_not_defined(actual) and not rule_names_not_defined:
-            return "MISSING", actual, "value is NOTDEFINED in the model", None, []
+            return "MISSING", actual, "value is NOTDEFINED in the model"
 
         if operator in ("exists", "not_exists"):
             present = actual is not None
             wanted = operator == "exists"
             if present == wanted:
-                return "PASS", actual, "", None, []
+                return "PASS", actual, ""
             reason = (
                 (el.get("missing_reason") or "property missing")
                 if wanted
                 else "property should not exist"
             )
-            return "FAIL", actual, reason, None, []
+            return "FAIL", actual, reason
 
         if operator == "field_consistency":
             compare_val = el.get("resolved_compare_value")
             derived = self._apply_name_pattern(actual, name_pattern) if actual is not None else None
             if derived is None or compare_val is None:
                 which = property_name if derived is None else compare_property
-                return "MISSING", actual, f"{which} not found", None, []
+                return "MISSING", actual, f"{which} not found"
             ok = str(derived).strip().casefold() == str(compare_val).strip().casefold()
             reason = (
                 ""
                 if ok
                 else f'{property_name}="{derived}" does not match {compare_property}="{compare_val}"'
             )
-            return ("PASS" if ok else "FAIL"), actual, reason, None, []
+            return ("PASS" if ok else "FAIL"), actual, reason
 
         if actual is None:
-            return "MISSING", actual, el.get("missing_reason") or "property not found", None, []
+            return "MISSING", actual, el.get("missing_reason") or "property not found"
 
         el_val_min = el.get("resolved_value_min")
         el_val_min = el_val_min if el_val_min is not None else val_min
@@ -285,21 +179,8 @@ class ComplianceComparator:
 
         passed, reason = self._compare(operator, actual, check_val, el_val_min, el_val_max, unit)
         if passed:
-            return "PASS", actual, "", None, []
-
-        waiver, notes = self._waiver_for(exceptions, el)
-        if waiver is not None:
-            ref = waiver.get("reference") or "exemption"
-            label = waiver.get("label") or ref
-            waiver_record = {
-                "element_name": el.get("name"),
-                "guid": el.get("guid"),
-                "exemption_ref": ref,
-                "exemption_label": label,
-                "waived_reason": reason,
-            }
-            return "WAIVED", actual, f"{reason} — waived by {ref} ({label})", waiver_record, notes
-        return "FAIL", actual, reason, None, notes
+            return "PASS", actual, ""
+        return "FAIL", actual, reason
 
     def _evaluate_rule(self, item: dict) -> dict:
         operator = item.get("operator", "")
@@ -316,12 +197,10 @@ class ComplianceComparator:
             return self._result(item, "NO_ELEMENTS", 0, 0, 0, 0, [], [], [])
 
         scope = item.get("applies_when") or {}
-        exceptions = item.get("exceptions") or []
 
-        not_applicable_count = waived_count = 0
+        not_applicable_count = 0
         pass_count = fail_count = missing_count = 0
         undetermined_notes: list[str] = []
-        waivers: list[dict] = []
         failures: list[dict] = []
         missing_elements: list[dict] = []
         all_elements: list[dict] = []
@@ -335,18 +214,16 @@ class ComplianceComparator:
             actual = el.get("actual_value")
             scope_notes: list[str] = []
             if scope:
-                outcome, details = self._evaluate_predicate(scope, el)
-                if outcome == NO_MATCH:
+                in_scope, scope_notes = self._in_room_scope(scope, el)
+                if not in_scope:
                     not_applicable_count += 1
                     all_elements.append(
-                        self._entry(el, actual, "NOT_APPLICABLE", "outside rule scope", scope_notes)
+                        self._entry(el, actual, "NOT_APPLICABLE", "outside rule scope", [])
                     )
                     continue
-                if outcome == UNDETERMINED:
-                    undetermined_notes.extend(details)
-                    scope_notes = list(details)
+                undetermined_notes += scope_notes
 
-            outcome_tag, actual, reason, waiver_record, notes = self._evaluate_element(
+            outcome_tag, actual, reason = self._evaluate_element(
                 el,
                 operator=operator,
                 check_val=check_val,
@@ -357,19 +234,13 @@ class ComplianceComparator:
                 compare_property=compare_property,
                 property_name=property_name,
                 rule_names_not_defined=rule_names_not_defined,
-                exceptions=exceptions,
             )
-            undetermined_notes.extend(notes)
 
             if outcome_tag == "MISSING":
                 missing_count += 1
                 missing_elements.append(self._missing_record(el))
             elif outcome_tag == "PASS":
                 pass_count += 1
-            elif outcome_tag == "WAIVED":
-                waived_count += 1
-                if waiver_record is not None:
-                    waivers.append(waiver_record)
             else:
                 fail_count += 1
                 failures.append(self._failure(el, actual, reason, scope_notes))
@@ -377,7 +248,7 @@ class ComplianceComparator:
             all_elements.append(self._entry(el, actual, outcome_tag, reason, scope_notes))
 
         status = self._rollup_rule_status(
-            fail_count, missing_count, pass_count, waived_count, not_applicable_count
+            fail_count, missing_count, pass_count, not_applicable_count
         )
         result = self._result(
             item,
@@ -391,101 +262,27 @@ class ComplianceComparator:
             all_elements,
         )
         result["not_applicable_count"] = not_applicable_count
-        result["waived_count"] = waived_count
-        result["waivers"] = waivers
         result["undetermined_predicates"] = sorted(set(undetermined_notes))
         return result
 
-    # ── Scope / waiver predicate evaluation ───────────────────────────────────
+    # ── Room scope ────────────────────────────────────────────────────────────
 
-    @staticmethod
-    def _predicate_key(key: str, expected, el: dict) -> tuple[str, str]:
-        """Evaluate one predicate key against one element.
+    def _in_room_scope(self, scope: dict, el: dict) -> tuple[bool, list[str]]:
+        """Whether a rule covers this element, with a note for anything undecided.
 
-        Returns (outcome, detail) where outcome is MATCH, NO_MATCH or
-        UNDETERMINED and detail names the reason when it is not a clean match.
+        Placeholder: only room conditions are supported. See specs 02 and 04.
         """
-        if key in _SCOPE_TRIVIAL_KEYS or key in _SCOPE_ANNOTATION_KEYS:
-            return MATCH, ""
-
-        if key in _SCOPE_BOOL_FIELDS:
-            actual = el.get(_SCOPE_BOOL_FIELDS[key])
-            if actual is None:
-                return UNDETERMINED, f"{key} not resolved on element"
-            return (MATCH if bool(actual) == bool(expected) else NO_MATCH), ""
-
-        scope_values = el.get("scope_values") or {}
-
-        if key in _SCOPE_NUMERIC_PROPERTIES:
-            prop = _SCOPE_NUMERIC_PROPERTIES[key]
-            raw = scope_values.get(prop)
-            if raw is None:
-                return UNDETERMINED, f"{prop} not resolved on element"
-            try:
-                value = float(raw)
-            except (TypeError, ValueError):
-                return UNDETERMINED, f"{prop}={raw!r} is not numeric"
-
-            # A bare numeric ceiling -- "_below_" exclusive, "_within_"
-            # inclusive -- rather than a min/max band.
-            for suffix, inclusive in _SCOPE_CEILING_SUFFIXES.items():
-                if not key.endswith(suffix):
-                    continue
-                try:
-                    limit = float(expected)
-                except (TypeError, ValueError):
-                    return UNDETERMINED, f"{key} bound {expected!r} is not numeric"
-                within = value <= limit if inclusive else value < limit
-                return (MATCH if within else NO_MATCH), ""
-
-            # A bare number is a single nominated size -- "NB50", "DN65" --
-            # rather than a band. Standards tabulate rules that way (NZS 4219
-            # Table 6a is per nominal bore), so the scalar form is read as the
-            # degenerate band {min: v, max: v}.
-            #
-            # That is an EXACT match on a float, and deliberately so: widening
-            # it by some tolerance would silently pull neighbouring sizes into
-            # a rule written for one. The cost is that a model authoring the
-            # true outside diameter (50.8 for NB50) will not match a rule
-            # written against the nominal designation (50.0); such a rule
-            # states NO_MATCH, not a wrong verdict, and the mismatch belongs in
-            # rule review rather than in a fudge factor here.
-            if isinstance(expected, (int, float)) and not isinstance(expected, bool):
-                expected = {"min": expected, "max": expected}
-            elif not isinstance(expected, dict):
-                return UNDETERMINED, f"{key} expects a number or a min/max object"
-            low = expected.get("min")
-            high = expected.get("max")
-            try:
-                if low is not None and value < float(low):
-                    return NO_MATCH, ""
-                if high is not None and value > float(high):
-                    return NO_MATCH, ""
-            except (TypeError, ValueError):
-                return UNDETERMINED, f"{key} bounds are not numeric"
-            return MATCH, ""
-
-        if key in _SCOPE_LIST_FIELDS:
-            field = _SCOPE_LIST_FIELDS[key]
-            actual = el.get(field)
-            if actual is None:
-                return UNDETERMINED, f"{field} not resolved on element"
-            haystack = actual if isinstance(actual, list) else [actual]
-            wanted = expected if isinstance(expected, list) else [expected]
-            wanted_cf = {str(w).strip().casefold() for w in wanted}
-            for candidate in haystack:
-                text = str(candidate).strip().casefold()
-                if text in wanted_cf or any(w in text for w in wanted_cf):
-                    return MATCH, ""
-            return NO_MATCH, ""
-
-        if key in _SCOPE_ROOM_KEYS:
-            return ComplianceComparator._room_predicate(key, expected, el)
-
-        # An unrecognised key is data the extractor does not supply -- a
-        # relational predicate such as the host element's material or the
-        # proximity of a flexible coupling. Undetermined, never assumed.
-        return UNDETERMINED, f"predicate {key!r} is not supported by the extractor"
+        notes = []
+        for key, wanted in scope.items():
+            if key not in ROOM_SCOPE_KEYS:
+                notes.append(f"Scope condition {key!r} is not supported yet.")
+                continue
+            answer, note = self._room_predicate(key, wanted, el)
+            if answer == NO_MATCH:
+                return False, []
+            if answer == UNDETERMINED:
+                notes.append(note)
+        return True, notes
 
     @staticmethod
     def _room_predicate(key: str, expected, el: dict) -> tuple[str, str]:
@@ -556,70 +353,6 @@ class ComplianceComparator:
         if known & vocabulary or custom_hits:
             return NO_MATCH, ""
         return (UNDETERMINED, untyped) if could_hide else (MATCH, "")
-
-    @classmethod
-    def _evaluate_predicate(cls, predicate: dict, el: dict) -> tuple[str, list[str]]:
-        """Evaluate a whole predicate dict (AND across its keys) for one element.
-
-        NO_MATCH on any key settles the predicate immediately. Otherwise an
-        undetermined key leaves the whole predicate undetermined, because a
-        condition that cannot be tested cannot be asserted.
-        """
-        if not predicate:
-            return MATCH, []
-        undetermined: list[str] = []
-        for key, expected in predicate.items():
-            outcome, detail = cls._predicate_key(key, expected, el)
-            if outcome == NO_MATCH:
-                return NO_MATCH, []
-            if outcome == UNDETERMINED:
-                undetermined.append(detail)
-        if undetermined:
-            return UNDETERMINED, undetermined
-        return MATCH, []
-
-    @staticmethod
-    def _testable_keys(predicate: dict) -> set:
-        """Return the predicate keys that actually test the element.
-
-        Annotation and trivially-true keys are excluded: both always match, so
-        a predicate consisting only of them asserts nothing.
-        """
-        return set(predicate or {}) - _SCOPE_ANNOTATION_KEYS - _SCOPE_TRIVIAL_KEYS
-
-    @classmethod
-    def _waiver_for(cls, exceptions: list[dict], el: dict) -> tuple[dict | None, list[str]]:
-        """Return the first exception waiving this element, plus undetermined notes.
-
-        Exceptions arrive already resolved by Module 2 from the references on
-        the rule, each carrying its own predicate.
-        """
-        notes: list[str] = []
-        for exception in exceptions or []:
-            ref = exception.get("reference") or "exception"
-            predicate = exception.get("predicate") or {}
-            # An empty predicate is the asymmetry between the two gates. For
-            # scope, "no condition" means the rule governs everything; for a
-            # waiver it would mean "waives everything", which is how an
-            # exemption reference that resolved to nothing would silently
-            # erase real findings. An exemption must state a condition to
-            # suppress anything.
-            #
-            # "Empty" means empty of anything TESTABLE, not merely of keys. An
-            # annotation ("measured_from: each face...") and a key the
-            # extraction already guarantees ("target_ifc_class") both evaluate
-            # to MATCH for every element by design, so a predicate made only
-            # of them would waive the entire model while looking like a
-            # considered condition.
-            if not cls._testable_keys(predicate):
-                notes.append(f"{ref}: no testable predicate, cannot waive")
-                continue
-            outcome, details = cls._evaluate_predicate(predicate, el)
-            if outcome == MATCH:
-                return exception, notes
-            if outcome == UNDETERMINED:
-                notes.extend(f"{ref}: {d}" for d in details)
-        return None, notes
 
     @staticmethod
     def _apply_name_pattern(value, pattern: str):

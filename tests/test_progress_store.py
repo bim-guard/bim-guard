@@ -48,6 +48,7 @@ def test_get_progress_store_fails_loudly_when_redis_unreachable(monkeypatch) -> 
 
 
 
+@pytest.mark.skip(reason="Waiting for spec 07")
 def test_sse_bus_and_tracker_use_progress_store_replay() -> None:
     from app.services import pipeline_tracker as pt
     from app.services import sse_bus

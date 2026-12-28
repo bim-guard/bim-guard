@@ -10,7 +10,7 @@ project row itself; this service owns everything about ``project_ifc_files``.
 from __future__ import annotations
 
 import hashlib
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Protocol
 
 from bimguard_core.ifc_reader.ifc_parser import IfcModelSummary, extract_ifc_summary_metadata
@@ -22,6 +22,12 @@ from app.services.persistence import PersistenceService
 from app.utils import cache_db_query, invalidate_cache, now_iso_utc
 
 logger = get_logger(__name__)
+
+_TEXT_COLUMNS = "file_path file_name role uploaded_at project_code originator volume_system level "
+_TEXT_COLUMNS += "type number suitability_code revision_code cde_state cde_approved_by cde_approved_at"
+_MODEL_COLUMNS = {"id": int, "project_id": int, "is_primary": bool} | dict.fromkeys(
+    _TEXT_COLUMNS.split(), str
+)
 
 
 class ProjectMirror(Protocol):
@@ -57,32 +63,8 @@ class ModelsService:
         self._storage = storage if storage is not None else ObjectStorage()
         self._lineage = lineage if lineage is not None else SupabaseModelLineageRepository()
         self._project_mirror = project_mirror
-        self._ifc_files = (
-            ifc_files_repo
-            if ifc_files_repo is not None
-            else PersistenceService.get_table(
-                "project_ifc_files",
-                {
-                    "id": int,
-                    "project_id": int,
-                    "file_path": str,
-                    "file_name": str,
-                    "is_primary": bool,
-                    "role": str,
-                    "uploaded_at": str,
-                    "project_code": str,
-                    "originator": str,
-                    "volume_system": str,
-                    "level": str,
-                    "type": str,
-                    "number": str,
-                    "suitability_code": str,
-                    "revision_code": str,
-                    "cde_state": str,
-                    "cde_approved_by": str,
-                    "cde_approved_at": str,
-                },
-            )
+        self._ifc_files = ifc_files_repo or PersistenceService.get_table(
+            "project_ifc_files", _MODEL_COLUMNS
         )
 
     def bind_project_mirror(self, project_mirror: ProjectMirror) -> None:
@@ -105,78 +87,35 @@ class ModelsService:
             self._project_mirror.attach_ifc(project_id, storage_ref)
 
     def _read_rows(self, project_id: int) -> list[dict]:
-        """Return raw ``project_ifc_files`` rows, or [] if the table is absent.
-
-        The migration that creates the table is applied out of band, so between
-        a deploy and that migration the table legitimately does not exist yet.
-        Reading it must degrade to "this project has no attached files" rather
-        than take down every caller, which is why the failure is swallowed here
-        and nowhere else.
-        """
-        try:
-            return list(self._ifc_files.rows_where("project_id = ?", [project_id]))
-        except Exception as exc:  # noqa: BLE001 - missing table is not a caller's problem
-            logger.debug(
-                "project_ifc_files unavailable project_id=%d error=%s", project_id, exc
-            )
-            return []
+        return self._ifc_files.rows_where("project_id = ?", [project_id])
 
     @cache_db_query(key_prefix="bimguard:models:list")
     def list_models(self, project_id: int) -> list[dict]:
-        """Return every IFC model attached to a project, primary first.
-
-        The primary model sorts first and the rest follow by insertion order, so
-        a caller that wants "the model" can take the head of the list and one
-        that wants "all the models" can iterate.
-
-        On a database where the ``project_ifc_files`` migration has not run, or
-        for a project created before it did, the project's own
-        ``ifc_file_path`` is reported as a single primary entry. Callers
-        therefore see one shape whichever side of the migration they are on.
-        """
-        rows = self._read_rows(project_id)
-        if not rows:
-            legacy = self._legacy_row(project_id)
-            return [legacy] if legacy else []
-
-        rows.sort(key=lambda row: (not row.get("is_primary"), row.get("id") or 0))
-        logger.debug("Loaded IFC files project_id=%d count=%d", project_id, len(rows))
-        return rows
+        """Return a project's models with the primary one first, then oldest first."""
+        by_age = sorted(self._read_rows(project_id), key=lambda model: model.get("id") or 0)
+        ordered = sorted(by_age, key=lambda model: not model.get("is_primary"))
+        if ordered:
+            return ordered
+        legacy = self._legacy_row(project_id)
+        return [legacy] if legacy else []
 
     def get_primary(self, project_id: int) -> dict | None:
-        """Return the model an analysis run starts from, or None.
-
-        The unique partial index on ``(project_id) WHERE is_primary`` means at
-        most one row can claim it. A project whose rows somehow all say
-        otherwise still resolves to its first file rather than to nothing: a
-        project that owns models has a model to analyse.
-        """
-        files = self.list_models(project_id)
-        if not files:
-            return None
-        for row in files:
-            if row.get("is_primary"):
-                return row
-        return files[0]
+        """Return the model that analyses use."""
+        return next(iter(self.list_models(project_id)), None)
 
     def _legacy_row(self, project_id: int) -> dict | None:
-        """Present ``projects.ifc_file_path`` in ``project_ifc_files`` shape.
-
-        Returned rows carry no ``id``: they are a view of the projects row, not
-        a record in the child table, and nothing should try to update them by
-        primary key.
-        """
-        project = self._get_project(project_id)
-        path = (project or {}).get("ifc_file_path") or ""
-        if not path:
+        """Describe a model stored only on the project itself, as older projects do."""
+        project = self._get_project(project_id) or {}
+        stored_at = project.get("ifc_file_path")
+        if not stored_at:
             return None
         return {
             "project_id": project_id,
-            "file_path": path,
-            "file_name": Path(path.replace("\\", "/")).name,
+            "file_path": stored_at,
+            "file_name": PureWindowsPath(stored_at).name,
             "is_primary": True,
-            "role": "primary",
-            "uploaded_at": (project or {}).get("created_at") or "",
+            "role": self.PRIMARY_ROLE,
+            "uploaded_at": project.get("created_at", ""),
         }
 
     def _invalidate(self, project_id: int) -> None:

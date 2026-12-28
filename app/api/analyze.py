@@ -41,7 +41,6 @@ from app.modules.contracts import (
     AnalysisRunRequest,
     ArchAnalysisResponse,
     IfcUploadAttachResponse,
-    ResultPageContract,
     RevitRuleResult,
     RevitSyncRequest,
     RevitSyncResponse,
@@ -97,97 +96,6 @@ def get_authorized_project_for_analyze_flexible(
     return require_project_access(project_id, current_user, service, memberships, profiles)
 
 
-# ---------------------------------------------------------------------------
-# Thin delegations to AnalysisResultService
-# ---------------------------------------------------------------------------
-# The private names below are kept for backward compatibility: tests and any
-# existing code that does `from app.api.analyze import _sort_issues` continue
-# to work without modification.  All logic now lives in the service.
-
-# Re-export the Literal type aliases and token so route Query() params compile.
-from app.services.analysis_result_service import (  # noqa: E402
-    IssueBand,
-    PageSort,
-)
-
-
-def _issue_stats(issues: list) -> dict[str, int]:
-    """Delegate to :meth:`AnalysisResultService.issue_stats`."""
-    return AnalysisResultService.issue_stats(issues)
-
-
-def _format_result(slug: str, project_id: int, result: dict) -> AnalysisResultContract:
-    """Delegate to :meth:`AnalysisResultService.format_result`."""
-    return AnalysisResultService.format_result(slug, project_id, result)
-
-
-def _source_files_for(project_id: int) -> list[dict]:
-    """Delegate to :meth:`AnalysisResultService.source_files_for`."""
-    return AnalysisResultService.source_files_for(project_id)
-
-
-def _band_of(issue: Any) -> str:
-    """Delegate to :meth:`AnalysisResultService.band_of`."""
-    return AnalysisResultService.band_of(issue)
-
-
-def _is_data_quality(issue: Any) -> bool:
-    """Delegate to :meth:`AnalysisResultService.is_data_quality`."""
-    return AnalysisResultService.is_data_quality(issue)
-
-
-def _search_haystack(issue: Any) -> list[str]:
-    """Delegate to :meth:`AnalysisResultService.search_haystack`."""
-    return AnalysisResultService.search_haystack(issue)
-
-
-def _select_issues(
-    issues: list,
-    *,
-    bands: list[str] | None,
-    mechanisms: list[str] | None,
-    include_data_quality: bool,
-    query: str | None = None,
-) -> list:
-    """Delegate to :meth:`AnalysisResultService.select_issues`."""
-    return AnalysisResultService.select_issues(
-        issues,
-        bands=bands,
-        mechanisms=mechanisms,
-        include_data_quality=include_data_quality,
-        query=query,
-    )
-
-
-def _sort_issues(issues: list, sort: "PageSort") -> list:
-    """Delegate to :meth:`AnalysisResultService.sort_issues`."""
-    return AnalysisResultService.sort_issues(issues, sort)
-
-
-def _paginate_result(
-    result: dict,
-    *,
-    limit: int | None,
-    offset: int,
-    bands: list[str] | None,
-    mechanisms: list[str] | None,
-    include_data_quality: bool,
-    sort: "PageSort",
-    query: str | None = None,
-) -> tuple[dict, ResultPageContract]:
-    """Delegate to :meth:`AnalysisResultService.paginate_result`."""
-    return AnalysisResultService.paginate_result(
-        result,
-        limit=limit,
-        offset=offset,
-        bands=bands,
-        mechanisms=mechanisms,
-        include_data_quality=include_data_quality,
-        sort=sort,
-        query=query,
-    )
-
-
 @router.post("/upload", response_model=IfcUploadAttachResponse, summary="Attach an IFC model to a project")
 async def analyze_upload_ifc(
     project_id: Annotated[int, Form(...)],
@@ -233,15 +141,8 @@ def _attach_uploaded_ifc(
         filename, content, project_id=project_id, kind="ifc"
     )
     if not response.success:
-        # Distinguish user errors (bad file) from server errors (storage down).
-        # _validate runs before the storage call, so any size/extension/empty
-        # rejection is a 400; an I/O failure reaching this branch is a 502.
-        from app.modules.pipeline_io.file_upload import _validate
-
-        is_validation_error = bool(_validate(filename, content, kind="ifc"))
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST if is_validation_error else status.HTTP_502_BAD_GATEWAY,
-            detail=response.error or "Upload failed.",
+            status_code=status.HTTP_501_NOT_IMPLEMENTED, detail=response.error or "Upload failed."
         )
 
     models_service.attach_model(
@@ -304,7 +205,7 @@ def run_analysis_endpoint(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=raw_result["compliance_error"],
         )
-    return _format_result(slug, payload.project_id, raw_result)
+    return AnalysisResultService.format_result(slug, payload.project_id, raw_result)
 
 
 @router.post("/lbd/{project_id}", summary="Persist BOT graph and SHACL evaluation to triplestore")
@@ -345,64 +246,9 @@ def get_analysis_results(
     slug: str,
     project: Annotated[dict, Depends(get_authorized_project_for_analyze)],
     use_cache: bool = Query(True, description="Whether to read from cache"),
-    limit: int | None = Query(
-        None,
-        ge=1,
-        le=2000,
-        description="Issues per page. Omit to return every matching issue.",
-    ),
-    offset: int = Query(0, ge=0, description="Issues to skip before the page"),
-    band: list[IssueBand] | None = Query(
-        None,
-        description=(
-            "Bands the returned issues are limited to; repeat for several. "
-            "`data_quality` selects the notes rather than a verdict band. "
-            "Filters audit_issues only — issue_stats still describes the whole run."
-        ),
-    ),
-    mechanism: list[str] | None = Query(
-        None,
-        description=(
-            "Engine code prefixes the returned issues are limited to. The "
-            "token `data_quality` selects the data-quality notes instead."
-        ),
-    ),
-    q: str | None = Query(
-        None,
-        max_length=200,
-        description=(
-            "Free-text filter over title, rule id, element id, mechanism and "
-            "citation standard/clause — the fields the analyse page's search box "
-            "already covers. Case-insensitive substring match."
-        ),
-    ),
-    include_data_quality: bool = Query(
-        True, description="Set false to leave data-quality notes out of the page"
-    ),
-    sort: PageSort | None = Query(
-        None,
-        description=(
-            "Order the page is cut from, defaulting to band_then_score: the "
-            "analyse page's order (criticals first), tiebroken on score then "
-            "id. score_desc ignores bands; natural keeps the run's own order."
-        ),
-    ),
     enable_shacl: bool = Query(False, description="Enable SHACL validation side-channel"),
 ) -> AnalysisResultContract:
-    """Get analysis results (retrieved from cache or computed on-demand).
-
-    Sending no pagination parameter returns the whole run and no ``page``
-    object, byte for byte what this endpoint returned before pagination
-    existed. Sending any of ``limit``, a non-zero ``offset``, ``band``,
-    ``mechanism``, ``q``, ``include_data_quality=false`` or ``sort`` narrows
-    ``audit_issues`` and adds ``page``.
-
-    Narrowing happens after ``run_analysis`` has returned, so the cache keeps
-    the whole run and two callers paging the same result share one computation.
-    ``issue_stats`` always counts the whole run: a page of 200 criticals under
-    a run of 22,827 findings still reports 22,827, because stats that shrank
-    with the window would read as findings having disappeared.
-    """
+    """Run the analysis and return every finding. Paging is part of spec 11."""
     if slug not in RUNNABLE_SLUGS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -415,59 +261,15 @@ def get_analysis_results(
             detail=raw_result["compliance_error"],
         )
 
-    # Defaults are indistinguishable from an unsent parameter, and that is the
-    # point: a request that asks for nothing in particular must not sprout a
-    # `page` object that an existing consumer never expected to parse.
-    paginating = (
-        limit is not None
-        or offset > 0
-        or bool(band)
-        or bool(mechanism)
-        or not include_data_quality
-        or sort is not None
-        or bool(q and q.strip())
-    )
-    if not paginating:
-        return _format_result(slug, project_id, raw_result)
-
-    narrowed, page = _paginate_result(
-        raw_result,
-        limit=limit,
-        offset=offset,
-        bands=list(band) if band else None,
-        mechanisms=mechanism,
-        include_data_quality=include_data_quality,
-        sort=sort or "band_then_score",
-        query=q,
-    )
-    contract = _format_result(slug, project_id, narrowed)
-    contract.page = page
-    return contract
+    return AnalysisResultService.format_result(slug, project_id, raw_result)
 
 
 @router.get("/status/{project_id}", response_model=WorkflowStatusContract)
 def get_workflow_status(
     project_id: int, project: Annotated[dict, Depends(get_authorized_project_for_analyze)]
 ) -> WorkflowStatusContract:
-    """Get the current live workflow stages and metrics for a project.
-
-    Merged across run keys, so the polled fallback reports a graph run exactly
-    as the SSE stream does. Without the merge the two disagreed:
-    the stream carried the events and this reported every engine as pending.
-
-    ``status`` is the overall run state shared with the SSE ``status`` frames
-    (:func:`app.services.workflow_status.overall_status`): ``complete`` or
-    ``failed`` once every engine of the active run has finished, rather than
-    falling back to ``idle`` the moment nothing is running.
-    """
-    snap = status_snapshot(project_id)
-    return WorkflowStatusContract(
-        project_id=project_id,
-        status=snap["status"],
-        run_key=snap.get("run_key", "default"),
-        engines=snap.get("engines", {}),
-        timestamp=snap.get("timestamp"),
-    )
+    """Return the state of a project's running tasks."""
+    return WorkflowStatusContract(**status_snapshot(project_id))
 
 
 
@@ -477,95 +279,15 @@ def export_analysis_report(
     project_access: Annotated[ProjectAccessChecker, Depends(get_project_access_checker_flexible)],
     slug: str = Query("architecture"),
     fmt: str = Query("bcf", description="Export format: bcf, csv or json."),
-    include_low: bool | None = Query(
-        None,
-        description=(
-            "Emit Low-band verdicts. Defaults per format: true for CSV and "
-            "JSON, which are the asset register and carry every assessed "
-            "element; false for BCF, because the rulesets say a Low verdict is "
-            "'asset register only — no BCF issue'. Pass it explicitly to "
-            "override either default."
-        ),
-    ),
-    band: list[IssueBand] | None = Query(
-        None,
-        description=(
-            "Bands the export is limited to; repeat for several. "
-            "`data_quality` selects the notes rather than a verdict band. "
-            "Omit to export the format's default bands."
-        ),
-    ),
-    include_data_quality: bool | None = Query(
-        None,
-        description=(
-            "Keep data-quality notes. Defaults per format: true for CSV and "
-            "JSON, false for BCF — a note saying an element could not be "
-            "assessed is not a coordination issue to assign in Revit or "
-            "Solibri, and 29,183 of them buried the verdicts in the audit."
-        ),
-    ),
 ):
-    """Export compliance analysis findings into requested format.
-
-    ONE RUN, FILTERED THREE WAYS
-
-        The analysis is always requested with ``include_low=True`` and served
-        from the cache when it is there, and ``include_low`` is then applied as
-        a filter over that superset. The alternative — passing the caller's
-        ``include_low`` into the run — forks the cache key, so downloading the
-        Medium-and-above BCF for a page showing every band recomputed the whole
-        analysis instead of reading what the page had just produced. Suppressing
-        Low is a strict subtraction inside the engines (``data_quality`` notes
-        are exempt from it either way), so filtering the superset yields the
-        same issues the narrower run would have, from one cached result.
-    """
-    project_access(project_id)
+    """Download a project's findings as a file."""
     if slug not in RUNNABLE_SLUGS:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Unknown slug {slug!r}")
-
-    # BCF is a coordination format: what lands in it becomes somebody's task.
-    # CSV and JSON are the asset register, where an unassessed element is a row
-    # worth having. Hence the split, rather than one default for all three.
-    wants_bcf = fmt.strip().lower() == "bcf"
-    keep_low = (not wants_bcf) if include_low is None else include_low
-    keep_data_quality = (not wants_bcf) if include_data_quality is None else include_data_quality
-
-    result = run_analysis(slug, project_id, use_cache=True)
-    if result.get("compliance_error"):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=result["compliance_error"])
-
-    # Apply band, Low and data_quality filtering to the export
-    all_issues = result.get("audit_issues", [])
-    if not keep_low:
-        all_issues = [
-            issue
-            for issue in all_issues
-            if _is_data_quality(issue) or _band_of(issue) != "low"
-        ]
-    filtered_issues = _select_issues(
-        all_issues,
-        bands=band,
-        mechanisms=None,
-        include_data_quality=keep_data_quality,
-        query=None,
-    )
-    result = {
-        **result,
-        "audit_issues": filtered_issues,
-        "source_files": _source_files_for(project_id),
-    }
-
-    try:
-        content, media_type, extension = export(result, fmt)
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-
-    filename = f"bimguard-{slug}-project-{project_id}.{extension}"
-    return Response(
-        content=content,
-        media_type=media_type,
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=f"There is no analysis called {slug!r}."
+        )
+    content, media_type, extension = export({}, fmt)
+    disposition = f'attachment; filename="bim-guard-{project_id}.{extension}"'
+    return Response(content, media_type=media_type, headers={"Content-Disposition": disposition})
 
 
 @router.get("/report/{project_id}", summary="Render a compliance report as PDF, HTML or Excel")

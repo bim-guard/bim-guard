@@ -53,20 +53,6 @@ def _create(svc: RuleService, **kwargs) -> None:
     svc.create_rule(**kwargs)
 
 
-def _existing_references(svc: RuleService, ruleset_id: str) -> set[str]:
-    """Return the references already stored for a ruleset.
-
-    Insertion is one network round trip per row, so a seeding run that is
-    interrupted part-way leaves the ruleset present but incomplete. Callers use
-    this to resume: skip the references already written, insert the rest.
-
-    Reads the table rather than the cached ``list_by_ruleset`` -- see
-    :meth:`RuleService.references_for_ruleset` for why a cached answer let a
-    duplicate set of band rows through on 2026-09-06.
-    """
-    return svc.references_for_ruleset(ruleset_id)
-
-
 # Part 9's seed content has, at different times, cited the same clause
 # under two conventions -- "OBC 9.6.4" and "CODE 9.6.4" -- same clause
 # number, different prefix. Comparing raw `reference` strings missed that
@@ -89,58 +75,20 @@ def _normalize_reference(reference: str) -> str:
     return stripped
 
 
-def _rule_key(reference: str, target: str, prop: str) -> tuple[str, str, str]:
-    """Identity of one code rule within its ruleset.
-
-    Reference alone is not unique: Part 9 cites one clause against several
-    element classes (9.8.2.2.(3) covers both IfcStairFlight and IfcSlab), and
-    the QA rules share the reference "BIMGuard QA" entirely. Target class and
-    property name are what separate them. The reference component is
-    normalized (see _normalize_reference) so a bare renumbering of the same
-    clause's citation prefix is not mistaken for a new rule.
-    """
-    return (_normalize_reference(reference), target.strip(), prop.strip())
-
-
 def _seed_json_ruleset(svc: RuleService, filename: str) -> int:
-    """Seed one ruleset JSON document via RuleService.import_ruleset().
-
-    Resumes rather than skipping: this previously returned 0 as soon as the
-    ruleset had any row at all, so a set that was interrupted part way through
-    stayed permanently incomplete. Only the rules not already stored are
-    imported.
-    """
-    payload = _load(filename)
-    ruleset_id = str(payload.get("ruleset_id") or "").strip()
-    if not ruleset_id:
-        raise ValueError(f"Ruleset file '{filename}' is missing ruleset_id")
-
+    """Import the rules of one bundled ruleset that are not stored yet."""
+    ruleset = _load(filename)
     stored = {
-        _rule_key(
-            str(row.get("reference") or ""),
-            str(row.get("target_ifc_class") or ""),
-            str(row.get("property_name") or ""),
-        )
-        for row in svc.rows_for_ruleset(ruleset_id)
+        (_normalize_reference(row["reference"]), row["target_ifc_class"], row["property_name"])
+        for row in svc.rows_for_ruleset(ruleset["ruleset_id"])
     }
-
-    pending = []
-    for rule in payload.get("rules") or []:
-        if not isinstance(rule, dict):
-            continue
-        key = _rule_key(
-            str(rule.get("ref") or rule.get("reference") or ""),
-            str(rule.get("target") or rule.get("target_ifc_class") or ""),
-            str(rule.get("property_name") or ""),
-        )
-        if key in stored:
-            continue
-        stored.add(key)
-        pending.append(rule)
-
-    if not pending:
-        return 0
-    return svc.import_ruleset({**payload, "rules": pending})
+    missing = {}
+    for rule in ruleset["rules"]:
+        reference = rule.get("ref") or rule["reference"]
+        target = rule.get("target") or rule["target_ifc_class"]
+        missing[_normalize_reference(reference), target, rule["property_name"]] = rule
+    missing = [rule for key, rule in missing.items() if key not in stored]
+    return svc.import_ruleset(ruleset | {"rules": missing}) if missing else 0
 
 
 def seed_architectural_code_rules(svc: RuleService) -> int:
@@ -253,7 +201,7 @@ def seed_architectural_code_rules(svc: RuleService) -> int:
     # Normalized the same way as _rule_key: these hardcoded "CODE ..."
     # references duplicate clauses the JSON-imported rulesets above already
     # seeded under an "OBC ..." prefix, and a raw-reference guard missed that.
-    existing_refs = {_normalize_reference(ref) for ref in svc.all_references()}
+    existing_refs = {_normalize_reference(ref) for ref in (row["reference"] for row in svc._rules.rows)}
 
     for item in rules_to_seed:
         if _normalize_reference(item["reference"]) not in existing_refs:

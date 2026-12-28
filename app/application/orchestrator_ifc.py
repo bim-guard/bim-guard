@@ -19,15 +19,11 @@ def extract_ifc(
 ) -> dict:
     """Resolve, parse and summarise the project's IFC model.
 
-    Falls back to synthetic demo elements when no IFC file is attached, so
-    the UI still has something to render.
+    Raises:
+        ValueError: if the project has no IFC model.
     """
     from bimguard_core.ifc_reader import IFCReader
-    from bimguard_core.ifc_reader.ifc_parser import (
-        generate_synthetic_elements,
-        get_schema_compatibility_note,
-        parse_ifc_model,
-    )
+    from bimguard_core.ifc_reader.ifc_parser import get_schema_compatibility_note
 
     log_progress(15, "ifc-file-resolution-started")
     ifc_path, improvement_lineage = models_svc.resolve_analysis(project_id)
@@ -45,6 +41,8 @@ def extract_ifc(
     spatial_checks: dict = {}
     egress_checks: dict = {}
 
+    if not ifc_path:
+        raise ValueError("This project has no IFC model attached.")
     if ifc_path:
         try:
             # Open IFC once, then reuse the loaded model for both parsing paths.
@@ -161,20 +159,12 @@ def extract_ifc(
                 spatial_checks=len(spatial_checks),
                 egress_checks=len(egress_checks),
             )
-            if selected_theme == "MEP":
-                elements = parse_ifc_model(m2_reader.ifc_file)
-            else:
-                elements = []
-
             ifc_totals = m2_reader.extract_summary_counts(
                 include_openings=include_openings,
                 include_spaces=include_spaces,
                 include_type_definitions=include_type_definitions,
             )
 
-            # Count by IFC type
-            for el in elements:
-                ifc_type_counts[el.ifc_type] = ifc_type_counts.get(el.ifc_type, 0) + 1
             log_progress(
                 50,
                 "ifc-summary-complete",
@@ -184,27 +174,6 @@ def extract_ifc(
             ifc_error = str(exc)
             log_progress(50, "ifc-processing-failed", error=type(exc).__name__)
             logger.exception("IFC parsing failed project_id=%d", project_id)
-    else:
-        # No IFC file — run on synthetic demo data so the UI still renders
-        elements = generate_synthetic_elements(25)
-        is_demo = True
-        ifc_totals = {
-            "built_elements": len(elements),
-            "all_physical_elements": len(elements),
-            "adjusted_physical_elements": len(elements),
-            "all_products": len(elements),
-            "adjusted_products": len(elements),
-            "filters": {
-                "include_openings": include_openings,
-                "include_spaces": include_spaces,
-                "include_type_definitions": include_type_definitions,
-            },
-            "excluded_or_added": {"openings": 0, "spaces": 0, "type_definitions": 0},
-        }
-        for el in elements:
-            ifc_type_counts[el.ifc_type] = ifc_type_counts.get(el.ifc_type, 0) + 1
-        log_progress(50, "synthetic-ifc-data-generated", elements=len(elements))
-        logger.info("Using synthetic IFC elements project_id=%d elements=%d", project_id, len(elements))
 
     return {
         "ifc_path": ifc_path,

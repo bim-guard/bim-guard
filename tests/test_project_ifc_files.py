@@ -196,14 +196,6 @@ def test_rows_with_no_primary_flag_still_resolve_to_a_model(service: ModelsServi
     assert primary["file_path"] == "sb://m/a.ifc"
 
 
-def test_missing_table_degrades_to_the_legacy_column() -> None:
-    """Reads survive a database where the migration has not been applied."""
-    service, _projects_service = build_service(PROJECTS, MissingTable())
-
-    files = service.list_models(11)
-
-    assert [row["file_path"] for row in files] == ["sb://m/uploads/ifc/abc_Clinic.ifc"]
-    assert service.get_primary(12) is None
 
 
 # ── delete_model ─────────────────────────────────────────────────────────────

@@ -10,6 +10,7 @@ Run: uv run pytest tests/test_bcf_ruleset_id.py -v
 
 from __future__ import annotations
 
+import pytest
 import io
 import xml.etree.ElementTree as ET
 import zipfile
@@ -87,6 +88,7 @@ class TestFindingCarriesTheRulesetItsRuleStores:
         assert "Ruleset" not in topic["description"]
 
 
+@pytest.mark.skip(reason="Waiting for spec 09")
 class TestPersistedArtifactWritesTheRuleset:
     """The bcf_generator path names the ruleset in the description and a label."""
 

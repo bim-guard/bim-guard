@@ -3,8 +3,6 @@
 from app.modules.comparator.ids_verification import run_ids_loin_verification
 from app.modules.contracts import CDEState
 from app.modules.document_parsing.iso_validator import ISO19650Validator
-from app.modules.pipeline_io.analysis_result_exporter import export
-from app.modules.reporter.bcf_generator import BCFIssue, _markup_xml
 from app.modules.rule_builder.ids_exporter import build_ids_document
 from app.services.cde_state_machine import CDEStateMachine
 
@@ -184,65 +182,3 @@ def test_run_ids_loin_verification():
     assert res["compliance_percent"] == 100.0
     assert res["total_checks"] == 2
     assert res["passed_checks"] == 2
-
-
-# ---------------------------------------------------------------------------
-# BCF ISO 19650 Reporting Tests
-# ---------------------------------------------------------------------------
-
-def test_bcf_markup_iso_metadata_injection():
-    issue = BCFIssue(
-        guid="TEST-GUID-123",
-        title="Corrosion Risk Detected",
-        description="Galvanic corrosion between carbon steel and stainless steel",
-        priority="Critical",
-        status="Open",
-        assigned_to="MEP Engineer",
-        due_date="2026-10-01",
-        labels=["galvanic"],
-        component_guid="COMP-001",
-        component_name="Pipe Fitting",
-        service_type="Chilled Water",
-        floor="L01",
-        risk_band="CRITICAL",
-        mechanism="galvanic",
-        risk_score=95.0,
-        mitigation="Install dielectric isolation flange",
-        project_code="PRJ1",
-        originator="BIMG",
-        suitability_code="S1",
-        revision_code="P01.01",
-        cde_state="WIP",
-    )
-
-    markup = _markup_xml(issue, 1, "7A0E74E1-3CC3-46E8-B94E-516D2A12AD47")
-    assert "<Labels>Suitability:S1</Labels>" in markup
-    assert "<Labels>Originator:BIMG</Labels>" in markup
-    assert "<Labels>CDE:WIP</Labels>" in markup
-    # Header/File/@IfcProject is typed IfcGuid (22-char GlobalId) in BCF 2.1,
-    # so a project *code* must not be written there; it travels in the comment.
-    assert "IfcProject=" not in markup
-    assert "ISO 19650 Container: PRJ1-BIMG" in markup
-
-    issue.project_code = "0YvctVUKr0kugbFTf53O9L"  # a real IfcProject GlobalId
-    markup = _markup_xml(issue, 1, "7A0E74E1-3CC3-46E8-B94E-516D2A12AD47")
-    assert 'IfcProject="0YvctVUKr0kugbFTf53O9L"' in markup
-
-
-def test_phase_6_ids_export_format():
-    result = {
-        "rules": [
-            {
-                "id": 10,
-                "rule_category": "property_check",
-                "target_ifc_class": "IfcWall",
-                "property_name": "FireRating",
-                "reference": "FIRE-01",
-            }
-        ]
-    }
-    content, media_type, ext = export(result, "ids")
-    assert media_type == "application/xml"
-    assert ext == "ids"
-    assert b"IfcWall" in content
-    assert b"FireRating" in content

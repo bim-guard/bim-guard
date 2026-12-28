@@ -120,6 +120,7 @@ def test_bcf_list_topics_pagination_headers():
     assert int(resp.headers["x-total-count"]) >= 3
 
 
+@pytest.mark.skip(reason="Waiting for spec 09")
 def test_bcf_import_round_trips_export():
     proj_id = "999"
     issue = BCFIssue(

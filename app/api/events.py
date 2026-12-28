@@ -16,15 +16,14 @@ from app.api.projects import require_project_access
 from app.auth import CurrentUser, get_current_user_flexible
 from app.logging_config import get_logger
 from app.services.membership_service import MembershipService
-from app.services.pipeline_tracker import (
+from app.services.profile_service import ProfileService
+from app.services.projects_service import ProjectsService
+from app.services.sse_bus import (
     PipelineEvent,
     get_event_history,
-    merged_snapshot,
     subscribe_async,
     unsubscribe_async,
 )
-from app.services.profile_service import ProfileService
-from app.services.projects_service import ProjectsService
 from app.services.workflow_status import status_snapshot
 
 logger = get_logger(__name__)
@@ -177,7 +176,7 @@ def get_workflow_snapshot(
             content={"error": "A positive project ID is required."},
             headers={"Cache-Control": "no-store"},
         )
-    return merged_snapshot(project_id)
+    return status_snapshot(project_id)
 
 
 @router.get("/events/{project_id}", summary="Stream pipeline events via SSE")

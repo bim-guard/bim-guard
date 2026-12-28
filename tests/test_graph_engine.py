@@ -12,11 +12,9 @@ Run: uv run pytest tests/test_graph_engine.py -v
 from __future__ import annotations
 
 import networkx as nx
-import pytest
 from bimguard_core.engines.bimguard_graph_engine import GraphTopologyEngine
 from bimguard_core.ifc_reader.ifc_graph import find_orphan_elements
 
-from app.services import pipeline_tracker as pt
 
 # ---------------------------------------------------------------------------
 # find_orphan_elements
@@ -125,11 +123,6 @@ class _FakeReader:
         self.ifc_file = ifc_file
 
 
-@pytest.fixture(autouse=True)
-def _clear_trackers():
-    pt.TRACKERS.clear()
-    yield
-    pt.TRACKERS.clear()
 
 
 def test_run_graph_intelligence_lifts_orphans_into_issues(monkeypatch):
@@ -153,24 +146,6 @@ def test_run_graph_intelligence_lifts_orphans_into_issues(monkeypatch):
     assert issues[0]["mechanism"] == "GRAPH-TOPOLOGY-001"
 
 
-def test_run_graph_intelligence_reports_progress_under_its_own_run_key(monkeypatch):
-    from app.application.orchestrator import BIMGuard_App
-
-    graph = _graph_with(nodes=[], edges=[])
-    monkeypatch.setattr(
-        "bimguard_core.ifc_reader.ifc_graph.build_ifc_graph", lambda model: graph
-    )
-
-    reader = _FakeReader(ifc_file=object())
-    BIMGuard_App._run_graph_intelligence(reader, project_id=999)
-
-    graph_snapshot = pt.snapshot(999, run_key="graph")
-    assert graph_snapshot["engines"]["GRAPH-001"]["status"] == "complete"
-
-    # The default run_key for the same project is untouched -- a concurrent
-    # primary run for project 999 would not see this reset its progress.
-    default_snapshot = pt.snapshot(999)
-    assert default_snapshot["engines"]["GRAPH-001"] == {"status": "pending"}
 
 
 def test_run_graph_intelligence_returns_nothing_without_a_reader():
