@@ -88,8 +88,32 @@
   let loadedBcfArtifactId: number | null = $state(null);
   let isInitialized = false;
 
-  // Placeholder: highlighting a linked element needs the BCF export (spec 09).
-  const FOCUS_UNAVAILABLE = "Showing the whole model. Jumping to an element is being rebuilt.";
+  /**
+   * Load the findings of a project into the viewer. With a linked element,
+   * only its topics are loaded, and the view moves to it.
+   */
+  async function loadTopics(id: number, artifactId: number | null) {
+    loadedBcfArtifactId = artifactId;
+    notice = null;
+    const latest = { label: "latest", url: analyzeApi.getLatestBcfUrl(id) };
+    const sources = artifactId
+      ? [{ label: `artifact:${artifactId}`, url: analyzeApi.getBcfArtifactUrl(artifactId) }, latest]
+      : [latest];
+    if (elementGuid) {
+      const { ok, reason } = await viewerAPI.loadBcfForElement(sources, elementGuid, authHeaders);
+      if (!ok) notice = `Showing the whole model, because the element could not be shown: ${reason}.`;
+      return;
+    }
+    try {
+      const { unlisted } = await viewerAPI.loadBcf(sources, null, authHeaders);
+      if (unlisted) {
+        notice = `${unlisted} checks could not be made for lack of data. They are in the BCF file, but not listed here.`;
+      }
+    } catch (err) {
+      console.warn("[bimguard-3d] Failed to load BCF viewpoints:", err);
+      notice = `BCF viewpoints could not be loaded for artifact #${artifactId}. Showing 3D model without viewpoints.`;
+    }
+  }
 
   async function init() {
     if (!viewportHost || isInitialized) return;
@@ -99,7 +123,7 @@
       error = null;
 
       // Dynamic runtime import from static assets without bundling through Vite
-      const viewerModuleUrl = "/static/js/viewer/ifc-viewer.js?v=viewer-bcf-resilience-1";
+      const viewerModuleUrl = "/static/js/viewer/ifc-viewer.js?v=viewer-overview-1";
       const mod = await import(/* @vite-ignore */ viewerModuleUrl);
 
       // The viewer takes its host element, with the panels attached as properties.
@@ -144,26 +168,9 @@
 
       if (camera) await viewerAPI.setCameraState?.(camera);
 
-      if (bcfArtifactId) {
+      if (bcfArtifactId || elementGuid) {
         loadingMessage = "Loading BCF viewpoints...";
-        try {
-          const sources = [
-            { label: `artifact:${bcfArtifactId}`, url: analyzeApi.getBcfArtifactUrl(bcfArtifactId) },
-            { label: "latest", url: analyzeApi.getLatestBcfUrl(id) },
-          ];
-          await viewerAPI.loadBcf(sources, elementGuid, authHeaders);
-        } catch (bcfErr: any) {
-          console.warn("[bimguard-3d] Failed to load BCF viewpoints:", bcfErr);
-          if (elementGuid) {
-            notice = FOCUS_UNAVAILABLE;
-          } else {
-            notice = `BCF viewpoints could not be loaded for artifact #${bcfArtifactId}. Showing 3D model without viewpoints.`;
-          }
-        } finally {
-          loadedBcfArtifactId = bcfArtifactId;
-        }
-      } else if (elementGuid) {
-        notice = FOCUS_UNAVAILABLE;
+        await loadTopics(id, bcfArtifactId);
       }
     } catch (err: any) {
       console.error("Failed to load project IFC:", err);
@@ -226,20 +233,7 @@
 
   $effect(() => {
     if (viewerAPI && bcfArtifactId && bcfArtifactId !== loadedBcfArtifactId && loadedProjectId) {
-      const targetBcfId = bcfArtifactId;
-      loadedBcfArtifactId = targetBcfId;
-      const sources = [
-        { label: `artifact:${targetBcfId}`, url: analyzeApi.getBcfArtifactUrl(targetBcfId) },
-        { label: "latest", url: analyzeApi.getLatestBcfUrl(loadedProjectId) },
-      ];
-      viewerAPI.loadBcf(sources, elementGuid, authHeaders).catch((bcfErr: any) => {
-        console.warn("[bimguard-3d] Failed to load BCF viewpoints overlay:", bcfErr);
-        if (elementGuid) {
-          notice = FOCUS_UNAVAILABLE;
-        } else {
-          notice = `BCF viewpoints could not be loaded for artifact #${targetBcfId}. Showing 3D model without viewpoints.`;
-        }
-      });
+      loadTopics(loadedProjectId, bcfArtifactId);
     }
   });
 

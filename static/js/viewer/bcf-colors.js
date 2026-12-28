@@ -3,11 +3,8 @@
 // WHY
 //
 //     bcf_generator._viewpoint_xml already writes the right colours: the
-//     finding's subject takes its risk band's colour (_BAND_COLOURS: Low
-//     FF107C10, Medium FFFF8C00, High FFC05000, Critical FFC00000) and the
-//     partners implicated in it -- the other side of a clash, the other half
-//     of a galvanic couple -- take PARTNER_COLOUR (FF0070C0). The viewer threw
-//     all of that away: Viewpoint.go() was patched to highlight the whole
+//     finding's subject takes the colour of its priority (PRIORITY_COLOURS) and
+//     related elements take RELATED_COLOUR. The viewer threw all of that away: Viewpoint.go() was patched to highlight the whole
 //     selection in one fixed red, so a Medium finding and a Critical one were
 //     the same colour on screen.
 //
@@ -82,8 +79,8 @@ const BAND_COLOUR_RANK = {
   C05000: 1, // High
   FF8C00: 2, // Medium
   "107C10": 3, // Low
-  "0070C0": 4, // Partner
-  888888: 5, // Unknown band fallback
+  "0070C0": 4, // Related element
+  "7F7F7F": 5, // Data-quality finding, which has no severity
 };
 
 export function bandRank(hex) {

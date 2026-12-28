@@ -18,7 +18,7 @@
 // constructed, so nothing here is load-bearing for correctness.
 
 import JSZip from "https://esm.sh/jszip@3.10.1";
-import { filterBcfArchive } from "./bcf-filter.js?v=viewer-isolate-5";
+import { filterBcfArchive } from "./bcf-filter.js?v=viewer-overview-1";
 
 self.onmessage = async (event) => {
   const { buffer, elementGuid } = event.data || {};

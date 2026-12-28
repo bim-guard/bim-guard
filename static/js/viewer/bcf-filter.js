@@ -22,7 +22,7 @@ const ROOT_FILES = new Set(["bcf.version", "project.bcfp", "extensions.xsd"]);
 
 /**
  * BCF priority vocabulary, most severe first. Matches what the exporter emits
- * (app/modules/phase_6/phase_6e_export.py maps RiskBand -> these four).
+ * (PRIORITIES in app/modules/pipeline_io/analysis_result_exporter.py).
  */
 export const PRIORITY_RANK = { critical: 0, major: 1, normal: 2, minor: 3 };
 
@@ -34,6 +34,9 @@ export function priorityRank(priority) {
 /** `<Topic ... Guid="...">` — the topic's own id, not a reference to another. */
 const TOPIC_GUID_RE = /<Topic\b[^>]*\bGuid="([^"]+)"/;
 
+/** The topic type that analysis_result_exporter gives to findings about missing data. */
+const DATA_QUALITY_TOPIC_RE = /<Topic\b[^>]*\bTopicType="Data quality"/;
+
 /** `<RelatedTopic Guid="..."/>`, self-closing or paired. */
 const RELATED_TOPIC_RE = /[ \t]*<RelatedTopic\s+Guid="([^"]+)"\s*(?:\/>|><\/RelatedTopic>)\r?\n?/g;
 
@@ -41,9 +44,8 @@ const RELATED_TOPIC_RE = /[ \t]*<RelatedTopic\s+Guid="([^"]+)"\s*(?:\/>|><\/Rela
  * Drop `<RelatedTopic>` references to topics this archive no longer contains.
  *
  * Filtering to one element leaves every kept topic still pointing at its
- * siblings across the whole project — `phase_6e_export._related_topic_guids`
- * links each finding to the others on the same element and its partners, so a
- * galvanic topic can name a dozen. Left dangling, the first thing that tries to
+ * siblings across the whole project: the exporter links each finding to the
+ * others on the same element. Left dangling, the first thing that tries to
  * resolve them gets `undefined`: `CUI.sections.topicRelations` maps them
  * through `topics.list` and reads `.guid` off each result, which threw
  * "Cannot read properties of undefined (reading 'guid')" inside lit's render,
@@ -72,15 +74,17 @@ function topicFolderOf(path) {
 /**
  * Return the topic folders whose markup or viewpoints reference `elementGuid`.
  *
- * Two shapes are matched, because two pipelines write the GUID differently:
- * `ElementGUID: <guid>` (persisted artifacts, pipeline_services._to_bcf_topic)
- * and `GUID: <guid>` (the /analyze/export archive, whose description
- * phase_6e_export._description builds under an ELEMENT heading). A viewpoint's
+ * Two shapes are matched, because archives write the GUID differently:
+ * `ElementGUID: <guid>` (analysis_result_exporter._describe)
+ * and `GUID: <guid>` (exports saved by earlier versions). A viewpoint's
  * `IfcGuid="<guid>"` is matched too, which additionally catches topics where
- * the element is a partner component -- the other half of a galvanic couple,
- * the other side of a clash -- rather than the subject.
+ * the element is a related component rather than the subject.
+ *
+ * Without an `elementGuid`, every topic but the data-quality findings is kept.
+ * There can be hundreds of those, and loading them all takes a minute or more.
  */
 async function keptFolders(zip, elementGuid) {
+  const wanted = elementGuid ? null : (markup) => !DATA_QUALITY_TOPIC_RE.test(markup);
   const descriptionNeedles = [`ElementGUID: ${elementGuid}`, `GUID: ${elementGuid}`];
   const viewpointNeedle = `IfcGuid="${elementGuid}"`;
   const kept = new Set();
@@ -124,13 +128,13 @@ async function keptFolders(zip, elementGuid) {
 
   // markup.bcf carries the subject element and decides most folders.
   for (const folder of await scan(markups, (t) =>
-    descriptionNeedles.some((n) => t.includes(n)),
+    wanted ? wanted(t) : descriptionNeedles.some((n) => t.includes(n)),
   )) {
     kept.add(folder);
   }
+  if (wanted) return { kept, read: markups.length };
 
-  // Viewpoints add the topics where this element is a partner component -- the
-  // other half of a galvanic couple, the other side of a clash -- rather than
+  // Viewpoints add the topics where this element is a related component rather than
   // the subject. Folders already kept are skipped so they are never inflated.
   const remaining = viewpoints.filter(([path]) => {
     const folder = topicFolderOf(path);
@@ -144,11 +148,12 @@ async function keptFolders(zip, elementGuid) {
 }
 
 /**
- * Build a new archive holding only the topics that reference `elementGuid`.
+ * Build a new archive holding only the topics that reference `elementGuid`, or
+ * only the violations when it is null.
  *
  * @param {Function} JSZip The JSZip constructor (3.10.x).
  * @param {ArrayBuffer|Uint8Array} data The full archive.
- * @param {string} elementGuid The IFC GlobalId to keep topics for.
+ * @param {string|null} elementGuid The IFC GlobalId to keep topics for.
  * @returns {Promise<{data: Uint8Array|null, kept: number, entries: number,
  *   topics: number, folders: string[]}>} `data` is null when nothing matched,
  *   so the caller can report "not in this model" without loading an archive

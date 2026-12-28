@@ -7,8 +7,8 @@ import * as THREE from "https://esm.sh/three@0.182.0";
 // BCFTopics.load (it vendors JSZip 3.10.1 rather than re-exporting it, so the
 // same version has to be pulled alongside rather than reached through OBC).
 import JSZip from "https://esm.sh/jszip@3.10.1";
-import { filterBcfArchive, priorityRank } from "./bcf-filter.js?v=viewer-isolate-5";
-import { colorGroupsFromComponentColors, styleNameForColor } from "./bcf-colors.js?v=viewer-band-colors-1";
+import { filterBcfArchive, priorityRank } from "./bcf-filter.js?v=viewer-overview-1";
+import { colorGroupsFromComponentColors, styleNameForColor } from "./bcf-colors.js?v=viewer-overview-1";
 import { normalizeMounts, VIEWER_MOUNTS_API } from "./viewer-mounts.js?v=viewer-band-colors-2";
 
 /**
@@ -21,7 +21,7 @@ import { normalizeMounts, VIEWER_MOUNTS_API } from "./viewer-mounts.js?v=viewer-
 export { VIEWER_MOUNTS_API };
 
 /** Cache-busting token this file is published under; kept beside the API version. */
-export const VIEWER_ASSET_VERSION = "viewer-bcf-resilience-1";
+export const VIEWER_ASSET_VERSION = "viewer-overview-1";
 
 /**
  * Where the self-contained (air-gapped) build keeps the assets this engine would
@@ -214,9 +214,9 @@ function installErrorHighlighting(components, world) {
      * Paint a viewpoint's Coloring block, one highlighter style per colour.
      *
      * The colours are the exporter's, not the viewer's: bcf_generator gives the
-     * subject its risk band's colour (Critical FFC00000, High FFC05000, Medium
-     * FFFF8C00, Low FF107C10) and the implicated partners a contrasting
-     * FF0070C0. Returns false when the archive carries no usable colours, so
+     * subject its risk band's colour (Critical C00000, High C05000, Medium
+     * FF8C00, Low 107C10) and the related elements a contrasting
+     * 0070C0. Returns false when the archive carries no usable colours, so
      * the caller can fall back to the single error style rather than leaving
      * the element unpainted.
      */
@@ -1424,13 +1424,10 @@ export async function initViewer(mounts) {
     // compliant reader must preserve verbatim). Matching that substring is
     // how a "View in 3D" link for one specific element finds its topic here.
     //
-    // Two archive shapes reach this viewer and they label that line
-    // differently, so both spellings are tried, most specific first:
-    //   "ElementGUID: <guid>"  — persisted artifacts, from
-    //     pipeline_services._to_bcf_topic
-    //   "GUID: <guid>"         — the /analyze/export?fmt=bcf archive, whose
-    //     description is built by phase_6e_export._description under an
-    //     "ELEMENT" heading
+    // Archives label that line in two ways, so both spellings are tried, most
+    // specific first:
+    //   "ElementGUID: <guid>"  — analysis_result_exporter._describe
+    //   "GUID: <guid>"         — exports saved by earlier versions
     // Both needles are anchored on the label, so neither can match a GUID
     // that merely appears somewhere else in the text.
     //
@@ -1440,7 +1437,7 @@ export async function initViewer(mounts) {
     // severe topic is the one to show — it is the row someone is most likely
     // to have clicked, and it is at least deterministic, where "first one the
     // archive happened to yield" is not. The vocabulary is the exporter's own
-    // Critical/Major/Normal/Minor (phase_6e_export, RiskBand -> priority), and
+    // Critical/Major/Normal/Minor (analysis_result_exporter.PRIORITIES), and
     // priorityRank is shared with the archive filter so both agree.
     function findTopicByElementGuid(elementGuid) {
         if (!elementGuid) return null;
@@ -1493,8 +1490,12 @@ export async function initViewer(mounts) {
     // needs that: the fall-back below picks the archive's first topic when the
     // GUID misses, which for a download is a reasonable "show me something"
     // and for a deep link would silently highlight the wrong element.
+    //
+    // An array of sources is a report of the project itself. Its data-quality
+    // findings are left out here, and the result says how many in `unlisted`.
     async function loadBcf(urlOrFile, elementGuid, getHeaders, options = {}) {
         const { autoSelectTopic = true } = options;
+        let unlisted = 0;
         try {
             let file = null;
             if (urlOrFile instanceof File || (typeof Blob !== "undefined" && urlOrFile instanceof Blob)) {
@@ -1516,7 +1517,10 @@ export async function initViewer(mounts) {
                     }
                 }
                 if (!buffer) throw new Error("No BCF archive could be loaded from candidate sources");
-                file = new File([buffer], "report.bcf");
+                const filtered = await runFilter(buffer, null);
+                unlisted = filtered.topics - filtered.kept;
+                if (!filtered.data) return { viewpoints: [], topics: [], unlisted };
+                file = new File([filtered.data], "report.bcf");
             } else if (typeof urlOrFile === "string") {
                 const response = await fetchWithAuthRetry(urlOrFile, getHeaders);
                 if (!response.ok) throw new Error(`BCF request failed (${response.status})`);
@@ -1534,7 +1538,7 @@ export async function initViewer(mounts) {
                     || workspace.topics.list.values().next().value;
                 if (targetTopic) await workspace.selectTopic(targetTopic);
             }
-            return imported;
+            return { ...imported, unlisted };
         } catch (error) {
             console.error("Error loading BCF file", error);
             throw error;
@@ -1559,7 +1563,7 @@ export async function initViewer(mounts) {
         let worker;
         try {
             worker = new Worker(
-                new URL("./bcf-filter.worker.js?v=viewer-isolate-5", import.meta.url),
+                new URL("./bcf-filter.worker.js?v=viewer-overview-1", import.meta.url),
                 { type: "module" },
             );
         } catch (error) {
