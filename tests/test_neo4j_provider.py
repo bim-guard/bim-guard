@@ -190,7 +190,10 @@ def test_rejects_unsafe_identifiers(provider, bad_identifier):
 
 
 def test_import_error_raised_when_neo4j_missing():
-    with patch("app.services.neo4j_provider.GraphDatabase", None):
+    with (
+        patch("app.services.neo4j_provider._ensure_neo4j"),
+        patch("app.services.neo4j_provider.GraphDatabase", None),
+    ):
         with pytest.raises(ImportError, match="The `neo4j` package is not installed"):
             Neo4jDatabaseProvider(driver=None)
 

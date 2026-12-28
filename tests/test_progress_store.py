@@ -92,11 +92,11 @@ def test_sse_endpoint_replays_after_last_event_id(monkeypatch) -> None:
     ev2 = sse_bus.emit_event("engine_complete", "ARCH-001", 8103, {"status": "complete"})
     assert ev1.event_id and ev2.event_id
 
-    with TestClient(app) as client:
-        resp = client.get(
-            "/api/events/8103?max_events=2",
-            headers={"Last-Event-ID": ev1.event_id},
-        )
+    client = TestClient(app)
+    resp = client.get(
+        "/api/events/8103?max_events=2",
+        headers={"Last-Event-ID": ev1.event_id},
+    )
     assert resp.status_code == 200
     assert f"id: {ev2.event_id}" in resp.text
     assert '"engine_complete"' in resp.text

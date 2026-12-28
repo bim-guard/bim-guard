@@ -14,7 +14,6 @@ dependencies = [
     "litellm>=1.0.0",
     "ifcopenshell>=0.9.0",
     "networkx>=3.6.1",
-    "pandas>=3.0.2",
     "pypdf>=4.3.1",
     "python-dotenv>=1.0.1",
     "supabase>=2.29.0",
@@ -97,6 +96,7 @@ agent = [
 ]
 reports = [
     "matplotlib>=3.11.1",
+    "pandas>=3.0.2",
     "python-docx>=1.1.0",
 ]
 triplestore = [
