@@ -48,6 +48,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # workers inherit the controller's environment. Must run before `app` is imported.
 import tempfile  # noqa: E402
 
+if os.environ.get("BIMGUARD_LIVE_TESTS") != "1":
+    os.environ["BIM_GUARD_IGNORE_DOTENV"] = "1"
+    os.environ.setdefault("SUPABASE_URL", "")
+    os.environ.setdefault("SUPABASE_KEY", "")
+    if os.environ.get("SUPABASE_URL", "").startswith("http://kong"):
+        os.environ["SUPABASE_URL"] = ""
+
 os.environ["BIMGUARD_CACHE_INVALIDATION_DIR"] = tempfile.mkdtemp(prefix=f"bimguard-cache-test-{os.getpid()}-")
 
 # ---------------------------------------------------------------------------

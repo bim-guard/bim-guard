@@ -8,7 +8,7 @@ reimplemented here.
 from __future__ import annotations
 
 from collections import OrderedDict
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Callable
 
 from langchain_core.tools import tool
 
@@ -18,6 +18,22 @@ if TYPE_CHECKING:
     from app.modules.ifc_reader import IFCReader
 
 logger = get_logger(__name__)
+
+_CONTAINER_PROVIDER: Callable[[], Any] | None = None
+
+
+def register_container_provider(provider: Callable[[], Any]) -> None:
+    """Register the ApplicationContainer provider (wired by app.bootstrap)."""
+    global _CONTAINER_PROVIDER
+    _CONTAINER_PROVIDER = provider
+
+
+def _get_container() -> Any:
+    if _CONTAINER_PROVIDER is None:
+        raise RuntimeError(
+            "Digital Inspector container provider is not registered; initialize ApplicationContainer first."
+        )
+    return _CONTAINER_PROVIDER()
 
 # project_id -> (ifc_md5_hash, IFCReader). A geometry question routed through
 # the ReAct loop typically chains 2-3 of the geometry tools below in one
@@ -33,10 +49,9 @@ _READER_CACHE_MAX = 4
 
 def _get_cached_reader(project_id: int) -> "IFCReader | None":
     """Return the project's primary-model IFCReader, parsed once and reused across tool calls."""
-    from app.bootstrap import get_container
     from app.modules.ifc_reader import IFCReader
 
-    project = get_container().projects_service.get_project(project_id)
+    project = _get_container().projects_service.get_project(project_id)
     if project is None:
         return None
     current_hash = project.get("ifc_md5_hash") or ""
@@ -46,7 +61,7 @@ def _get_cached_reader(project_id: int) -> "IFCReader | None":
         _READER_CACHE.move_to_end(project_id)
         return cached[1]
 
-    path = get_container().models_service.resolve_primary_path(project_id)
+    path = _get_container().models_service.resolve_primary_path(project_id)
     if path is None:
         return None
     reader = IFCReader(path)
@@ -66,9 +81,7 @@ def query_ifc_model(project_id: int) -> dict:
     running validation, or to answer "what model is loaded for this
     project" style questions.
     """
-    from app.bootstrap import get_container
-
-    project = get_container().projects_service.get_project(project_id)
+    project = _get_container().projects_service.get_project(project_id)
     if project is None:
         return {"found": False, "project_id": project_id}
     return {
@@ -89,9 +102,7 @@ def check_db_cache(ruleset_id: str) -> dict:
     Use this to check what rules exist for a ruleset before extracting new
     ones from a document, avoiding duplicate extraction work.
     """
-    from app.bootstrap import get_container
-
-    rules = get_container().rules_service.list_by_ruleset(ruleset_id)
+    rules = _get_container().rules_service.list_by_ruleset(ruleset_id)
     return {
         "ruleset_id": ruleset_id,
         "rule_count": len(rules),
@@ -129,10 +140,8 @@ def run_validation(project_id: int, rule_folder: str = "") -> dict:
     or re-check a project's compliance, optionally scoped to one
     rule_folder/ruleset.
     """
-    from app.bootstrap import get_container
-
     try:
-        result = get_container().arch_analysis_service.run_analysis(
+        result = _get_container().arch_analysis_service.run_analysis(
             project_id, rule_folder=rule_folder
         )
     except ValueError as exc:
@@ -160,13 +169,12 @@ def extract_rules_from_document(document_id: int) -> dict:
     """
     import asyncio
 
-    from app.bootstrap import get_container
     from app.services.rule_extraction_service import (
         RuleExtractionService,
         RuleGenerationFailedError,
     )
 
-    documents_service = get_container().documents_service
+    documents_service = _get_container().documents_service
     doc = documents_service.get_document(document_id)
     if doc is None:
         return {"document_id": document_id, "error": "document not found"}
@@ -197,10 +205,9 @@ def check_cde_transition(project_id: int, target_state: str) -> dict:
     without actually performing the transition — it evaluates the same
     gate logic `transition_project()` uses but makes no database write.
     """
-    from app.bootstrap import get_container
     from app.digital_inspector.cde_graph import check_transition
 
-    project = get_container().projects_service.get_project(project_id)
+    project = _get_container().projects_service.get_project(project_id)
     if project is None:
         return {"project_id": project_id, "error": "project not found"}
 

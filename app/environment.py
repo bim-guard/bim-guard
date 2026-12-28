@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -9,6 +10,8 @@ from dotenv import load_dotenv
 
 def load_env_file(env_path: str | Path = ".env") -> Path | None:
     """Load a project environment file without overriding process variables."""
+    if os.environ.get("BIM_GUARD_IGNORE_DOTENV") == "1":
+        return None
     candidate = Path(env_path).expanduser()
     if candidate.is_absolute():
         candidates = [candidate]
