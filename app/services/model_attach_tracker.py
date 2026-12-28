@@ -1,64 +1,47 @@
+"""Progress of the background job that attaches a project's uploaded models.
+
+Kept in the shared progress store, because production runs several workers and the
+one that answers a progress request is rarely the one that runs the job. With a
+store per worker, a rejected upload looked like a finished one.
+"""
+
 from __future__ import annotations
 
-import threading
-import time
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass
 
-#: How long a finished (or abandoned) status is kept around for a client that
-#: has not polled it away yet.
-_TTL_SECONDS = 30 * 60
+from app.services.progress_store import get_progress_store
 
-_lock = threading.Lock()
-_store: dict[int, "AttachStatus"] = {}
+_RUN_KEY = "model-attach"
 
 
 @dataclass
 class AttachStatus:
-    """Progress of one project's in-flight (or just-finished) attach job."""
+    """Progress of one project's running, or last finished, attach job."""
 
     total: int
     attached: int = 0
     done: bool = False
     error: str | None = None
-    updated_at: float = field(default_factory=time.time)
+    warning: str | None = None
 
 
 def start(project_id: int, total: int) -> None:
-    """Record that a new attach job for ``project_id`` has begun."""
-    with _lock:
-        _store[project_id] = AttachStatus(total=total)
-        _evict_expired()
+    """Record that a new job began. It replaces the project's previous one."""
+    _save(project_id, AttachStatus(total=total))
 
 
-def progress(project_id: int, attached: int) -> None:
-    """Record that ``attached`` of the job's files have been stored so far."""
-    with _lock:
-        job = _store.get(project_id)
-        if job is not None:
-            job.attached = attached
-            job.updated_at = time.time()
-
-
-def finish(project_id: int, error: str | None = None) -> None:
-    """Mark the job done, successfully or with ``error``."""
-    with _lock:
-        job = _store.get(project_id)
-        if job is not None:
-            job.done = True
-            job.error = error
-            job.updated_at = time.time()
+def update(project_id: int, **changes: object) -> None:
+    """Change some fields of the project's current job."""
+    job = get(project_id)
+    if job is not None:
+        _save(project_id, AttachStatus(**(asdict(job) | changes)))
 
 
 def get(project_id: int) -> AttachStatus | None:
-    """Return the job's current status, or ``None`` if none is on record."""
-    with _lock:
-        _evict_expired()
-        job = _store.get(project_id)
-        return AttachStatus(**vars(job)) if job is not None else None
+    """Return the project's last job, or ``None`` if none is on record."""
+    snapshot = get_progress_store().get_snapshot(project_id, _RUN_KEY)
+    return AttachStatus(**snapshot) if snapshot else None
 
 
-def _evict_expired() -> None:
-    now = time.time()
-    expired = [pid for pid, job in _store.items() if now - job.updated_at > _TTL_SECONDS]
-    for pid in expired:
-        _store.pop(pid, None)
+def _save(project_id: int, job: AttachStatus) -> None:
+    get_progress_store().save_snapshot(project_id, _RUN_KEY, asdict(job))

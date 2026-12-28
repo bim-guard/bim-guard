@@ -6,7 +6,6 @@ from app.errors import FeatureNotAvailable
 from app.modules.pipeline_io.analysis_result_exporter import export
 from app.modules.reporter.bcf_generator import generate_bcf
 from app.services import pipeline_tracker
-from app.services.file_upload_service import FileUploadService
 
 
 @pytest.mark.parametrize("fmt", ["csv", "json", "bcf", "ids"])
@@ -18,13 +17,6 @@ def test_exports_are_unavailable(fmt):
 def test_bcf_writer_is_unavailable():
     with pytest.raises(FeatureNotAvailable):
         generate_bcf([])
-
-
-def test_uploads_are_refused():
-    service = FileUploadService()
-    for response in (service.upload("a.ifc", b"x"), service.register_pre_uploaded_file("a.ifc")):
-        assert not response.success
-        assert "being rebuilt" in response.error
 
 
 def test_progress_reporting_does_nothing():

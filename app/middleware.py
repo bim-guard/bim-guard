@@ -15,7 +15,7 @@ from httpx import TransportError
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 
-from app.errors import FeatureNotAvailable
+from app.errors import FeatureNotAvailable, FileRejected, UploadFailed
 from app.logging_config import TRACE, get_logger, reset_request_id, set_request_id
 from app.seo_routing import x_robots_for_api
 
@@ -185,9 +185,19 @@ async def feature_not_available_handler(
     return JSONResponse(status_code=501, content={"detail": str(exc)})
 
 
+async def file_rejected_handler(request: Request, exc: FileRejected) -> JSONResponse:
+    return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+
+async def upload_failed_handler(request: Request, exc: UploadFailed) -> JSONResponse:
+    return JSONResponse(status_code=502, content={"detail": str(exc)})
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """Register consistent JSON exception handlers on the FastAPI application."""
     app.add_exception_handler(TransportError, supabase_transport_error_handler)
     app.add_exception_handler(RequestValidationError, request_validation_error_handler)
     app.add_exception_handler(FeatureNotAvailable, feature_not_available_handler)
+    app.add_exception_handler(FileRejected, file_rejected_handler)
+    app.add_exception_handler(UploadFailed, upload_failed_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

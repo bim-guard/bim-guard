@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -18,7 +18,9 @@ from app.modules.contracts.base import (
     TimestampFields,
 )
 
-__all__ = ['ProjectCreateRequest', 'ProjectUpdateRequest', 'ProjectBulkDeleteRequest', 'ProjectBulkUpdateRequest', 'ProjectBulkActionResponse', 'ProjectResponse', 'ModelResponse', 'ModelUpdateRequest', 'ModelUploadResponse', 'ModelAttachStatusResponse', 'ModelListResponse', 'ModelLineageResponse', 'ProjectListResponse', 'IfcUploadAttachResponse', 'ModelEnhancementResponse', 'IsoNamingValidationResponse', 'UploadUrlRequest', 'UploadUrlResponse', 'ModelConfirmRequest']
+__all__ = ['ProjectCreateRequest', 'ProjectUpdateRequest', 'ProjectBulkDeleteRequest', 'ProjectBulkUpdateRequest', 'ProjectBulkActionResponse', 'ProjectResponse', 'ModelResponse', 'ModelUpdateRequest', 'ModelUploadResponse', 'ModelAttachStatusResponse', 'ModelListResponse', 'ModelLineageResponse', 'ProjectListResponse', 'IfcUploadAttachResponse', 'ModelEnhancementResponse', 'IsoNamingValidationResponse', 'UploadLimitsResponse', 'UploadUrlRequest', 'UploadUrlResponse', 'ModelConfirmRequest']
+
+ValidationStatus = Literal["unknown", "validated", "not_validated"]
 
 # ---------------------------------------------------------------------------
 # Project Contracts
@@ -162,6 +164,14 @@ class ModelResponse(IsoGovernanceFieldsRequired):
         description="Heuristic element-count breakdown by discipline (architectural/structural/mep/other)",
     )
 
+    validation_status: ValidationStatus = Field(
+        default="unknown",
+        description=(
+            "not_validated: the validation service failed on this file. unknown: the file was "
+            "attached without being uploaded, or before this was recorded"
+        ),
+    )
+
     # ISO 19650 & CDE fields
     project_code: Optional[str] = ""
     cde_approved_by: Optional[str] = ""
@@ -185,6 +195,11 @@ class ModelUpdateRequest(BaseModel):
     number: Optional[str] = Field(default=None, description="ISO 19650 Sequential Number")
     suitability_code: Optional[str] = Field(default=None, description="ISO 19650 Suitability Code (S0-S4, A1-A4)")
     revision_code: Optional[str] = Field(default=None, description="ISO 19650 Revision Code (P01.01, C01)")
+
+class UploadLimitsResponse(BaseModel):
+    """What the server accepts, for the interface to check before uploading."""
+
+    max_upload_bytes: int
 
 class UploadUrlRequest(BaseModel):
     """Payload to request a short-lived presigned URL for direct-to-storage uploads."""
@@ -241,6 +256,9 @@ class ModelAttachStatusResponse(BaseModel):
     total: int
     attached: int
     error: Optional[str] = None
+    warning: Optional[str] = Field(
+        default=None, description="What the user should know about models that were attached: not validated, or with errors"
+    )
 
 class ModelListResponse(BaseModel):
     """A project's attached IFC models."""
@@ -282,6 +300,7 @@ class IfcUploadAttachResponse(BaseModel):
     filename: str
     size_bytes: int
     sha256: str
+    validation_status: ValidationStatus = "unknown"
 
 class ModelEnhancementResponse(BaseModel):
     """Outcome of running the IFC model-quality enhancement pipeline."""

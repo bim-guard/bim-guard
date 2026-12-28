@@ -10,6 +10,10 @@ routes (``/api/projects/{project_id}/models``) from one router.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from functools import partial
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Annotated
 
 from fastapi import (
@@ -30,7 +34,8 @@ from app.api.dependencies import (
     get_models_service,
 )
 from app.api.projects import get_authorized_project, get_authorized_project_flexible
-from app.errors import FeatureNotAvailable
+from app.auth import CurrentUser, get_current_user
+from app.errors import FileRejected, UploadFailed
 from app.logging_config import get_logger
 from app.modules.contracts import (
     AttachRepoModelsRequest,
@@ -41,10 +46,18 @@ from app.modules.contracts import (
     ModelResponse,
     ModelUpdateRequest,
     ModelUploadResponse,
+    UploadLimitsResponse,
     UploadUrlRequest,
     UploadUrlResponse,
 )
 from app.services import model_attach_tracker
+from app.services.file_checks import (
+    check_name_and_size,
+    max_upload_bytes,
+    read_chunks,
+    write_within_limit,
+)
+from app.services.file_upload_service import StoredFile
 from app.services.github_repo_service import GitHubRepoService
 from app.services.ifc_pipeline_service import IFCPipelineService
 from app.services.models_service import ModelsService
@@ -60,32 +73,17 @@ router = APIRouter()
 DEFAULT_MODEL_ROLE = "context"
 
 
-def _validated_ifc_names(files: list[UploadFile]) -> list[str]:
-    """Return the uploads' filenames, rejecting the set if any is not an IFC.
+def _receive(files: list[UploadFile], folder: Path) -> list[tuple[str, Path]]:
+    """Save every upload to disk, or reject them all.
 
-    Validated as a set before a single byte is stored: a caller uploading the
-    four discipline models of one building wants all four attached or none, not
-    three attached and a message about the fourth.
-
-    Raises:
-        HTTPException: 400 naming the offending file.
+    Checked as a set before anything is stored: a caller uploading the four
+    discipline models of one building wants all four attached or none.
     """
-    if not files:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="At least one .ifc, .ifczip, or .zip file is required.",
-        )
-
-    names: list[str] = []
-    for upload in files:
-        name = (upload.filename or "").strip()
-        if not name.lower().endswith((".ifc", ".ifczip", ".zip")):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"{name or 'A file'} is not an .ifc model; nothing was uploaded.",
-            )
-        names.append(name)
-    return names
+    names = [check_name_and_size(upload.filename, upload.size) for upload in files]
+    received = [(name, folder / str(index)) for index, name in enumerate(names)]
+    for upload, (_, path) in zip(files, received):
+        write_within_limit(read_chunks(upload.file), path)
+    return received
 
 
 def _roles_for(roles: list[str], count: int, primary_index: int) -> list[str]:
@@ -150,6 +148,18 @@ def list_models(
     return ModelListResponse(project_id=project_id, models=models)
 
 
+@router.get(  # Before /models/{model_id}, which would match it too.
+    "/models/upload-limits",
+    response_model=UploadLimitsResponse,
+    summary="Get the largest model file the server accepts",
+)
+def get_upload_limits(
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> UploadLimitsResponse:
+    """Return the limit the server enforces, so the interface never keeps its own copy."""
+    return UploadLimitsResponse(max_upload_bytes=max_upload_bytes())
+
+
 @router.get(
     "/models/{model_id}",
     response_model=ModelResponse,
@@ -178,116 +188,80 @@ def get_model(
     status_code=status.HTTP_201_CREATED,
     summary="Attach one or more IFC models to a project (Multipart)",
 )
-async def upload_models(
+def upload_models(
     project_id: int,
     project: Annotated[dict, Depends(get_authorized_project)],
-    service: Annotated[ModelsService, Depends(get_models_service)],
-    ifc_pipeline_service: Annotated[IFCPipelineService, Depends(get_ifc_pipeline_service)],
+    pipeline: Annotated[IFCPipelineService, Depends(get_ifc_pipeline_service)],
     background_tasks: BackgroundTasks,
     files: Annotated[list[UploadFile], File(description="IFC models to attach")],
     primary_index: Annotated[int, Form()] = 0,
     roles: Annotated[list[str], Form()] = [],
 ) -> ModelUploadResponse:
-    """Store and attach every model in the background. Uploads are refused until spec 10."""
-    names = _validated_ifc_names(files)
-    if not 0 <= primary_index < len(names):
+    """Receive every model, then check, store and attach them in the background."""
+    if not 0 <= primary_index < len(files):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
-                f"primary_index {primary_index} is outside the {len(names)} "
+                f"primary_index {primary_index} is outside the {len(files)} "
                 "uploaded files; nothing was uploaded."
             ),
         )
-    file_roles = _roles_for(roles, len(names), primary_index)
+    file_roles = _roles_for(roles, len(files), primary_index)
 
-    parsed_files: list[dict] = [{} for _ in names]
+    # The request's own files are gone once the response is sent, so the job gets copies.
+    folder = TemporaryDirectory(prefix="bim-guard-upload-")
+    try:
+        received = _receive(files, Path(folder.name))
+        model_attach_tracker.start(project_id, total=len(received))
+    except BaseException:
+        folder.cleanup()
+        raise
 
-    # Bytes must be read from the request while it's still open; storing them
-    # is the slow part deferred below.
-    contents = [await upload.read() for upload in files]
+    def attach_all() -> None:
+        with folder:
+            uploads = [
+                (name, partial(pipeline.upload_service.upload, name, path, project_id=project_id))
+                for name, path in received
+            ]
+            _attach_in_background(project_id, uploads, file_roles, primary_index, pipeline)
 
-    model_attach_tracker.start(project_id, total=len(names))
-    background_tasks.add_task(
-        _attach_files_in_background,
-        project_id=project_id,
-        names=names,
-        contents=contents,
-        parsed_files=parsed_files,
-        file_roles=file_roles,
-        primary_index=primary_index,
-        service=service,
-        ifc_pipeline_service=ifc_pipeline_service,
-    )
-
+    background_tasks.add_task(attach_all)
     return ModelUploadResponse(success=True, files=[], processing=True)
 
 
-def _attach_files_in_background(
-    *,
+def _attach_in_background(
     project_id: int,
-    names: list[str],
-    contents: list[bytes],
-    parsed_files: list[dict],
-    file_roles: list[str],
-    primary_index: int,
-    service: ModelsService,
-    ifc_pipeline_service: IFCPipelineService,
+    uploads: list[tuple[str, Callable[[], StoredFile]]],
+    roles: list[str],
+    primary_index: int | None,
+    pipeline: IFCPipelineService,
 ) -> None:
-    """Store and attach every file, off the request/response cycle.
+    """Store and attach every model, after the response was sent.
 
-    Runs in a worker thread after the response is sent (see ``BackgroundTasks``
-    in :func:`upload_models`). Reports progress through
-    :mod:`app.services.model_attach_tracker` since there is no request left to
-    answer.
+    ``uploads`` pairs each file's name with the call that checks and stores it.
+    There is no request left to answer, so the outcome goes to
+    :mod:`app.services.model_attach_tracker`, which the browser polls.
     """
-    attached_count = 0
+    attached = 0
+    warnings: list[str] = []
     try:
-        for index, (name, content, parsed) in enumerate(zip(names, contents, parsed_files)):
-            stored = ifc_pipeline_service.upload_service.upload(
-                name, content, project_id=project_id, kind="ifc"
-            )
-            if not stored.success or stored.ref is None:
-                # The models stored before this one keep their rows. Rolling
-                # them back would delete bytes that are safely stored and
-                # correctly recorded to undo nothing.
-                model_attach_tracker.finish(
-                    project_id,
-                    error=(
-                        f"{name} could not be stored: {stored.error or 'unknown error'}. "
-                        f"{attached_count} of {len(names)} models were attached."
-                    ),
-                )
-                return
-
-            service.attach_model(
-                project_id,
-                file_path=stored.ref.storage_ref,
-                file_name=stored.ref.filename,
-                role=file_roles[index],
-                is_primary=index == primary_index,
-                project_code=parsed.get("project_code"),
-                originator=parsed.get("originator"),
-                volume_system=parsed.get("volume_system"),
-                level=parsed.get("level"),
-                type_code=parsed.get("type"),
-                role_iso=parsed.get("role"),
-                number=parsed.get("number"),
-                cde_state="WIP",
-            )
-            attached_count += 1
-            model_attach_tracker.progress(project_id, attached=attached_count)
-
-        primary = service.get_primary(project_id)
-        logger.info(
-            "Project IFC models attached project_id=%d count=%d primary=%s",
-            project_id,
-            attached_count,
-            (primary or {}).get("file_path"),
-        )
-        model_attach_tracker.finish(project_id)
-    except Exception as exc:
+        for index, (_, store) in enumerate(uploads):
+            stored = store()
+            pipeline.attach(project_id, stored, role=roles[index], is_primary=index == primary_index)
+            attached += 1
+            if stored.warning:
+                warnings.append(stored.warning)
+            model_attach_tracker.update(project_id, attached=attached)
+        error = None
+    except (FileRejected, UploadFailed) as exc:
+        error = str(exc)
+    except Exception:
         logger.exception("Background model attach failed project_id=%d", project_id)
-        model_attach_tracker.finish(project_id, error=str(exc))
+        error = f"{uploads[attached][0]} could not be attached."
+    # Models attached before the failure stay: they are safely stored and recorded.
+    if error and len(uploads) > 1:
+        error = f"{error} {attached} of {len(uploads)} models were attached."
+    model_attach_tracker.update(project_id, done=True, error=error, warning=" ".join(warnings) or None)
 
 
 @router.post(
@@ -300,15 +274,16 @@ def get_model_upload_url(
     project_id: int,
     payload: UploadUrlRequest,
     project: Annotated[dict, Depends(get_authorized_project)],
-    # Use any service that gives us access to ObjectStorage; ModelsService doesn't directly
-    # expose it, but IFCPipelineService does via upload_service, or we can just import it.
+    pipeline: Annotated[IFCPipelineService, Depends(get_ifc_pipeline_service)],
 ) -> UploadUrlResponse:
-    """Generate a direct-to-cloud upload URL for an IFC model.
-    
-    This avoids routing 50MB binaries through the FastAPI gateway. The client
-    PUTs the file to this URL, then calls `/confirm` to finalize the attachment.
+    """Let the browser send a model straight to storage, without passing through this server.
+
+    The client uploads to this URL, then calls ``/confirm`` or ``/replace-confirm``.
     """
-    raise FeatureNotAvailable("Model upload", spec="10")
+    target = pipeline.upload_service.create_upload_url(
+        payload.file_name, payload.size_bytes, project_id=project_id
+    )
+    return UploadUrlResponse(**target)
 
 
 @router.post(
@@ -321,95 +296,26 @@ def confirm_model_upload(
     project_id: int,
     payload: ModelConfirmRequest,
     project: Annotated[dict, Depends(get_authorized_project)],
-    service: Annotated[ModelsService, Depends(get_models_service)],
-    ifc_pipeline_service: Annotated[IFCPipelineService, Depends(get_ifc_pipeline_service)],
+    pipeline: Annotated[IFCPipelineService, Depends(get_ifc_pipeline_service)],
     background_tasks: BackgroundTasks,
 ) -> ModelUploadResponse:
-    """Confirm an IFC model was uploaded to storage and start background attachment.
-    
-    Unlike the old `/models` multipart endpoint, this receives no bytes.
-    The client already uploaded the file to Supabase using the URL from `/upload-url`.
-    """
-    # Note: We must fetch the object from storage or trust the client. 
-    # To keep it completely in the background like the multipart upload:
-    model_attach_tracker.start(project_id, total=1)
-    
-    # We create a modified background task that skips the initial "upload" 
-    # since it's already in storage. But the pipeline expects to parse it.
-    background_tasks.add_task(
-        _attach_pre_uploaded_file_in_background,
+    """Check and attach, in the background, a model the browser already sent to storage."""
+    store = partial(
+        pipeline.upload_service.register_pre_uploaded_file,
+        payload.file_name,
+        payload.storage_reference,
         project_id=project_id,
-        name=payload.file_name,
-        storage_reference=payload.storage_reference,
-        parsed={},
-        role=payload.role or DEFAULT_MODEL_ROLE,
-        is_primary=payload.is_primary,
-        service=service,
-        ifc_pipeline_service=ifc_pipeline_service,
     )
-
+    model_attach_tracker.start(project_id, total=1)
+    background_tasks.add_task(
+        _attach_in_background,
+        project_id,
+        [(payload.file_name, store)],
+        [payload.role or DEFAULT_MODEL_ROLE],
+        0 if payload.is_primary else None,
+        pipeline,
+    )
     return ModelUploadResponse(success=True, files=[], processing=True)
-
-
-def _attach_pre_uploaded_file_in_background(
-    *,
-    project_id: int,
-    name: str,
-    storage_reference: str,
-    parsed: dict,
-    role: str,
-    is_primary: bool,
-    service: ModelsService,
-    ifc_pipeline_service: IFCPipelineService,
-) -> None:
-    """Parse and attach a file already in storage, off the request/response cycle."""
-    try:
-        from app.services.object_storage import ObjectStorage
-        
-        # Verify it exists by materializing it
-        storage = ObjectStorage()
-        local_path = storage.materialize_local_path(storage_reference)
-        if not local_path or not local_path.exists():
-            raise FileNotFoundError(f"Uploaded file not found at {storage_reference}")
-            
-        stored = ifc_pipeline_service.upload_service.register_pre_uploaded_file(
-            filename=name, 
-            local_path=local_path,
-            storage_ref=storage_reference,
-            project_id=project_id, 
-            kind="ifc"
-        )
-        if not stored.success or stored.ref is None:
-            model_attach_tracker.finish(project_id, error=f"{name} could not be stored: {stored.error}")
-            return
-            
-        service.attach_model(
-            project_id,
-            file_path=stored.ref.storage_ref,
-            file_name=stored.ref.filename,
-            role=role,
-            is_primary=is_primary,
-            project_code=parsed.get("project_code"),
-            originator=parsed.get("originator"),
-            volume_system=parsed.get("volume_system"),
-            level=parsed.get("level"),
-            type_code=parsed.get("type"),
-            role_iso=parsed.get("role"),
-            number=parsed.get("number"),
-            cde_state="WIP",
-        )
-        model_attach_tracker.progress(project_id, attached=1)
-        
-        primary = service.get_primary(project_id)
-        logger.info(
-            "Project IFC model attached (presigned) project_id=%d primary=%s",
-            project_id,
-            (primary or {}).get("file_path"),
-        )
-        model_attach_tracker.finish(project_id)
-    except Exception as exc:
-        logger.exception("Background model attach failed project_id=%d", project_id)
-        model_attach_tracker.finish(project_id, error=str(exc))
 
 
 @router.get(
@@ -436,6 +342,7 @@ def get_attach_status(
         total=job.total,
         attached=job.attached,
         error=job.error,
+        warning=job.warning,
     )
 
 
@@ -569,11 +476,11 @@ def update_model(
     response_model=ModelResponse,
     summary="Replace the stored IFC file of an attached model with a new upload",
 )
-async def replace_model(
+def replace_model(
     model_id: int,
     project_id: int,
     project: Annotated[dict, Depends(get_authorized_project)],
-    service: Annotated[ModelsService, Depends(get_models_service)],
+    pipeline: Annotated[IFCPipelineService, Depends(get_ifc_pipeline_service)],
     file: Annotated[UploadFile, File(description="Replacement IFC model")],
 ) -> ModelResponse:
     """Swap an attached model's bytes for a new upload, in place.
@@ -584,11 +491,22 @@ async def replace_model(
     ``projects.ifc_file_path`` is repointed at the new object.
 
     Raises:
-        HTTPException: 400 if the upload is not an ``.ifc`` file, exceeds the
-            size limit, or is otherwise invalid; 404 if the project does not
-            exist or holds no such model.
+        HTTPException: 404 if the project does not exist or holds no such model.
+        FileRejected: answered as 400, if the upload fails a check.
     """
-    raise FeatureNotAvailable("Model replacement", spec="10")
+    with TemporaryDirectory(prefix="bim-guard-upload-") as folder:
+        [(name, path)] = _receive([file], Path(folder))
+        stored = pipeline.upload_service.upload(name, path, project_id=project_id)
+    return _replaced(project_id, model_id, stored, pipeline)
+
+
+def _replaced(
+    project_id: int, model_id: int, stored: StoredFile, pipeline: IFCPipelineService
+) -> ModelResponse:
+    row = pipeline.replace(project_id, model_id, stored)
+    if row is None:
+        raise _not_found(project_id, model_id)
+    return ModelResponse(**{"project_id": project_id, **row})
 
 
 @router.post(
@@ -601,13 +519,13 @@ def replace_model_confirm(
     project_id: int,
     payload: ModelReplaceConfirmRequest,
     project: Annotated[dict, Depends(get_authorized_project)],
-    service: Annotated[ModelsService, Depends(get_models_service)],
+    pipeline: Annotated[IFCPipelineService, Depends(get_ifc_pipeline_service)],
 ) -> ModelResponse:
-    """Swap an attached model's bytes using an already-uploaded direct-to-cloud file.
-    
-    Like the old `/replace` endpoint, but without routing the file through FastAPI.
-    """
-    raise FeatureNotAvailable("Model replacement", spec="10")
+    """Like ``/replace``, for a file the browser already sent to storage."""
+    stored = pipeline.upload_service.register_pre_uploaded_file(
+        payload.file_name, payload.storage_reference, project_id=project_id
+    )
+    return _replaced(project_id, model_id, stored, pipeline)
 
 
 @router.delete(

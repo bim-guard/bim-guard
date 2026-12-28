@@ -192,6 +192,7 @@ class ModelsService:
         suitability_code: str | None = None,
         revision_code: str | None = None,
         cde_state: str = "WIP",
+        validation_status: str = "unknown",
     ) -> dict:
         """Attach one IFC model to a project and return the row written.
 
@@ -211,6 +212,8 @@ class ModelsService:
             originator: ISO 19650 originator code. Defaults to the owning
                 project's own ``originator`` (itself defaulted from the
                 organization's code at project-creation time) when not given.
+            validation_status: ``validated``, ``not_validated`` when the validation
+                service failed, or ``unknown`` for a file that was never put through it.
 
         Returns:
             The inserted row.
@@ -252,6 +255,7 @@ class ModelsService:
             "suitability_code": suitability_code or "S0",
             "revision_code": revision_code or "P01.01",
             "cde_state": cde_state or "WIP",
+            "validation_status": validation_status,
             "ifc_schema": summary.schema,
             "authoring_application": summary.authoring_application,
             "storey_count": summary.storey_count,
@@ -425,29 +429,32 @@ class ModelsService:
         logger.info("IFC file updated project_id=%d file_id=%s fields=%s", project_id, file_id, list(updates))
         return {**target, **updates}
 
+    def uses_file(self, project_id: int, file_path: str) -> bool:
+        """Whether one of the project's models points to this stored file."""
+        return any(row.get("file_path") == file_path for row in self._read_rows(project_id))
+
     def replace_model(
         self,
         project_id: int,
         file_id: int,
         *,
-        content: bytes,
+        storage_reference: str,
         file_name: str,
+        validation_status: str = "unknown",
     ) -> dict | None:
-        """Replace the stored bytes of an attached model with a new upload.
+        """Point an attached model at a new stored file, and delete the old one.
 
-        The old storage object is deleted only after the new one is written,
-        so a failed upload never leaves the row pointing at nothing. The
-        replacement is re-summarized immediately -- a stale schema/element
-        count from the file it replaced would be a worse display than a
-        moment of "Loading models..." during the swap. If the replaced file
-        was primary, ``projects.ifc_file_path`` is repointed at the new
-        object so every reader that predates this table still resolves it.
+        The old object is deleted only after the row points to the new one, so a
+        failure never leaves the row pointing at nothing. The summary is read again
+        from the new file. If the model is primary, ``projects.ifc_file_path``
+        follows, so every reader that predates this table still resolves it.
 
         Args:
             project_id: Project owning the row.
             file_id: ``project_ifc_files.id`` to replace.
-            content: New IFC file bytes.
+            storage_reference: Where the new file is stored.
             file_name: Display name for the replacement.
+            validation_status: Whether the new file was validated.
 
         Returns:
             The updated row, or ``None`` if the project holds no such row.
@@ -465,12 +472,12 @@ class ModelsService:
             return None
 
         old_file_path = target.get("file_path") or ""
-        new_file_path = self._storage.save_upload(file_name, content, "uploads/ifc")
-        summary = self._extract_summary(new_file_path)
+        summary = self._extract_summary(storage_reference)
 
         updates = {
-            "file_path": new_file_path,
-            "file_name": (file_name or "").strip() or Path(new_file_path.replace("\\", "/")).name,
+            "file_path": storage_reference,
+            "file_name": file_name,
+            "validation_status": validation_status,
             "ifc_schema": summary.schema,
             "authoring_application": summary.authoring_application,
             "storey_count": summary.storey_count,
@@ -481,9 +488,9 @@ class ModelsService:
         self._invalidate(project_id)
 
         if target.get("is_primary"):
-            self._mirror_attach(project_id, new_file_path)
+            self._mirror_attach(project_id, storage_reference)
 
-        if old_file_path and old_file_path != new_file_path:
+        if old_file_path and old_file_path != storage_reference:
             try:
                 self._storage.delete(old_file_path)
             except Exception:  # noqa: BLE001 - the row already points at the new file
@@ -495,69 +502,7 @@ class ModelsService:
                     exc_info=True,
                 )
 
-        logger.info("IFC file replaced project_id=%d file_id=%s ref=%s", project_id, file_id, new_file_path)
-        return {**target, **updates}
-
-    def replace_model_from_storage(
-        self,
-        project_id: int,
-        file_id: int,
-        *,
-        storage_reference: str,
-        file_name: str,
-    ) -> dict | None:
-        """Replace the stored bytes of an attached model with an already-uploaded object.
-
-        Args:
-            project_id: Project owning the row.
-            file_id: ``project_ifc_files.id`` to replace.
-            storage_reference: Existing storage reference (e.g. from `/upload-url`).
-            file_name: Display name for the replacement.
-        """
-        target = next(
-            (row for row in self._read_rows(project_id) if row.get("id") == file_id),
-            None,
-        )
-        if target is None:
-            logger.warning(
-                "IFC file not replaced; no such file project_id=%d file_id=%s",
-                project_id,
-                file_id,
-            )
-            return None
-
-        old_file_path = target.get("file_path") or ""
-        new_file_path = storage_reference
-        summary = self._extract_summary(new_file_path)
-
-        updates = {
-            "file_path": new_file_path,
-            "file_name": (file_name or "").strip() or Path(new_file_path.replace("\\", "/")).name,
-            "ifc_schema": summary.schema,
-            "authoring_application": summary.authoring_application,
-            "storey_count": summary.storey_count,
-            "element_count": summary.element_count,
-            "discipline_summary": summary.discipline_summary,
-        }
-        self._ifc_files.update(updates=updates, pk_values=file_id)
-        self._invalidate(project_id)
-
-        if target.get("is_primary"):
-            self._mirror_attach(project_id, new_file_path)
-
-        if old_file_path and old_file_path != new_file_path:
-            try:
-                self._storage.delete(old_file_path)
-            except Exception:  # noqa: BLE001
-                logger.warning(
-                    "Old IFC object not deleted after replace project_id=%d file_id=%s ref=%s",
-                    project_id,
-                    file_id,
-                    old_file_path,
-                    exc_info=True,
-                )
-
-        logger.info("IFC file replaced from storage project_id=%d file_id=%s ref=%s", project_id, file_id, new_file_path)
+        logger.info("IFC file replaced project_id=%d file_id=%s ref=%s", project_id, file_id, storage_reference)
         return {**target, **updates}
 
     def delete_model(self, project_id: int, file_id: int) -> dict | None:

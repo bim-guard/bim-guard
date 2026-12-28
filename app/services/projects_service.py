@@ -11,7 +11,6 @@ from app.constants import (
     ANALYSIS_TYPES,
     normalize_analysis_type,
 )
-from app.document_upload_validation import md5_hex, safe_upload_name
 from app.logging_config import get_logger
 from app.services.object_storage import ObjectStorage
 from app.services.persistence import PersistenceService
@@ -143,65 +142,6 @@ class ProjectsService:
     def get_project(self, project_id: int):
         """Return a single project by primary key."""
         return self._projects.get(project_id)
-
-    async def prepare_ifc_upload(self, ifc_file) -> tuple[str, str]:
-        """Validate and persist an uploaded IFC file, returning path and MD5 hash."""
-        if not ifc_file or not getattr(ifc_file, "filename", None):
-            logger.warning("Skipped IFC upload because no file was supplied")
-            return "", ""
-
-        filename = safe_upload_name(ifc_file.filename)
-        lower_name = filename.lower()
-        if not (lower_name.endswith(".ifc") or lower_name.endswith(".ifczip") or lower_name.endswith(".zip")):
-            logger.warning("Rejected non-IFC project upload filename=%s", filename)
-            return "", ""
-
-        content = await ifc_file.read()
-        if not content:
-            logger.warning("Rejected empty IFC upload filename=%s", filename)
-            return "", ""
-
-        is_zip = content.startswith(b"PK\x03\x04") or lower_name.endswith((".ifczip", ".zip"))
-        if is_zip:
-            try:
-                import io
-                import zipfile
-
-                with zipfile.ZipFile(io.BytesIO(content)) as zf:
-                    ifc_names = [
-                        n
-                        for n in zf.namelist()
-                        if n.lower().endswith(".ifc") and not n.startswith("__MACOSX/")
-                    ]
-                    if not ifc_names:
-                        names = [
-                            n
-                            for n in zf.namelist()
-                            if not n.startswith("__MACOSX/") and not n.endswith("/")
-                        ]
-                        if len(names) == 1:
-                            ifc_names = names
-                    if not ifc_names:
-                        logger.warning("Rejected ZIP upload with no IFC model inside filename=%s", filename)
-                        return "", ""
-                    with zf.open(ifc_names[0]) as member:
-                        header_probe = member.read(256).lstrip(b"\xef\xbb\xbf \t\n\r")
-            except Exception as exc:
-                logger.warning(
-                    "Rejected corrupted compressed IFC upload filename=%s error=%s", filename, exc
-                )
-                return "", ""
-        else:
-            header_probe = content[:256].lstrip(b"\xef\xbb\xbf \t\n\r")
-
-        if not header_probe.startswith(b"ISO-10303-21;"):
-            logger.warning("Rejected IFC upload with invalid signature filename=%s", filename)
-            return "", ""
-
-        ifc_md5_hash = md5_hex(content)
-        storage_ref = self._storage.save_upload(filename, content, "uploads/ifc")
-        logger.info("IFC upload prepared filename=%s bytes=%d", filename, len(content))
-        return storage_ref, ifc_md5_hash
 
     def create_project(
         self,

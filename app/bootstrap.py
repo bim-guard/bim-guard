@@ -30,6 +30,7 @@ from app.services.digital_inspector_service import DigitalInspectorService
 from app.services.document_access_service import DocumentAccessService
 from app.services.documents_service import DocumentService
 from app.services.evaluation_service import EvaluationService
+from app.services.file_upload_service import FileUploadService
 from app.services.github_repo_service import GitHubRepoService
 from app.services.graph_database import GraphService
 from app.services.graph_triplestore_service import GraphTriplestoreService
@@ -406,7 +407,10 @@ def build_default_container() -> ApplicationContainer:
         )
 
     analysis_service = AnalysisService()
-    ifc_pipeline_service = IFCPipelineService()
+    ifc_pipeline_service = IFCPipelineService(
+        models_service=models_service,
+        upload_service=FileUploadService(storage=storage),
+    )
 
     # 5. Physics & Architectural Engines & Registry
     registry = RuleEngineRegistry()

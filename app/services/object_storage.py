@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import os
+import re
 import threading
 import uuid
 from pathlib import Path
+from typing import BinaryIO
 
 import httpx
 
 from app.environment import load_env_file
 from app.logging_config import get_logger
+from app.services.file_checks import CHUNK, write_within_limit
 from supabase import Client, ClientOptions, create_client
 
 load_env_file()
@@ -46,11 +49,15 @@ class ObjectStorage:
 
     def save_upload(self, filename: str, content: bytes, subdir: str) -> str:
         """Save uploaded content and return a persistent storage reference."""
-        safe_name = Path(filename).name
-        object_name = f"{uuid.uuid4().hex}_{safe_name}"
-        key = "/".join(part.strip("/") for part in [subdir, object_name] if part).strip("/")
+        return self._save(filename, content, len(content), subdir)
 
-        object_key = self._apply_prefix(key)
+    def save_file(self, filename: str, path: Path, subdir: str) -> str:
+        """Save a file from disk, sent in pieces, and return a persistent storage reference."""
+        with path.open("rb") as file:
+            return self._save(filename, file, path.stat().st_size, subdir)
+
+    def _save(self, filename: str, content: bytes | BinaryIO, size: int, subdir: str) -> str:
+        object_key = self._new_key(filename, subdir)
         try:
             self._supabase_client().storage.from_(self._bucket).upload(
                 path=object_key,
@@ -58,14 +65,14 @@ class ObjectStorage:
                 file_options={"upsert": "true"},
             )
         except Exception as exc:
-            logger.exception("Storage upload failed bucket=%s key=%s bytes=%d", self._bucket, object_key, len(content))
+            logger.exception("Storage upload failed bucket=%s key=%s bytes=%d", self._bucket, object_key, size)
             # Translate raw SDK / network errors into a concise message.  The
             # original exception is chained so tracebacks are not lost, but the
             # string that surfaces to the caller (and ultimately the user) never
             # leaks internal bucket names, paths, or SDK implementation details.
             msg = str(exc)
             if "payload too large" in msg.lower() or "entity too large" in msg.lower():
-                friendly = f"The file is too large for the storage backend ({len(content) // (1024 * 1024)} MB). Check the bucket's file_size_limit in Supabase Storage settings."
+                friendly = f"The file is too large for the storage backend ({size // (1024 * 1024)} MB). Check the bucket's file_size_limit in Supabase Storage settings."
             elif "not found" in msg.lower() or "bucket" in msg.lower():
                 friendly = "Storage bucket not found or inaccessible. Contact your administrator."
             elif "unauthorized" in msg.lower() or "jwt" in msg.lower() or "403" in msg:
@@ -75,8 +82,43 @@ class ObjectStorage:
             else:
                 friendly = f"The file could not be stored. Storage error: {msg}"
             raise OSError(friendly) from exc
-        logger.info("Storage upload complete bucket=%s key=%s bytes=%d", self._bucket, object_key, len(content))
+        logger.info("Storage upload complete bucket=%s key=%s bytes=%d", self._bucket, object_key, size)
         return f"sb://{self._bucket}/{object_key}"
+
+    def _new_key(self, filename: str, subdir: str) -> str:
+        """Build a unique object key. Storage refuses many characters, such as accents, so they go."""
+        safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(filename).name)[-100:]
+        return self._apply_prefix(f"{subdir.strip('/')}/{uuid.uuid4().hex}_{safe_name}".strip("/"))
+
+    def issued(self, reference: str, subdir: str) -> bool:
+        """Whether a reference has the form this service gives to new files in ``subdir``.
+
+        A reference sent back by a browser must pass this before anything reads or
+        deletes it: it could name another project's file, a path on this server or a URL.
+        """
+        folder = f"sb://{self._bucket}/{self._apply_prefix(subdir.strip('/'))}/"
+        name = reference.removeprefix(folder)
+        return name != reference and re.fullmatch(r"[0-9a-f]{32}_[A-Za-z0-9._-]+", name) is not None
+
+    def fetch(self, reference: str, max_bytes: int) -> Path:
+        """Download a stored file into the cache in pieces, giving up once it passes ``max_bytes``."""
+        url = self.create_signed_url(reference, expires_in=600)
+        if not url:
+            raise OSError("The uploaded file was not found in storage.")
+        cache_file = self._cache_dir / reference.removeprefix("sb://").split("/", 1)[1]
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        partial = cache_file.with_name(f"{cache_file.name}.{uuid.uuid4().hex}.part")
+        try:
+            with httpx.stream("GET", url, timeout=120.0) as response:
+                response.raise_for_status()
+                write_within_limit(response.iter_bytes(CHUNK), partial, max_bytes)
+            partial.replace(cache_file)
+        except httpx.HTTPError as exc:
+            logger.exception("Storage download failed ref=%s", reference)
+            raise OSError("The uploaded file could not be read from storage.") from exc
+        finally:
+            partial.unlink(missing_ok=True)
+        return cache_file
 
     def materialize_local_path(self, reference: str) -> Path | None:
         """Return a local path for parsing/serving, downloading remote objects when needed."""
@@ -199,11 +241,7 @@ class ObjectStorage:
         Generate a short-lived URL for direct client-side upload to Supabase Storage.
         Returns a dictionary with 'signed_url', 'storage_reference', and 'token'.
         """
-        safe_name = Path(filename).name
-        object_name = f"{uuid.uuid4().hex}_{safe_name}"
-        key = "/".join(part.strip("/") for part in [subdir, object_name] if part).strip("/")
-
-        object_key = self._apply_prefix(key)
+        object_key = self._new_key(filename, subdir)
         try:
             res = self._supabase_client().storage.from_(self._bucket).create_signed_upload_url(object_key)
             

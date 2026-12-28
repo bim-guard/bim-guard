@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Annotated, Any
 
 from fastapi import (
@@ -16,13 +18,11 @@ from fastapi import (
     UploadFile,
     status,
 )
-from starlette.concurrency import run_in_threadpool
 
 from app.api.dependencies import (
     get_arch_analysis_service,
     get_ifc_pipeline_service,
     get_membership_service,
-    get_models_service,
     get_profile_service,
     get_projects_service,
     get_report_service,
@@ -50,9 +50,9 @@ from app.modules.pipeline_io.analysis_result_exporter import export
 from app.services.analysis_result_service import AnalysisResultService
 from app.services.analysis_runner import RUNNABLE_SLUGS, run_analysis
 from app.services.arch_analysis_service import ArchAnalysisService
+from app.services.file_checks import check_name_and_size, read_chunks, write_within_limit
 from app.services.ifc_pipeline_service import IFCPipelineService
 from app.services.membership_service import MembershipService
-from app.services.models_service import ModelsService
 from app.services.profile_service import ProfileService
 from app.services.projects_service import ProjectsService
 from app.services.report_service import ReportService
@@ -97,65 +97,26 @@ def get_authorized_project_for_analyze_flexible(
 
 
 @router.post("/upload", response_model=IfcUploadAttachResponse, summary="Attach an IFC model to a project")
-async def analyze_upload_ifc(
+def analyze_upload_ifc(
     project_id: Annotated[int, Form(...)],
     ifc_file: Annotated[UploadFile, File(...)],
     project_access: Annotated[ProjectAccessChecker, Depends(get_project_access_checker)],
-    models_service: Annotated[ModelsService, Depends(get_models_service)],
     ifc_pipeline_service: Annotated[IFCPipelineService, Depends(get_ifc_pipeline_service)],
 ) -> IfcUploadAttachResponse:
-    """Upload and attach an IFC model to a project."""
-    # Checked before the body is read so a caller without access never gets
-    # their upload buffered.
-    await run_in_threadpool(project_access, project_id)
-    content = await ifc_file.read()
-    # Pre-flight validation (decodes and regex-scans the whole
-    # file), the storage upload and the model summary parse are all blocking.
-    # Run them off the event loop so one upload does not stall every other
-    # request, SSE streams included, on this worker.
-    return await run_in_threadpool(
-        _attach_uploaded_ifc,
-        project_id,
-        ifc_file.filename,
-        content,
-        models_service,
-        ifc_pipeline_service,
-    )
-
-
-def _attach_uploaded_ifc(
-    project_id: int,
-    filename: str | None,
-    content: bytes,
-    models_service: ModelsService,
-    ifc_pipeline_service: IFCPipelineService,
-) -> IfcUploadAttachResponse:
-    """Synchronous body of :func:`analyze_upload_ifc`."""
-    if not filename or not filename.lower().endswith((".ifc", ".ifczip", ".zip")):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="A valid .ifc, .ifczip, or .zip file is required.",
-        )
-
-    response = ifc_pipeline_service.upload_service.upload(
-        filename, content, project_id=project_id, kind="ifc"
-    )
-    if not response.success:
-        raise HTTPException(
-            status_code=status.HTTP_501_NOT_IMPLEMENTED, detail=response.error or "Upload failed."
-        )
-
-    models_service.attach_model(
-        project_id,
-        file_path=response.ref.storage_ref,
-        file_name=response.ref.filename,
-        is_primary=True,
-    )
+    """Upload an IFC model and attach it to a project as the primary one."""
+    project_access(project_id)
+    name = check_name_and_size(ifc_file.filename, ifc_file.size)
+    with TemporaryDirectory(prefix="bim-guard-upload-") as folder:
+        path = Path(folder) / "upload"
+        write_within_limit(read_chunks(ifc_file.file), path)
+        stored = ifc_pipeline_service.upload_service.upload(name, path, project_id=project_id)
+    ifc_pipeline_service.attach(project_id, stored, is_primary=True)
     return IfcUploadAttachResponse(
         success=True,
-        filename=response.ref.filename,
-        size_bytes=response.ref.size_bytes,
-        sha256=response.ref.file_hash_sha256,
+        filename=stored.filename,
+        size_bytes=stored.size_bytes,
+        sha256=stored.file_hash_sha256,
+        validation_status=stored.validation_status,
     )
 
 
