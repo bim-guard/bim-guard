@@ -64,6 +64,8 @@ class Bucket:
             self.objects.pop(path, None)
 
     def answer(self, request: httpx.Request) -> httpx.Response:
+        if request.headers.get("apikey") != "server-key":
+            return httpx.Response(401)  # as our gateway does, even for a signed address
         content = self.objects.get(request.url.path[1:])
         return httpx.Response(404) if content is None else httpx.Response(200, content=content)
 
@@ -112,7 +114,8 @@ class Site:
 def site(tmp_path, monkeypatch):
     site = Site(tmp_path)
     server = httpx.Client(transport=httpx.MockTransport(site.bucket.answer))
-    monkeypatch.setattr(httpx, "stream", lambda method, url, **_: server.stream(method, url))
+    monkeypatch.setattr(httpx, "stream", lambda method, url, headers=None, **_: server.stream(method, url, headers=headers))
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "server-key")
     monkeypatch.setitem(app.dependency_overrides, get_ifc_pipeline_service, lambda: site.pipeline)
     monkeypatch.setitem(app.dependency_overrides, get_models_service, lambda: site.models_service)
     monkeypatch.setitem(app.dependency_overrides, get_authorized_project, lambda: {"id": PROJECT})
