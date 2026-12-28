@@ -20,6 +20,7 @@ PARTIAL rather than an asserted FAIL.
 """
 
 import re
+from typing import Any
 
 from bimguard_core._helpers.room_types import (
     ROOM_SCOPE_KEYS,
@@ -196,51 +197,142 @@ class ComplianceComparator:
 
     # ── Private ───────────────────────────────────────────────────────────────
 
-    def _evaluate_rule(self, item: dict) -> dict:
-        operator  = item.get("operator", "")
-        check_val = item.get("check_value")
-        val_min   = item.get("value_min")
-        val_max   = item.get("value_max")
-        unit      = item.get("unit", "")
-        elements  = item.get("elements", [])
+    @staticmethod
+    def _missing_record(el: dict) -> dict:
+        return {
+            "element_name": el.get("name", ""),
+            "guid": el.get("guid", ""),
+            "storey": el.get("storey") or "—",
+            "space": el.get("space") or "—",
+        }
 
-        # unique_within_scope compares elements to EACH OTHER (grouped by
-        # location), not to a fixed threshold — it can't share the per-element
-        # loop below, which only ever looks at one element at a time.
+    @staticmethod
+    def _rollup_rule_status(
+        fail_count: int,
+        missing_count: int,
+        pass_count: int,
+        waived_count: int,
+        not_applicable_count: int,
+    ) -> str:
+        if fail_count > 0:
+            return "FAIL"
+        if missing_count > 0 and pass_count == 0:
+            return "MISSING_DATA"
+        if missing_count > 0:
+            return "PARTIAL"
+        if pass_count > 0:
+            return "PASS"
+        if waived_count > 0:
+            return "WAIVED"
+        if not_applicable_count > 0:
+            return "NOT_APPLICABLE"
+        return "PASS"
+
+    def _evaluate_element(
+        self,
+        el: dict,
+        *,
+        operator: str,
+        check_val,
+        val_min,
+        val_max,
+        unit: str,
+        name_pattern: str,
+        compare_property: str,
+        property_name: str,
+        rule_names_not_defined: bool,
+        exceptions: list[dict],
+    ) -> tuple[str, Any, str, dict | None, list[str]]:
+        """Evaluate a single in-scope element, returning (status, actual, reason, waiver, notes)."""
+        actual = el.get("actual_value")
+
+        if _is_not_defined(actual) and not rule_names_not_defined:
+            return "MISSING", actual, "value is NOTDEFINED in the model", None, []
+
+        if operator in ("exists", "not_exists"):
+            present = actual is not None
+            wanted = operator == "exists"
+            if present == wanted:
+                return "PASS", actual, "", None, []
+            reason = (
+                (el.get("missing_reason") or "property missing")
+                if wanted
+                else "property should not exist"
+            )
+            return "FAIL", actual, reason, None, []
+
+        if operator == "field_consistency":
+            compare_val = el.get("resolved_compare_value")
+            derived = self._apply_name_pattern(actual, name_pattern) if actual is not None else None
+            if derived is None or compare_val is None:
+                which = property_name if derived is None else compare_property
+                return "MISSING", actual, f"{which} not found", None, []
+            ok = str(derived).strip().casefold() == str(compare_val).strip().casefold()
+            reason = (
+                ""
+                if ok
+                else f'{property_name}="{derived}" does not match {compare_property}="{compare_val}"'
+            )
+            return ("PASS" if ok else "FAIL"), actual, reason, None, []
+
+        if actual is None:
+            return "MISSING", actual, el.get("missing_reason") or "property not found", None, []
+
+        el_val_min = el.get("resolved_value_min")
+        el_val_min = el_val_min if el_val_min is not None else val_min
+        el_val_max = el.get("resolved_value_max")
+        el_val_max = el_val_max if el_val_max is not None else val_max
+
+        passed, reason = self._compare(operator, actual, check_val, el_val_min, el_val_max, unit)
+        if passed:
+            return "PASS", actual, "", None, []
+
+        waiver, notes = self._waiver_for(exceptions, el)
+        if waiver is not None:
+            ref = waiver.get("reference") or "exemption"
+            label = waiver.get("label") or ref
+            waiver_record = {
+                "element_name": el.get("name"),
+                "guid": el.get("guid"),
+                "exemption_ref": ref,
+                "exemption_label": label,
+                "waived_reason": reason,
+            }
+            return "WAIVED", actual, f"{reason} — waived by {ref} ({label})", waiver_record, notes
+        return "FAIL", actual, reason, None, notes
+
+    def _evaluate_rule(self, item: dict) -> dict:
+        operator = item.get("operator", "")
+        check_val = item.get("check_value")
+        val_min = item.get("value_min")
+        val_max = item.get("value_max")
+        unit = item.get("unit", "")
+        elements = item.get("elements", [])
+
         if operator == "unique_within_scope":
             return self._evaluate_uniqueness_rule(item)
 
         if not elements:
             return self._result(item, "NO_ELEMENTS", 0, 0, 0, 0, [], [], [])
 
-        # Scope narrowing and waivers. A rule carrying neither -- which is
-        # every rule seeded before BIMGUARD-PC-001 -- takes the original path
-        # untouched: `scope` stays empty, `_evaluate_predicate` returns MATCH
-        # for it without inspecting the element, and no waiver is consulted
-        # because failures only look at `exceptions` when it is non-empty.
         scope = item.get("applies_when") or {}
         exceptions = item.get("exceptions") or []
 
         not_applicable_count = waived_count = 0
+        pass_count = fail_count = missing_count = 0
         undetermined_notes: list[str] = []
         waivers: list[dict] = []
-
-        pass_count = fail_count = missing_count = 0
         failures: list[dict] = []
         missing_elements: list[dict] = []
         all_elements: list[dict] = []
+
         name_pattern = str(item.get("name_pattern") or "")
         compare_property = str(item.get("compare_property") or "")
         property_name = str(item.get("property_name") or "")
-        # A rule written about NOTDEFINED itself ("PredefinedType must not be
-        # NOTDEFINED") has to see the raw value, or it could never fail.
         rule_names_not_defined = _NOT_DEFINED in str(check_val).upper()
 
         for el in elements:
             actual = el.get("actual_value")
-
-            # Scope gate. Runs before the operator so an out-of-scope element
-            # is never measured against a threshold that does not govern it.
             scope_notes: list[str] = []
             if scope:
                 outcome, details = self._evaluate_predicate(scope, el)
@@ -251,171 +343,56 @@ class ComplianceComparator:
                     )
                     continue
                 if outcome == UNDETERMINED:
-                    # Kept in scope deliberately: an unevaluable narrowing must
-                    # not suppress the check.
                     undetermined_notes.extend(details)
                     scope_notes = list(details)
 
-            # NOTDEFINED is the exporter saying it has no value. Counting it
-            # as present passed "must exist" and "documented" rules on
-            # elements that state nothing, so it is reported MISSING for
-            # every operator, with the raw value kept for the reviewer.
-            if _is_not_defined(actual) and not rule_names_not_defined:
+            outcome_tag, actual, reason, waiver_record, notes = self._evaluate_element(
+                el,
+                operator=operator,
+                check_val=check_val,
+                val_min=val_min,
+                val_max=val_max,
+                unit=unit,
+                name_pattern=name_pattern,
+                compare_property=compare_property,
+                property_name=property_name,
+                rule_names_not_defined=rule_names_not_defined,
+                exceptions=exceptions,
+            )
+            undetermined_notes.extend(notes)
+
+            if outcome_tag == "MISSING":
                 missing_count += 1
-                missing_elements.append({
-                    "element_name": el.get("name", ""),
-                    "guid": el.get("guid", ""),
-                    "storey": el.get("storey") or "—",
-                    "space": el.get("space") or "—",
-                })
-                all_elements.append(
-                    self._entry(el, actual, "MISSING", "value is NOTDEFINED in the model", scope_notes)
-                )
-                continue
-
-            if operator in ("exists", "not_exists"):
-                present = actual is not None
-                wanted  = operator == "exists"
-                if present == wanted:
-                    pass_count += 1
-                    all_elements.append(self._entry(el, actual, "PASS", "", scope_notes))
-                else:
-                    reason = (
-                        (el.get("missing_reason") or "property missing")
-                        if wanted
-                        else "property should not exist"
-                    )
-                    fail_count += 1
-                    failures.append(self._failure(el, actual, reason, scope_notes))
-                    all_elements.append(self._entry(el, actual, "FAIL", reason, scope_notes))
-                continue
-
-            if operator == "field_consistency":
-                # Compare prop_name's value (optionally transformed by
-                # name_pattern, e.g. extracting "CVO14" out of the longer
-                # Name "CVO_90cm_FSR_TES_14") against compare_property's own
-                # value, both fetched from this SAME element by Module 2.
-                compare_val = el.get("resolved_compare_value")
-                derived = (
-                    self._apply_name_pattern(actual, name_pattern)
-                    if actual is not None
-                    else None
-                )
-                if derived is None or compare_val is None:
-                    missing_count += 1
-                    which = property_name if derived is None else compare_property
-                    missing_elements.append({
-                        "element_name": el.get("name", ""),
-                        "guid": el.get("guid", ""),
-                        "storey": el.get("storey") or "—",
-                        "space": el.get("space") or "—",
-                    })
-                    all_elements.append(
-                        self._entry(el, actual, "MISSING", f"{which} not found", scope_notes)
-                    )
-                    continue
-                ok = str(derived).strip().casefold() == str(compare_val).strip().casefold()
-                reason = (
-                    "" if ok else
-                    f'{property_name}="{derived}" does not match '
-                    f'{compare_property}="{compare_val}"'
-                )
-                if ok:
-                    pass_count += 1
-                    all_elements.append(self._entry(el, actual, "PASS", "", scope_notes))
-                else:
-                    fail_count += 1
-                    failures.append(self._failure(el, actual, reason, scope_notes))
-                    all_elements.append(self._entry(el, actual, "FAIL", reason, scope_notes))
-                continue
-
-            if actual is None:
-                missing_count += 1
-                missing_elements.append({
-                    "element_name": el.get("name", ""),
-                    "guid": el.get("guid", ""),
-                    "storey": el.get("storey") or "—",
-                    "space": el.get("space") or "—",
-                })
-                all_elements.append(
-                    self._entry(el, actual, "MISSING", el.get("missing_reason") or "property not found", scope_notes)
-                )
-                continue
-
-            # Property-referencing bounds (value_min_property / value_max_property)
-            # are resolved per-element by Module 2 since each element can have a
-            # different reference value (e.g. each stair flight's own Run).
-            # Fall back to the rule-level numeric bound when no per-element
-            # bound was resolved (either the rule uses a fixed value, or the
-            # referenced property wasn't found on this element).
-            el_val_min = el.get("resolved_value_min")
-            el_val_min = el_val_min if el_val_min is not None else val_min
-            el_val_max = el.get("resolved_value_max")
-            el_val_max = el_val_max if el_val_max is not None else val_max
-
-            passed, reason = self._compare(operator, actual, check_val, el_val_min, el_val_max, unit)
-            if passed:
+                missing_elements.append(self._missing_record(el))
+            elif outcome_tag == "PASS":
                 pass_count += 1
-                all_elements.append(self._entry(el, actual, "PASS", "", scope_notes))
+            elif outcome_tag == "WAIVED":
+                waived_count += 1
+                if waiver_record is not None:
+                    waivers.append(waiver_record)
             else:
-                # Waiver gate. Only a failing element is worth testing against
-                # the exemptions, and only this comparison path carries them
-                # today -- the exists/not_exists and field_consistency paths
-                # above are reached only by rules with no `exceptions`, so
-                # routing them through the same gate would be dead code.
-                waiver, notes = self._waiver_for(exceptions, el)
-                undetermined_notes.extend(notes)
-                if waiver is not None:
-                    ref = waiver.get("reference") or "exemption"
-                    label = waiver.get("label") or ref
-                    waived_count += 1
-                    waivers.append(
-                        {
-                            "element_name": el.get("name"),
-                            "guid": el.get("guid"),
-                            "exemption_ref": ref,
-                            "exemption_label": label,
-                            "waived_reason": reason,
-                        }
-                    )
-                    all_elements.append(
-                        self._entry(el, actual, "WAIVED", f"{reason} — waived by {ref} ({label})", scope_notes)
-                    )
-                else:
-                    fail_count += 1
-                    failures.append(self._failure(el, actual, reason, scope_notes))
-                    all_elements.append(self._entry(el, actual, "FAIL", reason, scope_notes))
+                fail_count += 1
+                failures.append(self._failure(el, actual, reason, scope_notes))
 
-        # Status roll-up. The first four branches are the original ladder,
-        # still reached first and in the same order, so a rule carrying
-        # neither scope nor waivers resolves exactly as it did before. The two
-        # new terminal states are reachable only once every element has been
-        # gated away.
-        if fail_count > 0:
-            status = "FAIL"
-        elif missing_count > 0 and pass_count == 0:
-            status = "MISSING_DATA"
-        elif missing_count > 0:
-            status = "PARTIAL"
-        elif pass_count > 0:
-            status = "PASS"
-        elif waived_count > 0:
-            # Every failure was waived and nothing passed: a real outcome,
-            # distinct from PASS, that a reviewer must be able to see.
-            status = "WAIVED"
-        elif not_applicable_count > 0:
-            status = "NOT_APPLICABLE"
-        else:
-            status = "PASS"
+            all_elements.append(self._entry(el, actual, outcome_tag, reason, scope_notes))
 
-        result = self._result(item, status, pass_count, fail_count,
-                              missing_count, len(elements), failures, missing_elements,
-                              all_elements)
+        status = self._rollup_rule_status(
+            fail_count, missing_count, pass_count, waived_count, not_applicable_count
+        )
+        result = self._result(
+            item,
+            status,
+            pass_count,
+            fail_count,
+            missing_count,
+            len(elements),
+            failures,
+            missing_elements,
+            all_elements,
+        )
         result["not_applicable_count"] = not_applicable_count
         result["waived_count"] = waived_count
         result["waivers"] = waivers
-        # Deduplicated so one unsupported predicate is reported once, not once
-        # per element.
         result["undetermined_predicates"] = sorted(set(undetermined_notes))
         return result
 
