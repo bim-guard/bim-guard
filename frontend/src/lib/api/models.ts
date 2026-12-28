@@ -8,9 +8,50 @@ import type {
   ModelAttachStatusResponse,
   ModelListResponse,
   ModelUploadResponse,
+  UploadLimitsResponse,
+  UploadUrlResponse,
 } from "../types";
 import { withAuthToken } from "../authToken";
 import { API_BASE, apiFetch, apiFetchSurvivingRestart, handleResponse, storageUploadTarget } from "./client";
+
+/** Send a model straight to storage (resumable), and return the reference to confirm it with. */
+async function sendToStorage(
+  projectId: number,
+  file: File,
+  signal?: AbortSignal,
+  onSent?: (bytes: number) => void,
+): Promise<string> {
+  const contentType = file.type || "application/octet-stream";
+  const res = await apiFetch(`${API_BASE}/projects/${projectId}/models/upload-url`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ file_name: file.name, size_bytes: file.size, content_type: contentType }),
+    signal,
+  });
+  const { storage_reference, token } = await handleResponse<UploadUrlResponse>(res);
+  const tus = await import("tus-js-client");
+
+  await new Promise<void>((resolve, reject) => {
+    const upload = new tus.Upload(file, {
+      endpoint: `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/upload/resumable/sign`,
+      retryDelays: [0, 3000, 5000, 10000, 20000],
+      headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, "x-signature": token ?? "" },
+      uploadDataDuringCreation: true,
+      removeFingerprintOnSuccess: true,
+      metadata: { ...storageUploadTarget(storage_reference), contentType },
+      chunkSize: 6 * 1024 * 1024, // 6MB
+      onError: (err) => reject(new Error(`Storage upload failed: ${err.message}`)),
+      onProgress: (sent) => onSent?.(sent),
+      onSuccess: () => resolve(),
+    });
+    signal?.addEventListener("abort", () => {
+      upload.abort(true);
+      reject(new DOMException("Aborted", "AbortError"));
+    });
+    upload.start();
+  });
+  return storage_reference;
+}
 
 export const modelsApi = {
   async list(projectId: number): Promise<Model[]> {
@@ -79,164 +120,37 @@ export const modelsApi = {
     return handleResponse<Model>(res);
   },
 
+  /** The largest model file the server accepts. Never hardcode it: it is a server setting. */
+  async maxUploadBytes(): Promise<number> {
+    const res = await apiFetch(`${API_BASE}/models/upload-limits`);
+    return (await handleResponse<UploadLimitsResponse>(res)).max_upload_bytes;
+  },
+
   /** Replace an attached model's stored IFC file with a new direct-to-cloud upload, in place. */
   async replace(projectId: number, modelId: number, file: File, signal?: AbortSignal, onProgress?: (percent: number) => void): Promise<Model> {
-    // 1. Get presigned URL
-    const urlRes = await apiFetch(`${API_BASE}/projects/${projectId}/models/upload-url`, {
+    const storage_reference = await sendToStorage(projectId, file, signal, (sent) =>
+      onProgress?.(Math.round((sent / file.size) * 100)),
+    );
+    const res = await apiFetchSurvivingRestart(`${API_BASE}/models/${modelId}/replace-confirm?project_id=${projectId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_name: file.name, size_bytes: file.size, content_type: file.type || "application/octet-stream" }),
+      body: JSON.stringify({ storage_reference, file_name: file.name }),
       signal,
     });
-    const { signed_url, storage_reference, token } = await handleResponse<any>(urlRes);
-
-    // 2. Direct upload to Supabase via TUS for resumable upload
-    const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-    const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
-    const tus = await import("tus-js-client");
-    
-    await new Promise<void>((resolve, reject) => {
-      const upload = new tus.Upload(file, {
-        endpoint: `${SUPABASE_URL}/storage/v1/upload/resumable/sign`,
-        retryDelays: [0, 3000, 5000, 10000, 20000],
-        headers: {
-          apikey: SUPABASE_ANON_KEY,
-          'x-signature': token,
-        },
-        uploadDataDuringCreation: true,
-        removeFingerprintOnSuccess: true,
-        metadata: {
-          ...storageUploadTarget(storage_reference),
-          contentType: file.type || "application/octet-stream",
-        },
-        chunkSize: 6 * 1024 * 1024, // 6MB
-        onError: (err) => reject(new Error(`Storage upload failed: ${err.message}`)),
-        onProgress: (bytesUploaded, bytesTotal) => {
-          if (onProgress) {
-            onProgress(Math.round((bytesUploaded / bytesTotal) * 100));
-          }
-        },
-        onSuccess: () => resolve(),
-      });
-
-      if (signal) {
-        signal.addEventListener("abort", () => {
-          upload.abort(true);
-          reject(new DOMException("Aborted", "AbortError"));
-        });
-      }
-      upload.start();
-    });
-
-    // 3. Confirm replace with backend
-    const confirmRes = await apiFetchSurvivingRestart(`${API_BASE}/models/${modelId}/replace-confirm?project_id=${projectId}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        storage_reference,
-        file_name: file.name,
-      }),
-      signal,
-    });
-    return handleResponse<Model>(confirmRes);
+    return handleResponse<Model>(res);
   },
 
-  async upload(
-    projectId: number,
-    files: File[],
-    primaryIndex: number,
-    roles: string[],
-    options?: {
-      signal?: AbortSignal;
-      onUploadProgress?: (percent: number) => void;
-    }
-  ): Promise<ModelUploadResponse> {
-    let lastResponse: ModelUploadResponse | null = null;
-    let totalBytes = files.reduce((sum, f) => sum + f.size, 0);
-    let uploadedBytes = 0;
-
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const role = roles[i] || "";
-      const isPrimary = i === primaryIndex;
-
-      // 1. Get presigned URL
-      const urlRes = await apiFetch(`${API_BASE}/projects/${projectId}/models/upload-url`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ file_name: file.name, size_bytes: file.size, content_type: file.type || "application/octet-stream" }),
-        signal: options?.signal,
-      });
-      const { signed_url, storage_reference, token } = await handleResponse<any>(urlRes);
-
-      // 2. Direct upload to Supabase via TUS for resumable upload
-      const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-      const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
-      const tus = await import("tus-js-client");
-      
-      await new Promise<void>((resolve, reject) => {
-        const upload = new tus.Upload(file, {
-          endpoint: `${SUPABASE_URL}/storage/v1/upload/resumable/sign`,
-          retryDelays: [0, 3000, 5000, 10000, 20000],
-          headers: {
-            apikey: SUPABASE_ANON_KEY,
-            'x-signature': token,
-          },
-          uploadDataDuringCreation: true,
-          removeFingerprintOnSuccess: true,
-          metadata: {
-            ...storageUploadTarget(storage_reference),
-            contentType: file.type || "application/octet-stream",
-          },
-          chunkSize: 6 * 1024 * 1024, // 6MB
-          onError: (err) => reject(new Error(`Storage upload failed: ${err.message}`)),
-          onProgress: (bytesUploaded, bytesTotal) => {
-            if (options?.onUploadProgress) {
-              const overallPercent = Math.round(((uploadedBytes + bytesUploaded) / totalBytes) * 100);
-              options.onUploadProgress(overallPercent);
-            }
-          },
-          onSuccess: () => {
-            uploadedBytes += file.size;
-            resolve();
-          },
-        });
-
-        if (options?.signal) {
-          options.signal.addEventListener("abort", () => {
-            upload.abort(true);
-            reject(new DOMException("Aborted", "AbortError"));
-          });
-        }
-        upload.start();
-      });
-
-      // 3. Confirm upload with backend
-      const confirmRes = await apiFetchSurvivingRestart(`${API_BASE}/projects/${projectId}/models/confirm`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          storage_reference,
-          file_name: file.name,
-          is_primary: isPrimary,
-          role: role,
-        }),
-        signal: options?.signal,
-      });
-      lastResponse = await handleResponse<ModelUploadResponse>(confirmRes);
-    }
-
-    return lastResponse || { success: true, files: [], primary_id: null, processing: false };
-  },
-
-  /** Poll the background attach job started by `upload()`. */
+  /** Poll the background attach job started by a confirmed upload. */
   async attachStatus(projectId: number): Promise<ModelAttachStatusResponse> {
     const res = await apiFetch(`${API_BASE}/projects/${projectId}/models/attach-status`);
     return handleResponse<ModelAttachStatusResponse>(res);
   },
 
   /**
-   * Attach IFC models and wait for the background job to finish.
+   * Upload and attach IFC models one at a time, and return the server's warnings.
+   *
+   * Each model's job is waited for before the next upload starts: the server keeps
+   * one job per project, so a second one would hide why the first was rejected.
    */
   async uploadAndWait(
     projectId: number,
@@ -244,33 +158,41 @@ export const modelsApi = {
     primaryIndex: number,
     roles: string[],
     options?: {
-      onUploadProgress?: (percent: number) => void;
       onProgress?: (attached: number, total: number) => void;
       pollMs?: number;
       signal?: AbortSignal;
     },
-  ): Promise<void> {
-    const initial = await modelsApi.upload(projectId, files, primaryIndex, roles, {
-      signal: options?.signal,
-      onUploadProgress: options?.onUploadProgress,
-    });
-    if (!initial.processing) return;
+  ): Promise<string[]> {
+    const warnings: string[] = [];
+    for (const [index, file] of files.entries()) {
+      const storage_reference = await sendToStorage(projectId, file, options?.signal);
+      const res = await apiFetchSurvivingRestart(`${API_BASE}/projects/${projectId}/models/confirm`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storage_reference,
+          file_name: file.name,
+          is_primary: index === primaryIndex,
+          role: roles[index] || "",
+        }),
+        signal: options?.signal,
+      });
+      await handleResponse<ModelUploadResponse>(res);
 
-    const pollMs = options?.pollMs ?? 1500;
-    // eslint-disable-next-line no-constant-condition
-    while (true) {
-      if (options?.signal?.aborted) return;
-      await new Promise((resolve) => setTimeout(resolve, pollMs));
-      if (options?.signal?.aborted) return;
-      const job = await modelsApi.attachStatus(projectId);
-      // Wait, we queued multiple attachments but total might be wrong since we loop.
-      // But the progress callback still expects (attached, total).
-      options?.onProgress?.(job.attached, Math.max(job.total, files.length));
+      let job: ModelAttachStatusResponse;
+      do {
+        await new Promise((resolve) => setTimeout(resolve, options?.pollMs ?? 1500));
+        if (options?.signal?.aborted) return warnings;
+        job = await modelsApi.attachStatus(projectId);
+      } while (job.processing);
       if (job.error) {
-        throw new Error(job.error);
+        const count = index ? ` ${index} of ${files.length} models were attached.` : "";
+        throw new Error(job.error + count);
       }
-      if (!job.processing) return;
+      if (job.warning) warnings.push(job.warning);
+      options?.onProgress?.(index + 1, files.length);
     }
+    return warnings;
   },
 };
 

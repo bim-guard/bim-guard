@@ -6,7 +6,8 @@
   import { RadioGroupRoot, RadioGroupItem, Select, type SelectOption } from "./ui";
   import { modelsApi } from "../api";
   import { IFC_FILE_ROLES, type Model } from "../types";
-  import { partitionByUploadSize, describeOversizedFiles } from "../fileLimits";
+  import { partitionByUploadSize, describeOversizedFiles, formatFileSize } from "../fileLimits";
+  import { toasts } from "../toast.svelte";
   import { compressIfcFiles } from "../compressIfc";
 
   interface Props {
@@ -27,7 +28,11 @@
   let statusMessage = $state("");
   let isDragging = $state(false);
 
-  let totalSelectedMB = $derived(selectedFiles.reduce((s, f) => s + f.size, 0) / (1024 * 1024));
+  // Until the server's limit is known, nothing is refused here; the server still checks.
+  let maxBytes = $state(Infinity);
+  $effect(() => {
+    if (isOpen) modelsApi.maxUploadBytes().then((bytes) => (maxBytes = bytes)).catch(() => {});
+  });
   // Cancels the in-flight upload/attach-status poll if the component
   // unmounts mid-upload (navigating away) -- the modal's own Close button
   // already refuses to close while isSubmitting, but a route change
@@ -73,7 +78,7 @@
         );
         processedCandidates = compressedFiles;
       } catch (err) {
-        compressionWarning = "Client-side compression failed — uploading original .ifc files instead. They must be under the 50 MB limit.";
+        compressionWarning = "Client-side compression failed — uploading original .ifc files instead.";
         processedCandidates = rawFiles;
       } finally {
         isCompressing = false;
@@ -83,10 +88,10 @@
       processedCandidates = rawFiles;
     }
 
-    const { accepted, oversized } = partitionByUploadSize(processedCandidates);
+    const { accepted, oversized } = partitionByUploadSize(processedCandidates, maxBytes);
     selectedFiles = [...selectedFiles, ...accepted];
     roles = [...roles, ...accepted.map(() => "context")];
-    errorMessage = oversized.length ? describeOversizedFiles(oversized) : "";
+    errorMessage = oversized.length ? describeOversizedFiles(oversized, maxBytes) : "";
   }
 
   function handleDrop(e: DragEvent) {
@@ -116,13 +121,14 @@
     statusMessage = "Attaching models...";
     uploadAbortController = new AbortController();
     try {
-      await modelsApi.uploadAndWait(projectId, selectedFiles, primaryIndex, roles, {
+      const warnings = await modelsApi.uploadAndWait(projectId, selectedFiles, primaryIndex, roles, {
         onProgress: (attached, total) => {
           statusMessage = `Attaching models... (${attached}/${total})`;
         },
         signal: uploadAbortController.signal,
       });
       const updated = await modelsApi.list(projectId);
+      warnings.forEach((warning) => toasts.warning(warning));
       onUploaded(updated);
       reset();
     } catch (err: any) {
@@ -210,9 +216,9 @@
           <p class="text-micro text-fg-muted">
             Select the radio button to mark which file is the primary model.
           </p>
-          <p class="text-micro {totalSelectedMB > 50 ? 'text-critical font-medium' : 'text-fg-muted'}">
-            Total: {totalSelectedMB.toFixed(1)} MB / 50 MB limit
-          </p>
+          {#if maxBytes !== Infinity}
+            <p class="text-micro text-fg-muted">Limit: {formatFileSize(maxBytes)} per file</p>
+          {/if}
         </div>
       </div>
     {/if}

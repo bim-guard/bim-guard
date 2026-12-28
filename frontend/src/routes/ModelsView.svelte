@@ -608,6 +608,15 @@
                         {file.authoring_application}
                       </div>
                     {/if}
+                    {#if file.validation_status === "not_validated"}
+                      <Tooltip text="The validation service failed when this model was uploaded, so nobody knows whether it is sound. Upload it again to retry.">
+                        <span
+                          class="mt-1 inline-block rounded-md border border-warning-border bg-warning-bg px-2 py-0.5 text-micro font-semibold text-warning"
+                        >
+                          Not validated
+                        </span>
+                      </Tooltip>
+                    {/if}
                   </td>
                   <td class="px-4 py-3">
                     {#if file.is_primary}

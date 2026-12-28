@@ -64,9 +64,16 @@ export interface Model extends IsoGovernanceFieldsRequired {
   element_count?: number | null;
   /** Heuristic element-count breakdown by discipline (architectural/structural/mep/other). */
   discipline_summary?: Record<string, number>;
+  /** "not_validated": the validation service failed on this file. "unknown": it never went through it. */
+  validation_status?: "unknown" | "validated" | "not_validated";
   project_code?: string;
   cde_approved_by?: string;
   cde_approved_at?: string | null;
+}
+
+/** Mirrors UploadLimitsResponse. */
+export interface UploadLimitsResponse {
+  max_upload_bytes: number;
 }
 
 export interface UploadUrlRequest {
@@ -104,6 +111,8 @@ export interface ModelAttachStatusResponse {
   total: number;
   attached: number;
   error: string | null;
+  /** What to know about models that were attached: not validated, or with errors. */
+  warning: string | null;
 }
 
 /** A project's attached IFC models. Mirrors ModelListResponse. */

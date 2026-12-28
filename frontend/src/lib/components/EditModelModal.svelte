@@ -7,7 +7,8 @@
   import Select from "./ui/Select.svelte";
   import { modelsApi } from "../api";
   import { IFC_FILE_ROLES, type Model } from "../types";
-  import { MAX_IFC_UPLOAD_BYTES, describeOversizedFiles } from "../fileLimits";
+  import { describeOversizedFiles } from "../fileLimits";
+  import { toasts } from "../toast.svelte";
   import { toErrorLogEntry, type ErrorLogEntry } from "../utils/errorLog";
 
   interface Props {
@@ -37,6 +38,11 @@
   let errorLog: ErrorLogEntry[] = $state([]);
   let uploadAbortController: AbortController | null = null;
   let uploadProgress = $state(0);
+  // Until the server's limit is known, nothing is refused here; the server still checks.
+  let maxBytes = $state(Infinity);
+  $effect(() => {
+    if (isOpen) modelsApi.maxUploadBytes().then((bytes) => (maxBytes = bytes)).catch(() => {});
+  });
 
   onDestroy(() => {
     uploadAbortController?.abort();
@@ -64,8 +70,8 @@
   function handleReplacementInput(e: Event) {
     const input = e.target as HTMLInputElement;
     const picked = input.files?.[0] ?? null;
-    if (picked && picked.size > MAX_IFC_UPLOAD_BYTES) {
-      errorMessage = describeOversizedFiles([picked]);
+    if (picked && picked.size > maxBytes) {
+      errorMessage = describeOversizedFiles([picked], maxBytes);
       replacement = null;
     } else {
       replacement = picked;
@@ -89,6 +95,9 @@
       let updated: Model;
       if (replacement) {
         updated = await modelsApi.replace(projectId, file.id, replacement, uploadAbortController.signal, (p) => { uploadProgress = p; });
+        if (updated.validation_status === "not_validated") {
+          toasts.warning(`Replaced, but not validated: ${updated.file_name}.`);
+        }
       }
       updated = await modelsApi.update(projectId, file.id, {
         file_name: fileName.trim(),
