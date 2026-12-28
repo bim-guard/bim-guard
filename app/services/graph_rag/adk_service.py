@@ -2,7 +2,6 @@
 
 import json
 from typing import Any, AsyncGenerator, Optional
-from google.adk.agents import Agent
 
 from app.logging_config import get_logger
 from app.modules.contracts.graph import (
@@ -91,6 +90,11 @@ class GraphRagAdkService:
             )
             return {"context": res.get("text", ""), "cypher": res.get("cypher", "")}
 
+        from google.adk.agents import Agent
+        from google.adk.events import Event
+        from google.adk.runners import InMemoryRunner
+        from google.genai.types import Content, Part
+
         # 2. Configure ADK Agent
         agent = Agent(
             name="bim_copilot",
@@ -113,10 +117,6 @@ Answer the user's question clearly, citing specific building codes and model ele
         )
         yield self.synthesizer.format_sse_event("step", step_0.model_dump())
 
-        from google.adk.runners import InMemoryRunner
-        from google.genai.types import Content, Part
-        from google.adk.events import Event
-        
         runner = InMemoryRunner(agent)
         msg = Content(role='user', parts=[Part(text=request.query)])
         

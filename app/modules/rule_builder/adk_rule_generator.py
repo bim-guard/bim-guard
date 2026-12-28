@@ -7,13 +7,10 @@ Writer -> Critic -> Refiner workflow.
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from google.adk.agents import LlmAgent, LoopAgent, SequentialAgent
-from google.adk.models.lite_llm import LiteLlm
-from google.adk.runners import InMemoryRunner
-from google.adk.tools import ToolContext
-from google.genai.types import Content, Part
+if TYPE_CHECKING:
+    from google.adk.tools import ToolContext
 
 from app.logging_config import get_logger
 from app.modules.config import DEFAULT_LLM_MODEL
@@ -59,6 +56,8 @@ def _build_adk_model(model: str | None, *, organization_id: int | None):
     # forwards extra kwargs). Without them a single transient 429/5xx silently
     # dropped that clause's drafts, and a hung provider held the clause -- and
     # one of the extraction's concurrent slots -- for litellm's 600s default.
+    from google.adk.models.lite_llm import LiteLlm
+
     return LiteLlm(
         model=resolved_model,
         api_key=api_key,
@@ -138,6 +137,10 @@ class AdkRuleGenerator:
         clause_grounding: ClauseGroundingPort | None = None,
         check_categories: list[dict] | None = None,
     ) -> list[RuleExtractionDraft]:
+        from google.adk.agents import LlmAgent, LoopAgent, SequentialAgent
+        from google.adk.runners import InMemoryRunner
+        from google.genai.types import Content, Part
+
         from app.modules.rule_builder.llamaindex_rule_generator import (
             _candidate_to_draft,
             _LLMRuleExtractionResult,
