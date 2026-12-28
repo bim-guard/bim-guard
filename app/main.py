@@ -185,17 +185,16 @@ def download_report_alias(
     project: Annotated[dict, Depends(get_authorized_project)],
     slug: str = "architecture",
 ):
-    """Download analysis report in CSV, JSON, or BCF format."""
-    from fastapi import Response
-
-    from app.modules.pipeline_io.analysis_result_exporter import export
-    from app.services.analysis_runner import RUNNABLE_SLUGS, run_analysis
+    """Download analysis report in CSV, JSON, BCF or IDS format."""
+    from app.api.analyze import export_response
+    from app.modules.pipeline_io.analysis_result_exporter import FORMATS
+    from app.services.analysis_runner import RUNNABLE_SLUGS
 
     if project_id <= 0:
         raise HTTPException(status_code=400, detail="project_id must be a positive integer")
 
-    if fmt not in ("csv", "json", "bcf"):
-        raise HTTPException(status_code=404, detail=f"Unsupported export format '{fmt}'")
+    if fmt not in FORMATS:
+        raise HTTPException(status_code=404, detail=f"Unsupported export format '{fmt}'. Use one of: {', '.join(FORMATS)}.")
 
     if slug not in RUNNABLE_SLUGS:
         raise HTTPException(
@@ -203,21 +202,7 @@ def download_report_alias(
             detail=f"Unknown slug '{slug}'. Must be one of: {', '.join(RUNNABLE_SLUGS)}",
         )
 
-    result = run_analysis(slug, project_id)
-    if result.get("compliance_error"):
-        raise HTTPException(status_code=409, detail=result["compliance_error"])
-
-    content, media_type, extension = export(result, fmt)
-    filename = f"bimguard-{slug}-project-{project_id}.{extension}"
-    return Response(
-        content=content,
-        media_type=media_type,
-        headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
-            "Cache-Control": "no-store",
-            "Content-Length": str(len(content)),
-        },
-    )
+    return export_response(slug, project_id, fmt)
 
 
 # Mount static assets directory

@@ -9,6 +9,8 @@ RUNNABLE_SLUGS = ("architecture",)
 
 #: Parts of the orchestrator's output that reports and the API read.
 _RESULT_KEYS = (
+    "data_quality_issues",
+    "source_files",
     "issue_stats",
     "cost_impact",
     "compliance_error",
@@ -45,8 +47,14 @@ def run_analysis(
         return _failed(str(output["error"]))
     if output.get("compliance_is_demo"):
         return _failed("This project has no IFC model attached.")
+    # These two would otherwise look like an analysis without findings.
+    if output.get("ifc_error"):
+        return _failed("The IFC model could not be read.")
+    if output.get("rule_compliance_error"):
+        return _failed("The rules could not be checked.")
     return {
         **{key: output.get(key) for key in _RESULT_KEYS},
+        "project_id": project_id,
         "audit_issues": [Issue.from_mapping(row) for row in output.get("audit_issues", [])],
         "compliance_is_demo": False,
         "cached": False,

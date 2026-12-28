@@ -103,8 +103,8 @@ class ArchAnalysisService:
         """Return ``(rule_compliance, rule_compliance_summary)`` for a ruleset-scoped run.
 
         Side-effect free (no BCF persistence) -- unlike :meth:`run_analysis`,
-        which unconditionally persists a BCF artifact whenever the run
-        produces ``bcf_topics``. Used to build a ruleset-scoped PDF/CSV
+        which persists a BCF artifact whenever the run produces
+        findings. Used to build a ruleset-scoped PDF/CSV
         report without ever creating a stray duplicate BCF row as a side
         effect of that unrelated save action.
         """
@@ -139,14 +139,13 @@ class ArchAnalysisService:
         self._annotate_false_positive_scores(issues)
         project = result.get("project", {})
         rule_compliance_summary = result.get("rule_compliance_summary", {})
-        bcf_topics = result.get("bcf_topics", [])
 
         bcf_artifact_id = None
-        if bcf_topics:
+        if issues or result.get("data_quality_issues"):
             try:
                 persisted = self._report_svc.persist_bcf(
                     project_id,
-                    bcf_topics,
+                    result,
                     rule_folder=", ".join(RuleService.normalize_ruleset_ids(rule_folder)),
                     ruleset_name=self.resolve_ruleset_name(rule_folder),
                     created_by=created_by,

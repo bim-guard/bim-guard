@@ -41,7 +41,7 @@ def rule_result(**overrides: Any) -> dict[str, Any]:
 def merged_issues(*rules: dict[str, Any]) -> list[dict[str, Any]]:
     """Run rule results through include_rule_results and return the issue dicts."""
     service = AnalysisService()
-    audit: dict[str, Any] = {"issues": [], "bcf_topics": []}
+    audit: dict[str, Any] = {"issues": []}
     return service.include_rule_results(audit, list(rules), run_id=RUN_ID)["issues"]
 
 

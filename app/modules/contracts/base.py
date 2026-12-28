@@ -62,8 +62,8 @@ class ReportPayloadContract(BaseModel):
         default_factory=list, description="Rule evaluation results"
     )
     issues: list[dict[str, Any]] = Field(default_factory=list, description="Audit issues list")
-    bcf_topics: list[dict[str, Any]] = Field(
-        default_factory=list, description="BCF topic structures"
+    data_quality_issues: list[dict[str, Any]] = Field(
+        default_factory=list, description="Elements that could not be checked for lack of data"
     )
 
 class CDEState(str, Enum):

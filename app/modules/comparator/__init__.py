@@ -106,8 +106,11 @@ class ComplianceComparator:
     # ── Private ───────────────────────────────────────────────────────────────
 
     @staticmethod
-    def _missing_record(el: dict) -> dict:
+    def _missing_record(el: dict, reason: str) -> dict:
         return {
+            "reason": reason,
+            "element_type": el.get("element_type"),
+            "position_mm": el.get("position_mm"),
             "element_name": el.get("name", ""),
             "guid": el.get("guid", ""),
             "storey": el.get("storey") or "—",
@@ -244,7 +247,7 @@ class ComplianceComparator:
 
             if outcome_tag == "MISSING":
                 missing_count += 1
-                missing_elements.append(self._missing_record(el))
+                missing_elements.append(self._missing_record(el, reason))
             elif outcome_tag == "PASS":
                 pass_count += 1
             else:
@@ -415,12 +418,7 @@ class ComplianceComparator:
         all_elements: list[dict] = []
 
         for el in missing_els:
-            missing_elements.append({
-                "element_name": el.get("name", ""),
-                "guid": el.get("guid", ""),
-                "storey": el.get("storey") or "—",
-                "space": el.get("space") or "—",
-            })
+            missing_elements.append(self._missing_record(el, "property not found"))
             all_elements.append(self._entry(el, None, "MISSING", "property not found"))
 
         scope_label = {"storey": "storey", "space": "storey+space", "building": "model"}.get(
@@ -521,6 +519,7 @@ class ComplianceComparator:
     @staticmethod
     def _failure(el, actual, reason, scope_notes=None) -> dict:
         return {
+            "element_type": el.get("element_type"),
             "element_name": el.get("name"),
             "guid": el.get("guid"),
             "storey": el.get("storey") or "—",

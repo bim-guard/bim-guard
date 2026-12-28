@@ -78,8 +78,8 @@ class BIMGuard_App:
         ``enable_shacl`` (default False) opts into an additional, independent
         SHACL validation side-channel (see ``_run_shacl_compliance``) that
         surfaces findings under the returned ``shacl_issues``/``shacl_error``
-        keys without altering ``rule_compliance``, ``audit_issues``, or
-        ``bcf_topics``: existing callers see no behaviour change.
+        keys without altering ``rule_compliance`` or ``audit_issues``:
+        existing callers see no behaviour change.
 
         ``enable_arch_engines`` (default False) similarly opts into running
         the registered ``ARCH-EGRESS-001``/``ARCH-SPATIAL-001``
@@ -242,6 +242,7 @@ class BIMGuard_App:
             "ifc_type_counts": ifc["ifc_type_counts"],
             "ifc_totals": ifc["ifc_totals"],
             "ifc_error": ifc["ifc_error"],
+            "source_files": self._source_files(models_svc, project_id),
             "ifc_quality_report": ifc["ifc_quality_report"],
             "ifc_quality_warnings": ifc["ifc_quality_warnings"],
             "ifc_quality_improvements": ifc["ifc_quality_improvements"],
@@ -249,7 +250,7 @@ class BIMGuard_App:
             "documents": documents,
             "compliance_results": theme_result["compliance_results"],
             "audit_issues": theme_result["audit_issues"],
-            "bcf_topics": theme_result["bcf_topics"],
+            "data_quality_issues": theme_result["data_quality_issues"],
             "audit_source_sha256": theme_result["audit_source_sha256"],
             "cost_impact": theme_result["cost_impact"],
             "issue_stats": theme_result["issue_stats"],
@@ -311,6 +312,11 @@ class BIMGuard_App:
         return documents
 
     @staticmethod
+    def _source_files(models_svc, project_id: int) -> list[str]:
+        """Return the file name of the analysed model, if it is known."""
+        model = models_svc.get_primary(project_id) or {}
+        return [model["file_name"]] if model.get("file_name") else []
+
     @staticmethod
     def _extract_ifc(
         models_svc,
@@ -354,7 +360,7 @@ class BIMGuard_App:
             "cost_impact": None,
             "issue_stats": {},
             "audit_issues": [],
-            "bcf_topics": [],
+            "data_quality_issues": [],
             "audit_source_sha256": None,
         }
 
@@ -725,8 +731,8 @@ class BIMGuard_App:
         `library_rules` are SHACL-eligible
         (`bimguard_core._helpers.shacl_generator`), and returns findings as
         plain dicts via `issue_adapter.lift_shacl_report()` -- a separate
-        `shacl_issues` key on the result, not merged into `audit_issues`/
-        `bcf_topics`, so it cannot regress the existing merge path.
+        `shacl_issues` key on the result, not merged into `audit_issues`,
+        so it cannot regress the existing merge path.
         """
         if not enable_shacl or not m2_reader or ifc_error or not library_rules:
             return [], None
@@ -797,31 +803,29 @@ class BIMGuard_App:
         project_id: int,
         log_progress,
     ) -> None:
-        """Fold rule-compliance failures into the shared audit issue/BCF lists.
+        """Fold the rule findings into the shared audit issue lists.
 
-        Mutates ``theme_result["audit_issues"]``/``["bcf_topics"]`` in place.
+        Mutates ``theme_result["audit_issues"]``/``["data_quality_issues"]`` in place.
         """
         log_progress(95, "audit-results-merging", results=len(rule_compliance))
         existing_issue_count = len(theme_result["audit_issues"])
-        existing_topic_count = len(theme_result["bcf_topics"])
         audit_result = analysis_service.include_rule_results(
             {
                 "pipeline": "audit",
                 "element_count": len(theme_result["compliance_results"]),
                 "results": theme_result["compliance_results"],
                 "issues": theme_result["audit_issues"],
-                "bcf_topics": theme_result["bcf_topics"],
+                "data_quality_issues": theme_result["data_quality_issues"],
             },
             rule_compliance,
             run_id=f"BGR-{project_id}",
         )
         theme_result["audit_issues"] = audit_result["issues"]
-        theme_result["bcf_topics"] = audit_result["bcf_topics"]
+        theme_result["data_quality_issues"] = audit_result["data_quality_issues"]
         logger.info(
-            "Audit merge complete project_id=%d rule_failures_added=%d bcf_topics_added=%d total_issues=%d total_bcf_topics=%d",
+            "Audit merge complete project_id=%d rule_failures_added=%d total_issues=%d data_quality_issues=%d",
             project_id,
             len(theme_result["audit_issues"]) - existing_issue_count,
-            len(theme_result["bcf_topics"]) - existing_topic_count,
             len(theme_result["audit_issues"]),
-            len(theme_result["bcf_topics"]),
+            len(theme_result["data_quality_issues"]),
         )

@@ -165,15 +165,17 @@ def test_gate1_promote_blocked_by_persisted_critical_issues(cde_test_project, mo
     report_service = ReportArtifactService()
     artifact = report_service.persist_bcf(
         proj_id,
-        [
-            {
-                "guid": "issue-1",
-                "element_guid": "elem-1",
-                "rule_id": "ARCH-EGRESS-001.01",
-                "title": "Egress travel distance violation",
-                "priority": "critical",
-            }
-        ],
+        {
+            "audit_issues": [
+                {
+                    "id": "issue-1",
+                    "element_id": "elem-1",
+                    "rule_id": "ARCH-EGRESS-001.01",
+                    "title": "Egress travel distance violation",
+                    "band": "critical",
+                }
+            ]
+        },
     )
     assert artifact is not None
 

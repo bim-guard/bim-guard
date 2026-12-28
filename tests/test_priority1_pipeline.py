@@ -13,9 +13,9 @@ def test_enhancement_authorization_no_token_required():
     assert is_enhancement_authorized("anything")
 
 
-def test_db_rule_failures_join_the_audit_issue_and_bcf_contract():
+def test_db_rule_failures_join_the_audit_issues():
     service = AnalysisService()
-    audit = {"pipeline": "audit", "issues": [], "bcf_topics": []}
+    audit = {"pipeline": "audit", "issues": []}
 
     merged = service.include_rule_results(
         audit,
@@ -35,7 +35,6 @@ def test_db_rule_failures_join_the_audit_issue_and_bcf_contract():
 
     assert merged["issues"][0]["rule_id"] == "9.8.2.1"
     assert merged["issues"][0]["element_id"] == "DOOR-001"
-    assert merged["bcf_topics"][0]["element_guid"] == "DOOR-001"
     assert audit["issues"] == []
 
 

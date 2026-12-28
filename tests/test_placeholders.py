@@ -1,22 +1,7 @@
 """Features waiting to be rebuilt must say so, and must not appear to work."""
 
-import pytest
-
 from app.errors import FeatureNotAvailable
-from app.modules.pipeline_io.analysis_result_exporter import export
-from app.modules.reporter.bcf_generator import generate_bcf
 from app.services import pipeline_tracker
-
-
-@pytest.mark.parametrize("fmt", ["csv", "json", "bcf", "ids"])
-def test_exports_are_unavailable(fmt):
-    with pytest.raises(FeatureNotAvailable):
-        export({}, fmt)
-
-
-def test_bcf_writer_is_unavailable():
-    with pytest.raises(FeatureNotAvailable):
-        generate_bcf([])
 
 
 def test_progress_reporting_does_nothing():
@@ -33,7 +18,11 @@ def test_the_api_answers_501():
 
     app = FastAPI()
     register_exception_handlers(app)
-    app.add_api_route("/_placeholder", lambda: export({}, "csv"))
+    
+    def placeholder():
+        raise FeatureNotAvailable("Model upload", spec="10")
+
+    app.add_api_route("/_placeholder", placeholder)
     response = TestClient(app).get("/_placeholder")
     assert response.status_code == 501
     assert "being rebuilt" in response.json()["detail"]

@@ -13,7 +13,6 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, Callable, Protocol
-from uuid import NAMESPACE_URL, uuid5
 
 
 @dataclass(frozen=True)
@@ -66,40 +65,6 @@ class AnalysisService:
 
         return [{"standard": standard, "clause": clause, "reason": reason}]
 
-    @staticmethod
-    def _to_bcf_topic(issue: AuditIssue) -> dict[str, Any]:
-        """Return a deterministic BCF-compatible topic payload for one finding.
-
-        ``ruleset_id`` is added, and named in the description, only when the
-        finding's rule stored one: a hand-authored rule with no ruleset gets no
-        line rather than a blank one. ``mitigation`` and ``citations`` are
-        added the same way -- only when the finding has them -- so the
-        persisted report carries the same recommended fix and source clause as
-        the export archive instead of a generic placeholder.
-        """
-        description = f"{issue.description}\n\nElementGUID: {issue.element_id}"
-        ruleset_id = str(issue.details.get("ruleset_id") or "").strip()
-        if ruleset_id:
-            description += f"\nRuleset: {ruleset_id}"
-        topic: dict[str, Any] = {
-            "guid": str(uuid5(NAMESPACE_URL, f"bim-guard:{issue.id}:{issue.element_id}")),
-            "title": issue.title,
-            "description": description,
-            "type": "Error" if issue.band in {"critical", "high"} else "Warning",
-            "status": "Open",
-            "priority": issue.band,
-            "element_guid": issue.element_id,
-            "rule_id": issue.rule_id,
-            "position_mm": issue.details.get("position_mm"),
-        }
-        if ruleset_id:
-            topic["ruleset_id"] = ruleset_id
-        if issue.mitigation:
-            topic["mitigation"] = issue.mitigation
-        if issue.citations:
-            topic["citations"] = [dict(citation) for citation in issue.citations]
-        return topic
-
     def include_rule_results(
         self,
         audit_result: dict[str, Any],
@@ -107,47 +72,94 @@ class AnalysisService:
         *,
         run_id: str,
     ) -> dict[str, Any]:
-        """Return a new audit result containing DB-backed property-rule failures."""
-        rule_issues: list[AuditIssue] = []
-        issue_number = 0
-        for rule in rule_results:
-            if rule.get("status") != "FAIL":
-                continue
-            for failure in rule.get("failures", []):
-                issue_number += 1
-                severity = str(rule.get("severity") or "recommended").lower()
-                band = "high" if severity == "mandatory" else "medium"
-                rule_id = str(rule.get("rule_ref") or "DB-RULE")
-                element_id = str(failure.get("guid") or "unknown")
-                rule_issues.append(
-                    AuditIssue(
-                        id=f"RULE-{issue_number:04d}",
-                        element_id=element_id,
-                        rule_id=rule_id,
-                        title=f"[{rule_id}] {str(rule.get('rule_desc') or '')[:80]}",
-                        band=band,
-                        score=1.0,
-                        mechanism="IDS property validation",
-                        description=str(failure.get("reason") or "Property rule failed"),
-                        mitigation="Correct the IFC property and re-run the audit.",
-                        details={
-                            "run_id": run_id,
-                            "ruleset_id": rule.get("ruleset_id"),
-                            "property_name": rule.get("property_name"),
-                            "target": rule.get("target"),
-                            "severity": severity,
-                            "position_mm": failure.get("position_mm"),
-                        },
-                        citations=self._rule_citations(rule),
-                    )
-                )
+        """Return a new audit result that also holds the findings of the rule results.
 
-        existing_issues = list(audit_result.get("issues") or [])
-        existing_topics = list(audit_result.get("bcf_topics") or [])
+        Failures join ``issues``. Elements that lack the data a rule needs go
+        to ``data_quality_issues``, because they violate nothing.
+        """
+        failures = [
+            (rule, failure)
+            for rule in rule_results
+            if rule.get("status") == "FAIL"
+            for failure in rule.get("failures", [])
+        ]
+        gaps = [(rule, gap) for rule in rule_results for gap in rule.get("missing_elements") or []]
         return {
             **audit_result,
-            "issues": existing_issues + [asdict(issue) for issue in rule_issues],
-            "bcf_topics": existing_topics + [self._to_bcf_topic(issue) for issue in rule_issues],
+            "issues": [
+                *(audit_result.get("issues") or []),
+                *(
+                    asdict(self._violation(number, rule, failure, run_id))
+                    for number, (rule, failure) in enumerate(failures, start=1)
+                ),
+            ],
+            "data_quality_issues": [
+                *(audit_result.get("data_quality_issues") or []),
+                *(
+                    asdict(self._data_gap(number, rule, gap, run_id))
+                    for number, (rule, gap) in enumerate(gaps, start=1)
+                ),
+            ],
+        }
+
+    def _violation(
+        self, number: int, rule: dict[str, Any], failure: dict[str, Any], run_id: str
+    ) -> AuditIssue:
+        """Return the finding for an element that breaks a rule."""
+        severity = str(rule.get("severity") or "recommended").lower()
+        rule_id = str(rule.get("rule_ref") or "DB-RULE")
+        return AuditIssue(
+            id=f"RULE-{number:04d}",
+            element_id=str(failure.get("guid") or "unknown"),
+            rule_id=rule_id,
+            title=f"[{rule_id}] {str(rule.get('rule_desc') or '')[:80]}",
+            band="high" if severity == "mandatory" else "medium",
+            score=1.0,
+            mechanism="IDS property validation",
+            description=str(failure.get("reason") or "Property rule failed"),
+            mitigation="Correct the IFC property and re-run the audit.",
+            details=self._details(rule, failure, run_id) | {"severity": severity},
+            citations=self._rule_citations(rule),
+        )
+
+    def _data_gap(self, number: int, rule: dict[str, Any], gap: dict[str, Any], run_id: str) -> AuditIssue:
+        """Return the finding for an element that a rule could not check."""
+        rule_id = str(rule.get("rule_ref") or "DB-RULE")
+        property_name = str(rule.get("property_name") or "the property")
+        return AuditIssue(
+            id=f"DATA-{number:04d}",
+            element_id=str(gap.get("guid") or "unknown"),
+            rule_id=rule_id,
+            title=f"[{rule_id}] Not checked: no value for {property_name}",
+            band="low",
+            score=0.0,
+            mechanism="data_quality",
+            description=str(gap.get("reason") or "property not found"),
+            mitigation=f"Add {property_name} to the model and re-run the audit.",
+            details=self._details(rule, gap, run_id),
+            citations=self._rule_citations(rule),
+        )
+
+    @staticmethod
+    def _details(rule: dict[str, Any], element: dict[str, Any], run_id: str) -> dict[str, Any]:
+        """Return what is known about a finding's rule and element."""
+        known = {
+            "element_name": element.get("element_name"),
+            "element_type": element.get("element_type"),
+            "storey": element.get("storey"),
+            "value_source": (element.get("property_confidence") or {}).get("label"),
+            "warnings": [
+                *(element.get("data_quality_warnings") or []),
+                *(element.get("scope_undetermined") or []),
+            ],
+        }
+        return {
+            "run_id": run_id,
+            "ruleset_id": rule.get("ruleset_id"),
+            "property_name": rule.get("property_name"),
+            "target": rule.get("target"),
+            "position_mm": element.get("position_mm"),
+            **{key: value for key, value in known.items() if value not in (None, "", "—", [])},
         }
 
 
@@ -332,22 +344,6 @@ class PipelineOrchestratorService:
         )
 
     @staticmethod
-    def export_bcf(report_data: dict[str, Any], output_path: str | Path) -> str:
-        """Export BCF file from report payload via service boundary."""
-        from app.modules.reporter import ComplianceReporter
-
-        reporter = ComplianceReporter()
-        return reporter.generate_bcf(report_data, output_path=output_path)
-
-    @staticmethod
-    def export_csv(report_data: dict[str, Any], output_path: str | Path) -> str:
-        """Export CSV file from report payload via service boundary."""
-        from app.modules.reporter import ComplianceReporter
-
-        reporter = ComplianceReporter()
-        return reporter.generate_csv(report_data, output_path=output_path)
-
-    @staticmethod
     def iter_csv_summary(results: list[dict[str, Any]]):
         """Stream CSV compliance summary rows."""
         from app.modules.reporter import ComplianceReporter
@@ -391,15 +387,6 @@ class PipelineOrchestratorService:
         from app.modules.reporter import ComplianceReporter
 
         return ComplianceReporter().render_visual_report(compliance)
-
-    @staticmethod
-    def export_phase6(
-        summary_payload: dict[str, Any], fmt: str, source_reference: str = ""
-    ) -> tuple[bytes, str, str]:
-        """Export pipeline summary data into requested file format."""
-        from app.modules.pipeline_io.analysis_result_exporter import export
-
-        return export(summary_payload, fmt, source_reference=source_reference)
 
 
 def enhance_model(

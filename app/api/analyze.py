@@ -46,7 +46,7 @@ from app.modules.contracts import (
     RevitSyncResponse,
     WorkflowStatusContract,
 )
-from app.modules.pipeline_io.analysis_result_exporter import export
+from app.modules.pipeline_io.analysis_result_exporter import FORMATS, export
 from app.services.analysis_result_service import AnalysisResultService
 from app.services.analysis_runner import RUNNABLE_SLUGS, run_analysis
 from app.services.arch_analysis_service import ArchAnalysisService
@@ -234,21 +234,41 @@ def get_workflow_status(
 
 
 
-@router.get("/export", summary="Export analysis report as BCF, CSV or JSON")
+@router.get("/export", summary="Export analysis report as BCF, CSV, JSON or IDS")
 def export_analysis_report(
     project_id: Annotated[int, Query(...)],
     project_access: Annotated[ProjectAccessChecker, Depends(get_project_access_checker_flexible)],
     slug: str = Query("architecture"),
-    fmt: str = Query("bcf", description="Export format: bcf, csv or json."),
+    fmt: str = Query("bcf", description="Export format: bcf, csv, json or ids."),
 ):
     """Download a project's findings as a file."""
+    project_access(project_id)
     if slug not in RUNNABLE_SLUGS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=f"There is no analysis called {slug!r}."
         )
-    content, media_type, extension = export({}, fmt)
-    disposition = f'attachment; filename="bim-guard-{project_id}.{extension}"'
-    return Response(content, media_type=media_type, headers={"Content-Disposition": disposition})
+    if fmt not in FORMATS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unknown export format {fmt!r}. Use one of: {', '.join(FORMATS)}.",
+        )
+    return export_response(slug, project_id, fmt)
+
+
+def export_response(slug: str, project_id: int, fmt: str) -> Response:
+    """Analyse a project and return the findings as a file download."""
+    try:
+        content, media_type, extension = export(run_analysis(slug, project_id), fmt)
+    except ValueError as exc:  # the analysis failed, or there is nothing to write
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    return Response(
+        content,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="bimguard-{slug}-project-{project_id}.{extension}"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @router.get("/report/{project_id}", summary="Render a compliance report as PDF, HTML or Excel")

@@ -1,10 +1,6 @@
 """Tests for persistent generated report artifacts."""
 
-import pytest
-import xml.etree.ElementTree as ET
-import zipfile
-from io import BytesIO
-
+from app.services.bcf_importer import parse_bcfzip
 from app.services.report_artifacts import ReportArtifactService
 
 
@@ -44,27 +40,23 @@ class FakeTable:
         return next((row for row in self.rows if row["id"] == artifact_id), None)
 
 
-@pytest.mark.skip(reason="Waiting for spec 09")
 def test_persist_bcf_uploads_zip_and_records_metadata() -> None:
     storage = FakeStorage()
     table = FakeTable()
     service = ReportArtifactService(storage=storage, table=table)
 
-    artifact = service.persist_bcf(
-        14,
-        [
-            {
-                "guid": "topic-guid",
-                "title": "Clearance failure",
-                "description": "Required clearance was not met.",
-                "priority": "high",
-                "status": "Open",
-                "type": "Error",
-                "element_guid": "ifc-guid",
-                "rule_id": "CLR-001",
-            }
-        ],
-    )
+    finding = {
+        "id": "RULE-0001",
+        "title": "Clearance failure",
+        "description": "Required clearance was not met.",
+        "band": "high",
+        "element_id": "2O2Fr$t4X7Zf8NOew3FL01",
+        "rule_id": "CLR-001",
+        "mechanism": "CODE",
+    }
+    gap = {**finding, "id": "DATA-0001", "mechanism": "data_quality", "title": "Not checked"}
+
+    artifact = service.persist_bcf(14, {"audit_issues": [finding], "data_quality_issues": [gap]})
 
     assert artifact is not None
     assert artifact["storage_ref"] == storage.reference
@@ -74,14 +66,10 @@ def test_persist_bcf_uploads_zip_and_records_metadata() -> None:
     assert service.list_bcf() == [artifact]
     assert service.get_bcf(artifact["id"]) == artifact
     assert service.get_bcf(999) is None
-    with zipfile.ZipFile(BytesIO(storage.content)) as archive:
-        assert "bcf.version" in archive.namelist()
-        (name,) = [n for n in archive.namelist() if n.endswith("markup.bcf")]
-        markup = ET.fromstring(archive.read(name).decode())
-        assert "Source finding id: topic-guid" in markup.find("./Comment/Comment").text
+    assert [topic["title"] for topic in parse_bcfzip(storage.content)].count("Clearance failure") == 1
+    assert service.persist_bcf(14, {"audit_issues": []}) is None
 
 
-@pytest.mark.skip(reason="Waiting for spec 09")
 def test_persist_bcf_normalizes_created_by_uuid() -> None:
     storage = FakeStorage()
     table = FakeTable()
@@ -90,7 +78,7 @@ def test_persist_bcf_normalizes_created_by_uuid() -> None:
     # Empty string should normalize to None
     artifact1 = service.persist_bcf(
         14,
-        [{"guid": "g1", "title": "t1", "description": "d1"}],
+        {"audit_issues": [{"id": "g1", "title": "t1", "description": "d1"}]},
         created_by="",
     )
     assert artifact1["created_by"] is None
@@ -98,7 +86,7 @@ def test_persist_bcf_normalizes_created_by_uuid() -> None:
     # Invalid UUID string should normalize to None
     artifact2 = service.persist_bcf(
         14,
-        [{"guid": "g2", "title": "t2", "description": "d2"}],
+        {"audit_issues": [{"id": "g2", "title": "t2", "description": "d2"}]},
         created_by="not-a-uuid",
     )
     assert artifact2["created_by"] is None
@@ -107,7 +95,7 @@ def test_persist_bcf_normalizes_created_by_uuid() -> None:
     valid_uuid = "12345678-1234-5678-1234-567812345678"
     artifact3 = service.persist_bcf(
         14,
-        [{"guid": "g3", "title": "t3", "description": "d3"}],
+        {"audit_issues": [{"id": "g3", "title": "t3", "description": "d3"}]},
         created_by=valid_uuid,
     )
     assert artifact3["created_by"] == valid_uuid

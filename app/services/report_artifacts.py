@@ -4,19 +4,15 @@ from __future__ import annotations
 
 import hashlib
 import uuid
-from datetime import UTC, datetime
 from typing import Any
 
 from app.logging_config import get_logger
-from app.modules.reporter.bcf_generator import BCFIssue, generate_bcf
+from app.modules.pipeline_io.analysis_result_exporter import export, split_findings
 from app.services.object_storage import ObjectStorage
 from app.services.persistence import PersistenceService
 from app.utils import now_iso_utc
 
 logger = get_logger(__name__)
-
-#: Recommended fix written for a finding whose topic payload carries none.
-DEFAULT_MITIGATION = "Review and resolve the compliance finding."
 
 
 def _clean_uuid(val: Any) -> str | None:
@@ -65,7 +61,7 @@ class ReportArtifactService:
     def persist_bcf(
         self,
         project_id: int,
-        topics: list[dict[str, Any]],
+        result: dict[str, Any],
         *,
         ifc_file_id: int | None = None,
         rule_folder: str = "",
@@ -73,11 +69,14 @@ class ReportArtifactService:
         created_by: str | None = None,
         created_by_email: str | None = None,
     ) -> dict[str, Any] | None:
-        """Generate and persist a BCF export, returning its metadata row.
+        """Write an analysis result as BCF and persist it, returning its metadata row.
+
+        Returns ``None`` when the result holds no findings. ``issue_count``
+        counts violations only: the CDE gate blocks on it.
 
         Args:
             project_id: Owning project.
-            topics: Compliance findings to export.
+            result: An analysis result, as the BCF exporter reads it.
             ifc_file_id: ``project_ifc_files.id`` this export was produced
                 from, when the caller knows which single model it covers.
                 Left ``None`` for the common case of a report federated
@@ -92,19 +91,19 @@ class ReportArtifactService:
                 scope (e.g. a background/system-triggered run).
             created_by_email: Email snapshot for ``created_by``.
         """
-        if not topics:
+        violations, data_quality = split_findings(result)
+        if not violations and not data_quality:
             return None
 
         filename = f"compliance_project_{project_id}.bcf"
-        issues = [self._topic_to_issue(topic) for topic in topics]
-        content = generate_bcf(issues, filename=filename)
+        content, content_type, _ = export({**result, "project_id": project_id}, "bcf")
         return self._persist(
             project_id,
             "bcf",
             filename,
             content,
-            "application/octet-stream",
-            len(issues),
+            content_type,
+            len(violations),
             rule_folder=rule_folder,
             ruleset_name=ruleset_name,
             created_by=created_by,
@@ -314,89 +313,3 @@ class ReportArtifactService:
     def materialize(self, artifact: dict[str, Any]):
         """Return a local cache path for a persisted report artifact."""
         return self._storage.materialize_local_path(str(artifact.get("storage_ref") or ""))
-
-    @staticmethod
-    def _topic_to_issue(topic: dict[str, Any]) -> BCFIssue:
-        """Adapt the pipeline's compact topic payload to the BCF generator contract."""
-        raw_priority = str(topic.get("priority") or "medium").lower()
-        priority = {
-            "critical": "Critical",
-            "high": "Major",
-            "mandatory": "Major",
-            "medium": "Normal",
-            "recommended": "Normal",
-            "low": "Minor",
-        }.get(raw_priority, "Normal")
-        element_guid = str(topic.get("element_guid") or "")
-        rule_id = str(topic.get("rule_id") or "BIM-GUARD")
-        due_date = datetime.now(UTC).date().isoformat()
-
-        labels = [rule_id, str(topic.get("type") or "Issue")]
-        ruleset_id = str(topic.get("ruleset_id") or "").strip()
-        if ruleset_id:
-            labels.append(f"Ruleset:{ruleset_id}")
-
-        mitigation = str(topic.get("mitigation") or "").strip() or DEFAULT_MITIGATION
-        document_references = [
-            {"description": description}
-            for description in (
-                ReportArtifactService._citation_description(citation)
-                for citation in topic.get("citations") or []
-            )
-            if description
-        ]
-
-        # Camera/target share the element's centroid — same convention
-        # the BCF exporter uses generally.
-        # position_mm comes from Module 2 (world mm); the viewer's fragments
-        # scene works in metres, so convert here. None (geometry unresolved
-        # for this element) leaves the BCFIssue's own origin default, which
-        # just means that topic's viewpoint won't fly anywhere useful —
-        # selecting it still works, it just doesn't move the camera.
-        pos = topic.get("position_mm")
-        pos_kwargs: dict[str, float] = {}
-        if pos is not None:
-            x, y, z = float(pos[0]) / 1000, float(pos[1]) / 1000, float(pos[2]) / 1000
-            pos_kwargs = {
-                "camera_x": x, "camera_y": y, "camera_z": z,
-                "target_x": x, "target_y": y, "target_z": z,
-            }
-
-        return BCFIssue(
-            guid=str(topic.get("guid") or element_guid),
-            title=str(topic.get("title") or "BIM Guard compliance issue"),
-            description=str(topic.get("description") or ""),
-            priority=priority,
-            status=str(topic.get("status") or "Open").title(),
-            assigned_to="BIM Coordinator",
-            due_date=due_date,
-            labels=labels,
-            component_guid=element_guid,
-            component_name=element_guid,
-            service_type=rule_id,
-            floor="",
-            risk_band=raw_priority.upper(),
-            mechanism=rule_id,
-            risk_score=0.0,
-            mitigation=mitigation,
-            document_references=document_references,
-            **pos_kwargs,
-        )
-
-    @staticmethod
-    def _citation_description(citation: dict[str, Any]) -> str:
-        """Render a ``{"standard", "clause", "reason"}`` citation as one line.
-
-        The same wording the export archive uses for its "Standards References"
-        block -- ``<standard> Clause <clause>: <reason>`` -- written here as a
-        ``Topic/DocumentReference`` description. Any part the citation lacks is
-        left out rather than filled in, and a citation with nothing to say
-        yields ``""`` so the caller drops it.
-        """
-        standard = str(citation.get("standard") or "").strip()
-        clause = str(citation.get("clause") or "").strip()
-        reason = str(citation.get("reason") or "").strip()
-        head = " ".join(part for part in (standard, f"Clause {clause}" if clause else "") if part)
-        if head and reason:
-            return f"{head}: {reason}"
-        return head or reason
