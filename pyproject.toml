@@ -170,8 +170,6 @@ ignored_imports = [
     "app.modules.rule_builder.rule_store -> app.services.persistence",
     "app.modules.rule_builder.rule_store -> app.services.rules_service",
     "app.modules.rule_reliability -> app.services.bsdd_ontology_repository",
-    "app.modules.document_parsing.llamaindex_ingestor -> app.services.document_pages_service",
-    "app.modules.document_parsing.llamaindex_ingestor -> app.services.llm_call_context",
 ]
 
 [[tool.importlinter.contracts]]

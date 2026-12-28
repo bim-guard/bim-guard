@@ -30,6 +30,8 @@ from __future__ import annotations
 
 import asyncio
 import re
+from contextlib import nullcontext
+from typing import Any, Callable
 import uuid
 
 from app.logging_config import get_logger
@@ -60,11 +62,18 @@ class LlamaIndexIngestor:
     """Layout-aware ingestion producing clause-annotated document nodes."""
 
     def __init__(
-        self, *, chunker: SectionChunker | None = None, clause_grounding: ClauseGroundingPort | None = None
+        self,
+        *,
+        chunker: SectionChunker | None = None,
+        clause_grounding: ClauseGroundingPort | None = None,
+        pages_matcher: Callable[[list[dict], list[str]], list[int | None]] | None = None,
+        llm_call_context_factory: Callable[..., Any] | None = None,
     ) -> None:
-        """Initialize with an injectable section chunker and optional grounding port."""
+        """Initialize with injectable chunker, grounding port, page matcher, and call-context."""
         self._chunker = chunker or SectionChunker()
         self._clause_grounding = clause_grounding
+        self._pages_matcher = pages_matcher
+        self._llm_call_context = llm_call_context_factory or (lambda **kwargs: nullcontext())
 
     def ingest(
         self, filename: str, content: bytes, *, source_document_id: int, parser: str = "auto"
@@ -169,11 +178,9 @@ class LlamaIndexIngestor:
             section_chunks = [{"section_number": None, "section_name": None, "text": text}]
 
         page_numbers: list[int | None] = [None] * len(section_chunks)
-        if pages:
-            from app.services.document_pages_service import DocumentPagesService
-
+        if pages and self._pages_matcher is not None:
             snippets = [str(chunk.get("text") or "")[:250] for chunk in section_chunks]
-            page_numbers = DocumentPagesService.find_best_matching_pages(pages, snippets)
+            page_numbers = self._pages_matcher(pages, snippets)
 
         nodes: list[DocumentNodeContract] = []
         section_path: list[str] = []
@@ -264,10 +271,12 @@ class LlamaIndexIngestor:
         if not llm_candidates:
             return statements
 
-        from app.modules.document_parsing.llamaindex_program import extract_deontic_statement
-        from app.services.llm_call_context import llm_call_context
+        from app.modules.document_parsing.llamaindex_program import (
+            build_llm,
+            extract_deontic_statement,
+        )
 
-        from app.modules.document_parsing.llamaindex_program import build_llm
+        llm_call_context = self._llm_call_context
 
         # One LLM client for the whole batch, built in a thread: build_llm
         # resolves the org's API key with a synchronous DB query. If it cannot
